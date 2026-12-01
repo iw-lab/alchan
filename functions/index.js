@@ -131,6 +131,7 @@ exports.deleteGroupPurchase = groupPurchaseService.deleteGroupPurchase;
 // 🎭 아바타 상점 구매 + 시드 (서버사이드)
 const { transferPowerOf } = require("./transferPower");
 const { isSelfTargetBlocked } = require("./selfTarget");
+const { canProcessJobApplication, JOB_APPROVER_TITLE } = require("./jobApprovalPower");
 // 🎟️ 관리자 쿠폰 지급/회수 — 위임 학생·대통령도 쓰게 서버로(2026-11-17)
 exports.adminCouponAction = require("./adminCouponService").adminCouponAction;
 exports.processBankruptcy = require("./bankruptcyService").processBankruptcy; // ⚖️ 파산 처리(교사 전용)
@@ -10306,7 +10307,11 @@ exports.processJobApplication = onCall(
     //    `delegatedPermissions.taskApproval` 과 대통령 직업에게도 열려 있다. 그걸 그대로
     //    가져오면 할일 승인만 위임받은 학생이 남의 직업 신청을 승인해 **남의 주급을 올린다.**
     //    직업은 주급의 입력이라 학생에게 열지 않는다.
-    const { uid, classCode } = await checkAuthAndGetUserData(request, true);
+    //    🏛️ 2026-12-01 사용자 «대통령 직업 승인 가능하도록 수정해줘» — **교사가 임명한 대통령**에게
+    //    «남의 · 일반 직업» 신청만 연다. 누가 무엇을 처리할 수 있는지는 jobApprovalPower.js 한 곳이 정한다.
+    //    위임 학생에게는 여전히 열지 않는다(이 함수는 위임 필드를 읽지 않는다).
+    const { uid, classCode, isAdmin, userData: entryUser } =
+      await checkAuthAndGetUserData(request, false);
 
     if (!classCode) {
       throw new HttpsError("failed-precondition", "학급 정보가 없습니다.");
@@ -10356,6 +10361,14 @@ exports.processJobApplication = onCall(
       .get();
     const jobMap = buildJobMap(jobsSnap);
 
+    // 진입 판정(빠른 거절) — 교사도 임명된 대통령도 아니면 여기서 돌려보낸다.
+    //   ⚠️ 이건 **첫 문**일 뿐이다. 진짜 판정은 아래 트랜잭션 안에서 호출자 문서를 다시 읽어 한다
+    //      (진입 뒤 해임된 대통령이 옛 권한으로 커밋하지 못하게).
+    if (!isAdmin && !hasJobTitle(entryUser, jobMap, JOB_APPROVER_TITLE)) {
+      throw new HttpsError("permission-denied", "직업 승인 권한이 없습니다.");
+    }
+    const callerRef = db.collection("users").doc(uid);
+
     const appRef = db.collection("jobApplications").doc(applicationId);
     let resultMessage = "";
 
@@ -10385,10 +10398,57 @@ exports.processJobApplication = onCall(
         if (app.classCode !== classCode) {
           throw deny("다른 학급의 신청은 처리할 수 없습니다.");
         }
-        // 자기 자신 승인 차단 — 교사 경로는 애초에 신청서를 만들지 않으므로 정상 흐름 무영향.
-        if (app.studentId === uid) {
-          throw deny("본인의 신청은 처리할 수 없습니다.");
+        // 🔒 권한 재판정 — 전부 **이 트랜잭션 안에서 읽은 값**으로 한다.
+        //    · 호출자 문서: 지금도 교사인가 / 지금도 임명된 대통령인가(학급도 다시 대조)
+        //    · 직업 문서: 지금 지정 전용인가(신청서의 appointedOnly 는 안 믿는다)
+        //    대통령은 «남의 · 일반 직업»만, 교사는 종전대로. 자기 신청은 누구도 못 한다.
+        //    거절(reject)도 같은 판정을 탄다 — 대통령이 권력직 신청을 지워 버리지 못하게.
+        const callerDoc = await transaction.get(callerRef);
+        const callerData = callerDoc.exists ? callerDoc.data() : null;
+        if (!callerData || callerData.classCode !== classCode) {
+          throw deny("직업 승인 권한이 없습니다. 화면을 새로 고쳐 주세요.");
         }
+        // 손상된 신청서(id 가 비었거나 문자열이 아님)는 `.doc()` 이 동기 예외를 던진다 — 읽지 않고 «없음»으로 둔다.
+        //   교사는 그래도 거절로 정리할 수 있고(종전과 같음), 대통령은 «모른다»라 못 건드린다.
+        const okId = (v) => typeof v === "string" && v.length > 0 && !v.includes("/");
+        const jobDoc = okId(app.jobId)
+          ? await transaction.get(db.collection("jobs").doc(app.jobId))
+          : null;
+        const job = jobDoc && jobDoc.exists ? jobDoc.data() : null;
+        // 신청자도 지금 임명된 대통령인가 — 대통령이 둘 이상인 학급에서 서로의 신청을 허가해
+        //   주급을 올리는 담합을 막는다(2026-12-01 수정 전 교차검증 codex·gemini·meta 일치).
+        //   신청자 문서를 못 읽으면 «모른다» → 대통령은 못 건드린다.
+        const studentRef = okId(app.studentId)
+          ? db.collection("users").doc(app.studentId)
+          : null;
+        const studentDoc = studentRef ? await transaction.get(studentRef) : null;
+        const studentData = studentDoc && studentDoc.exists ? studentDoc.data() : null;
+        // 대통령 여부는 **지금의 직업 문서**로 잰다 — 바깥 jobMap 은 트랜잭션 전 스냅샷이라, 그 사이
+        //   교사가 대통령 직업의 이름을 바꾸거나 지워도 옛 이름으로 권한을 인정한다
+        //   (2026-12-01 수정 후 교차검증 codex). 두 사람의 «임명 직업» 문서만 다시 읽는다(보통 1~2건) —
+        //   학급 직업 전체를 read set 에 넣지 않는다(위 주석: 무관한 직업 수정에도 재시도가 걸린다).
+        const appointedIds = [
+          ...new Set([
+            ...toJobIdArray(callerData.appointedJobIds),
+            ...toJobIdArray(studentData?.appointedJobIds),
+          ]),
+        ].filter(okId).slice(0, 40);
+        const freshJobMap = new Map();
+        for (const id of appointedIds) {
+          const d = await transaction.get(db.collection("jobs").doc(id));
+          if (d.exists && d.data().classCode === classCode) freshJobMap.set(id, d.data());
+        }
+        const verdict = canProcessJobApplication({
+          isAdmin: hasAdminPower(callerData),
+          isPresident: hasJobTitle(callerData, freshJobMap, JOB_APPROVER_TITLE),
+          applicantIsPresident: studentData
+            ? hasJobTitle(studentData, freshJobMap, JOB_APPROVER_TITLE)
+            : undefined,
+          // 다른 학급 직업·삭제된 직업은 «모른다» — 대통령은 못 건드리고 교사는 아래 존재 검사로 간다.
+          appointedJob: job && job.classCode === classCode ? isAppointedJob(job) : undefined,
+          isSelf: app.studentId === uid,
+        });
+        if (!verdict.ok) throw deny(verdict.reason);
 
         if (action === "reject") {
           transaction.update(appRef, {
@@ -10400,9 +10460,7 @@ exports.processJobApplication = onCall(
           return;
         }
 
-        const studentRef = db.collection("users").doc(app.studentId);
-        const studentDoc = await transaction.get(studentRef);
-        if (!studentDoc.exists) throw deny("학생 정보를 찾을 수 없습니다.");
+        if (!studentRef || !studentData) throw deny("학생 정보를 찾을 수 없습니다.");
         const sData = studentDoc.data();
         if (sData.classCode !== classCode) {
           throw deny("학생이 이 학급 소속이 아닙니다.");
@@ -10413,8 +10471,7 @@ exports.processJobApplication = onCall(
         //    "읽은 뒤 삭제/변경"을 못 본다. 이 한 건만 read set 에 넣으면 그 직업이 바뀔 때만
         //    재시도가 걸린다(2026-08-20 codex WARNING).
         //    id 로 직접 읽으므로 **학급 대조를 여기서 직접 한다** — 학급 필터 쿼리가 해 주던 일이다.
-        const jobDoc = await transaction.get(db.collection("jobs").doc(app.jobId));
-        const job = jobDoc.exists ? jobDoc.data() : null;
+        //    (2026-12-01: 읽기는 위 권한 재판정으로 올라갔다 — 같은 문서를 두 번 읽지 않는다.)
         if (!job || job.classCode !== classCode) {
           throw deny("그 직업이 삭제되어 승인할 수 없습니다.");
         }

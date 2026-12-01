@@ -1237,6 +1237,76 @@ if (want("president")) {
     expect(/1명 쿠폰 처리 완료/.test(msg), `완료 문구 없음 «${msg}»`);
   });
   expectRejections = true;
+  // 2026-12-01 사용자 «대통령 직업 승인 가능하도록 수정해줘» — 임명된 대통령이 남의 «일반 직업» 신청을 허가·거절한다.
+  //   지정 전용 직업·자기 신청·해임 뒤·스스로 고른 대통령·일반 학생은 서버가 막는다(functions/jobApprovalPower.js).
+  await step("president: 직업 신청 허가 — 일반 직업만·자기 것 불가·해임되면 불가", async () => {
+    const jobsCol = fdb.collection("jobs");
+    const general = await jobsCol.add({ title: `e2e 사서 ${RUN}`, classCode: st.classCode, salary: 0, tasks: [] });
+    const general2 = await jobsCol.add({ title: `e2e 정원사 ${RUN}`, classCode: st.classCode, salary: 0, tasks: [] });
+    const [s1, pres, s3, s4] = [0, 1, 2, 3].map((i) => st.students[i].uid);
+    const before1 = await userDoc(s1);
+    const mk = async (studentId, jobId, jobTitle, appointedOnly) => (await fdb.collection("jobApplications").add({
+      studentId, studentName: "e2e", classCode: st.classCode, jobId, jobTitle, appointedOnly, status: "pending",
+      requestedAt: new Date(), processedAt: null, processedBy: null,
+    })).id;
+    const appGeneral = await mk(s1, general.id, "e2e 사서", false);
+    const appGeneral2 = await mk(s1, general2.id, "e2e 정원사", false);
+    const appPower = await mk(s1, st.presJobId, "대통령", false); // 신청서는 «일반»이라 적혀 있어도 서버는 직업 문서를 본다
+    const appOwn = await mk(pres, general.id, "e2e 사서", false);
+    const status = async (id) => (await fdb.doc(`jobApplications/${id}`).get()).data().status;
+    const jobsOf = async (uid) => { const u = await userDoc(uid); return [...(u.selectedJobIds || []), ...(u.appointedJobIds || [])]; };
+
+    // 스스로 고른 대통령(3번)·일반 학생(4번) → 거절
+    for (const i of [2, 3]) {
+      const r = await call(i, "processJobApplication", { applicationId: appGeneral, action: "approve" });
+      expect(!r.ok && r.code === "functions/permission-denied", `${i + 1}번 학생의 직업 허가가 거절 안 됨 ${JSON.stringify(r).slice(0, 160)}`);
+    }
+    // 대통령: 지정 전용 직업은 허가도 거절도 못 함
+    for (const action of ["approve", "reject"]) {
+      const r = await call(1, "processJobApplication", { applicationId: appPower, action });
+      expect(!r.ok && /선생님만/.test(r.msg || ""), `대통령이 권력직 신청을 ${action} 했다 ${JSON.stringify(r).slice(0, 160)}`);
+    }
+    // 대통령: 자기 신청 못 함
+    const own = await call(1, "processJobApplication", { applicationId: appOwn, action: "approve" });
+    expect(!own.ok && /본인/.test(own.msg || ""), `대통령이 자기 신청을 허가했다 ${JSON.stringify(own).slice(0, 160)}`);
+    expect((await status(appPower)) === "pending" && (await status(appOwn)) === "pending" && (await status(appGeneral)) === "pending", "막혔는데 신청 상태가 바뀜");
+    expect(!(await jobsOf(s1)).includes(st.presJobId) && !(await jobsOf(pres)).includes(general.id), "막혔는데 직업이 붙음");
+
+    // 대통령끼리 서로 허가 못 함 — 4번을 잠깐 둘째 대통령으로 임명하고 2번(대통령)의 신청을 처리시킨다
+    await fdb.doc(`users/${s4}`).update({ appointedJobIds: [st.presJobId] });
+    const collude = await call(3, "processJobApplication", { applicationId: appOwn, action: "approve" });
+    expect(!collude.ok && /선생님만/.test(collude.msg || ""), `대통령끼리 서로 허가했다 ${JSON.stringify(collude).slice(0, 160)}`);
+    await fdb.doc(`users/${s4}`).update({ appointedJobIds: [] });
+    expect((await status(appOwn)) === "pending" && !(await jobsOf(pres)).includes(general.id), "담합이 막혔는데 직업이 붙음");
+
+    // ⭐ 대통령: 남의 일반 직업 허가 → 직업이 붙는다
+    const ok = await call(1, "processJobApplication", { applicationId: appGeneral, action: "approve" });
+    expect(ok.ok && ok.data.success, `대통령이 일반 직업을 허가 못 했다 ${JSON.stringify(ok).slice(0, 200)}`);
+    expect((await status(appGeneral)) === "approved" && (await userDoc(s1)).selectedJobIds.includes(general.id), "허가했는데 직업이 안 붙음");
+    note("president-job-approve", ok.data.message);
+
+    // 해임되면 못 한다
+    await fdb.doc(`users/${pres}`).update({ appointedJobIds: [] });
+    const fired = await call(1, "processJobApplication", { applicationId: appGeneral2, action: "approve" });
+    expect(!fired.ok && fired.code === "functions/permission-denied", `해임된 대통령이 허가했다 ${JSON.stringify(fired).slice(0, 160)}`);
+    await fdb.doc(`users/${pres}`).update({ appointedJobIds: [st.presJobId] });
+    // ⭐ 거절도 된다(일반 직업)
+    const rej = await call(1, "processJobApplication", { applicationId: appGeneral2, action: "reject" });
+    expect(rej.ok && (await status(appGeneral2)) === "rejected", `대통령이 일반 직업을 거절 못 했다 ${JSON.stringify(rej).slice(0, 160)}`);
+
+    // ⭐ 화면: 대통령 사이드바에 «직업 승인»이 있고, 권력직 신청 줄은 «선생님만»
+    await go(S[1], "/admin/job-approvals"); await settle(S[1].page, 2000);
+    const txt = await S[1].page.evaluate(() => document.body.innerText);
+    expect(/직업 승인/.test(txt) && !/선생님과 대통령만/.test(txt), "대통령에게 직업 승인 화면이 안 열림");
+    expect((await S[1].page.locator('[data-testid="teacher-only-job"]').count()) === 0, "신청서 표시값이 일반이면 단추가 보여야 한다(서버가 막는다)");
+    await go(S[3], "/admin/job-approvals"); await settle(S[3].page, 1500);
+    expect(/선생님과 대통령만/.test(await S[3].page.evaluate(() => document.body.innerText)), "일반 학생에게 직업 승인 화면이 열렸다");
+
+    // 뒷정리 — 다음 시나리오에 직업·신청이 남지 않게
+    await fdb.doc(`users/${s1}`).update({ selectedJobIds: before1.selectedJobIds || [], appointedJobIds: before1.appointedJobIds || [] });
+    for (const id of [appGeneral, appGeneral2, appPower, appOwn]) await fdb.doc(`jobApplications/${id}`).delete();
+    await general.delete(); await general2.delete();
+  });
   await step("president: 스스로 고른 대통령·일반 학생은 서버가 거절", async () => {
     const before = JSON.stringify([(await userDoc(st.students[0].uid)).cash, (await userDoc(st.students[0].uid)).coupons || 0]);
     for (const i of [2, 3]) for (const fn of ["adminCashAction", "adminCouponAction"]) {

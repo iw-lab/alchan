@@ -40,9 +40,15 @@ describe("시작 가이드", () => {
 });
 
 describe("직업 승인은 할일 승인과 다른 화면이다", () => {
-  it("⭐ 교사 전용 라우트·사이드바 메뉴가 있다", () => {
+  it("⭐ 교사·임명 대통령용 라우트·사이드바 메뉴가 있다", () => {
+    // 2026-12-01 사용자 «대통령 직업 승인 가능하도록 수정해줘» — 라우트는 로그인 학생에게 열고,
+    //   화면이 스스로 (교사 || 임명 대통령)을 거른다. 진짜 권한은 서버 jobApprovalPower.js.
     const layout = read("src/components/AlchanLayout.js");
-    expect(layout).toMatch(/path="\/admin\/job-approvals"\s+element=\{\s*<AdminRoute>/);
+    expect(layout).toMatch(/path="\/admin\/job-approvals"\s+element=\{\s*<ProtectedRoute>/);
+    const page = read("src/pages/admin/JobApprovalsPage.js");
+    expect(page).toMatch(/if \(!isTeacher && !isPresident\) \{\s*return/);
+    expect(page).toContain('useAppointedJobTitle(userDoc, "대통령")');
+    expect(read("src/components/AlchanSidebar.js")).toMatch(/if \(item\.delegatedOnly === "jobApproval"\) return isAppointedPresident;/);
     const side = read("src/components/AlchanSidebar.js");
     expect(side).toMatch(/id: "jobApprovals",[^}]*path: "\/admin\/job-approvals",[^}]*adminOnly: true/);
   });

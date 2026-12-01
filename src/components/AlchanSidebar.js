@@ -367,6 +367,15 @@ export const ALCHAN_MENU_ITEMS = [
     parentId: "delegationCategory",
     delegatedOnly: "couponTransfer",
   },
+  // 💼 교사가 임명한 대통령도 일반 직업 신청을 허가·거절(2026-12-01 · 서버 jobApprovalPower.js 가 다시 판정)
+  {
+    id: "delegatedJobApprovals",
+    label: "직업 승인",
+    icon: Briefcase,
+    path: "/admin/job-approvals",
+    parentId: "delegationCategory",
+    delegatedOnly: "jobApproval",
+  },
   // 🧾 교사가 임명한 국세청장도 세금정산(2026-11-17 · 서버 taxSettlementService requireSettler 가 다시 판정)
   {
     id: "delegatedTaxSettlement",
@@ -1247,11 +1256,12 @@ export default function AlchanSidebar({
         if (item.delegatedOnly === "moneyTransfer") return hasDelegatedMoneyTransfer;
         if (item.delegatedOnly === "couponTransfer") return hasDelegatedCouponTransfer;
         if (item.delegatedOnly === "taxSettlement") return isAppointedTaxChief;
+        if (item.delegatedOnly === "jobApproval") return isAppointedPresident;
         return false;
       }
       return true;
     },
-    [isAdmin, isSuperAdmin, isTaskApprover, hasAnyDelegation, hasDelegatedTaskApproval, hasDelegatedMoneyTransfer, hasDelegatedCouponTransfer, isAppointedTaxChief, lockedItemIds],
+    [isAdmin, isSuperAdmin, isTaskApprover, hasAnyDelegation, hasDelegatedTaskApproval, hasDelegatedMoneyTransfer, hasDelegatedCouponTransfer, isAppointedTaxChief, isAppointedPresident, lockedItemIds],
   );
 
   // 카테고리별 메뉴 렌더링

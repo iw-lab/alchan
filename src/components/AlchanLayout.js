@@ -816,9 +816,9 @@ export default function AlchanLayout() {
                 <Route
                   path="/admin/job-approvals"
                   element={
-                    <AdminRoute>
+                    <ProtectedRoute>
                       <JobApprovalsPage />
-                    </AdminRoute>
+                    </ProtectedRoute>
                   }
                 />
                 <Route

@@ -204,18 +204,20 @@ describe("직업 신청 — 저장 경로(saveSelectedJobs)", () => {
 });
 
 describe("직업 신청 — 승인 경로(processJobApplication)", () => {
-  it("⭐ 교사만 처리할 수 있다", () => {
-    // 이 저장소의 교사 전용 관용구 — 진입점에서 검사되므로 다른 로직 아래로 밀릴 수 없다.
-    expect(PROCESS).toContain("checkAuthAndGetUserData(request, true)");
-    // 할일 승인(processTaskApproval)의 권한 블록을 복붙하면 안 된다 — 그쪽은 위임 학생·
-    // 대통령에게도 열려 있어서, 할일 승인만 위임받은 학생이 남의 주급을 올릴 수 있다.
-    expect(PROCESS).not.toContain("delegatedPermissions");
-    expect(PROCESS).not.toContain('"대통령"');
-    expect(PROCESS).not.toContain("isPresident");
+  it("⭐ 교사와 임명된 대통령만 처리할 수 있다 — 위임 학생은 안 된다", () => {
+    // 2026-12-01 사용자 «대통령 직업 승인 가능하도록 수정해줘» — 교사 전용이던 것을 임명된 대통령에게 열었다.
+    // 누가 무엇을 처리하는지는 jobApprovalPower.js 가 정한다(시험 = presidentJobApproval.test.js).
+    // 할일 승인(processTaskApproval)의 권한 블록을 복붙하면 안 되는 것은 그대로다 — 그쪽은 위임 학생에게도
+    // 열려 있어서, 할일 승인만 위임받은 학생이 남의 주급을 올릴 수 있다.
+    const code = PROCESS.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+    expect(code).not.toContain("delegatedPermissions");
+    expect(code).toContain("hasJobTitle(entryUser, jobMap, JOB_APPROVER_TITLE)");
+    expect(code).toContain("canProcessJobApplication(");
   });
 
   it("⭐ 권한 검사가 트랜잭션보다 먼저다", () => {
-    expect(PROCESS.indexOf("checkAuthAndGetUserData(request, true)")).toBeLessThan(
+    expect(PROCESS.indexOf('throw new HttpsError("permission-denied", "직업 승인 권한이 없습니다.")')).toBeGreaterThan(-1);
+    expect(PROCESS.indexOf('throw new HttpsError("permission-denied", "직업 승인 권한이 없습니다.")')).toBeLessThan(
       PROCESS.indexOf("runTransaction"),
     );
   });
@@ -237,7 +239,7 @@ describe("직업 신청 — 승인 경로(processJobApplication)", () => {
     // ⚠️ 2026-08-20: 트랜잭션 **밖** jobMap 스냅샷을 보던 것을 **안에서 다시 읽도록** 바꿨다.
     //    id 로 직접 읽으므로 학급 대조가 함께 있어야 다른 학급 직업이 새어 들어오지 않는다.
     expect(PROCESS).toMatch(
-      /const jobDoc = await transaction\.get\(db\.collection\("jobs"\)\.doc\(app\.jobId\)\)[\s\S]{0,240}if \(!job \|\| job\.classCode !== classCode\)/,
+      /const jobDoc = okId\(app\.jobId\)\s*\? await transaction\.get\(db\.collection\("jobs"\)\.doc\(app\.jobId\)\)[\s\S]{0,4000}if \(!job \|\| job\.classCode !== classCode\)/, // 2026-12-01 사이에 권한 재판정이 들어와 거리를 늘렸다
     );
   });
 
@@ -305,8 +307,12 @@ describe("직업 신청 — 승인 경로(processJobApplication)", () => {
   it("⭐ 거절은 직업을 건드리지 않는다", () => {
     const rejectIdx = PROCESS.indexOf('status: "rejected"');
     expect(rejectIdx).toBeGreaterThan(-1);
-    // 거절 분기는 학생 문서를 읽기도 전에 끝난다.
-    expect(rejectIdx).toBeLessThan(PROCESS.indexOf("transaction.get(studentRef)"));
+    // 거절 분기는 학생 문서에 **쓰기** 전에 끝난다(return).
+    //   2026-12-01: 학생 문서 «읽기»는 권한 재판정(신청자가 대통령인가)으로 올라갔다 — 읽기는 직업을 안 바꾼다.
+    const firstStudentWrite = PROCESS.indexOf("transaction.update(\n          studentRef");
+    expect(firstStudentWrite).toBeGreaterThan(-1);
+    expect(rejectIdx).toBeLessThan(firstStudentWrite);
+    expect(PROCESS.slice(rejectIdx, firstStudentWrite)).toMatch(/신청을 거절했습니다\.`;\s*return;/);
   });
 });
 
