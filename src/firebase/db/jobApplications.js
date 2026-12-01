@@ -15,6 +15,9 @@ import {
   limit as fbLimit,
   onSnapshot,
   getDocs,
+  doc,
+  setDoc,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db } from "../firebaseConfig";
 import { logger } from "../../utils/logger";
@@ -105,3 +108,35 @@ export const fetchPendingJobIds = async (studentId, classCode) => {
   }
 };
 
+
+// 🔌 대통령의 직업 승인 범위 — classSettings/{학급}/settings/jobApproval.presidentScope
+//   "off" 끔 · "general" 일반 직업만 · "all" 권한 직업까지. 쓰기는 rules 가 그 학급 교사만 허용한다.
+//   읽는 규칙은 서버 functions/jobApprovalPower.js presidentScopeOf 와 같다:
+//   문서 없음 = general · 세 값 중 하나 = 그 값 · 그 밖 = off. 화면은 표시만, 실제 차단은 서버.
+export const PRESIDENT_SCOPES = ["off", "general", "all"];
+const jobApprovalSettingRef = (classCode) =>
+  doc(db, "classSettings", classCode, "settings", "jobApproval");
+
+export const subscribePresidentJobScope = (classCode, callback) => {
+  if (!db || !classCode) return () => {};
+  return onSnapshot(
+    jobApprovalSettingRef(classCode),
+    (snap) => {
+      if (!snap.exists()) return callback("general");
+      const v = snap.data().presidentScope;
+      return callback(PRESIDENT_SCOPES.includes(v) ? v : "off");
+    },
+    (error) => {
+      logger.warn("[jobApplications] 승인 설정 구독 실패:", error);
+      callback(null); // 모른다
+    },
+  );
+};
+
+export const setPresidentJobScope = (classCode, scope) => {
+  if (!PRESIDENT_SCOPES.includes(scope)) return Promise.reject(new Error("알 수 없는 범위"));
+  return setDoc(jobApprovalSettingRef(classCode), {
+    presidentScope: scope,
+    updatedAt: serverTimestamp(),
+  });
+};

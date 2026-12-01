@@ -19,9 +19,7 @@ const FILTERS = [
   { key: "rejected", label: "거절함", icon: XCircle },
 ];
 
-// isTeacher=false 는 임명된 대통령 — «권한» 직업(지정 전용)은 단추 대신 «선생님만»을 보인다.
-//   표시일 뿐이다. 누가 무엇을 처리할 수 있는지는 서버(functions/jobApprovalPower.js)가 정한다.
-const JobApplicationsPanel = ({ isTeacher = true }) => {
+const JobApplicationsPanel = () => {
   const { userDoc } = useAuth();
   const classCode = userDoc?.classCode;
   const myUid = userDoc?.id;
@@ -178,11 +176,7 @@ const JobApplicationsPanel = ({ isTeacher = true }) => {
                       </span>
                     )}
                   </span>
-                  {filter === "pending" && !isTeacher && a.appointedOnly === true ? (
-                    <span className="text-xs" style={{ color: "#64748b" }} data-testid="teacher-only-job">
-                      선생님만
-                    </span>
-                  ) : filter === "pending" ? (
+                  {filter === "pending" ? (
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleAction(a.id, "approve")}

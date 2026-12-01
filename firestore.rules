@@ -2298,9 +2298,16 @@ service cloud.firestore {
         // 🏫 Phase1: classCode=상위 경로 바인딩.
         // 💰 coupon(학급별 쿠폰 가치, 2026-10-02 전역 mainSettings 에서 분리) — 쿠폰 1개가 현금이 되는 비율이라
         //    값까지 묶는다: 정수 1 ~ 1,000,000, 키는 couponValue·updatedAt 만(functions/classCoupon.js 와 같은 상한).
+        // 💼 jobApproval(대통령의 직업 승인 범위, 2026-12-01) — 값은 off·general·all 셋뿐, 키는 presidentScope·updatedAt 만.
+        //    지우지 못한다: 문서가 없으면 서버가 «일반 직업만»으로 읽으므로, 꺼 둔 학급에서 문서를 지우면 다시 열린다
+        //    (functions/jobApprovalPower.js presidentScopeOf).
         allow create, update: if isClassAdmin(classCode) &&
-                                 (settingId != 'coupon' || isValidClassCoupon());
-        allow delete: if isClassAdmin(classCode) && settingId != 'coupon';
+                                 (settingId != 'coupon' || isValidClassCoupon()) &&
+                                 (settingId != 'jobApproval' || (
+                                   request.resource.data.keys().hasOnly(['presidentScope', 'updatedAt']) &&
+                                   request.resource.data.presidentScope in ['off', 'general', 'all']
+                                 ));
+        allow delete: if isClassAdmin(classCode) && settingId != 'coupon' && settingId != 'jobApproval';
       }
     }
 

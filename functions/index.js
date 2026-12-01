@@ -131,7 +131,13 @@ exports.deleteGroupPurchase = groupPurchaseService.deleteGroupPurchase;
 // 🎭 아바타 상점 구매 + 시드 (서버사이드)
 const { transferPowerOf } = require("./transferPower");
 const { isSelfTargetBlocked } = require("./selfTarget");
-const { canProcessJobApplication, JOB_APPROVER_TITLE } = require("./jobApprovalPower");
+const {
+  canProcessJobApplication,
+  presidentScopeOf,
+  JOB_APPROVER_TITLE,
+  JOB_APPROVAL_SETTING_ID,
+  MAX_APPOINTED_READS,
+} = require("./jobApprovalPower");
 // 🎟️ 관리자 쿠폰 지급/회수 — 위임 학생·대통령도 쓰게 서버로(2026-11-17)
 exports.adminCouponAction = require("./adminCouponService").adminCouponAction;
 exports.processBankruptcy = require("./bankruptcyService").processBankruptcy; // ⚖️ 파산 처리(교사 전용)
@@ -10308,7 +10314,7 @@ exports.processJobApplication = onCall(
     //    가져오면 할일 승인만 위임받은 학생이 남의 직업 신청을 승인해 **남의 주급을 올린다.**
     //    직업은 주급의 입력이라 학생에게 열지 않는다.
     //    🏛️ 2026-12-01 사용자 «대통령 직업 승인 가능하도록 수정해줘» — **교사가 임명한 대통령**에게
-    //    «남의 · 일반 직업» 신청만 연다. 누가 무엇을 처리할 수 있는지는 jobApprovalPower.js 한 곳이 정한다.
+    //    남의 직업 신청을 연다(같은 날 권한 직업까지 + 학급 교사의 끄기/켜기). 판정은 jobApprovalPower.js 한 곳.
     //    위임 학생에게는 여전히 열지 않는다(이 함수는 위임 필드를 읽지 않는다).
     const { uid, classCode, isAdmin, userData: entryUser } =
       await checkAuthAndGetUserData(request, false);
@@ -10368,6 +10374,11 @@ exports.processJobApplication = onCall(
       throw new HttpsError("permission-denied", "직업 승인 권한이 없습니다.");
     }
     const callerRef = db.collection("users").doc(uid);
+    // 🔌 학급 교사가 고르는 범위(끔 / 일반 직업만 / 권한 직업까지 · 2026-12-01 사용자 «기능을 끄고 켤 수 있도록»).
+    //    rules: 쓰기는 그 학급 교사만(classSettings/{classCode}/settings 아래 문서). 트랜잭션 안에서 읽는다 —
+    //    교사가 끈 직후 들어온 대통령의 요청이 옛 값으로 커밋되지 않게.
+    const jobApprovalSettingRef =
+      db.collection("classSettings").doc(classCode).collection("settings").doc(JOB_APPROVAL_SETTING_ID);
 
     const appRef = db.collection("jobApplications").doc(applicationId);
     let resultMessage = "";
@@ -10401,8 +10412,9 @@ exports.processJobApplication = onCall(
         // 🔒 권한 재판정 — 전부 **이 트랜잭션 안에서 읽은 값**으로 한다.
         //    · 호출자 문서: 지금도 교사인가 / 지금도 임명된 대통령인가(학급도 다시 대조)
         //    · 직업 문서: 지금 지정 전용인가(신청서의 appointedOnly 는 안 믿는다)
-        //    대통령은 «남의 · 일반 직업»만, 교사는 종전대로. 자기 신청은 누구도 못 한다.
-        //    거절(reject)도 같은 판정을 탄다 — 대통령이 권력직 신청을 지워 버리지 못하게.
+        //    · 학급 설정: 선생님이 대통령 직업 승인을 켜 두었는가
+        //    대통령은 선생님이 고른 범위까지 처리한다(끔 / 일반 직업만 / 권한 직업까지). 자기 신청·«대통령» 자리·
+        //    대통령의 신청·지워진 직업은 어느 범위에서도 못 한다. 교사는 종전대로. 거절(reject)도 같은 판정을 탄다.
         const callerDoc = await transaction.get(callerRef);
         const callerData = callerDoc.exists ? callerDoc.data() : null;
         if (!callerData || callerData.classCode !== classCode) {
@@ -10432,20 +10444,31 @@ exports.processJobApplication = onCall(
             ...toJobIdArray(callerData.appointedJobIds),
             ...toJobIdArray(studentData?.appointedJobIds),
           ]),
-        ].filter(okId).slice(0, 40);
+        ].filter(okId);
+        // 임명 직업이 비정상적으로 많으면 다 읽지 않는다 — 그러면 대통령 여부를 «모른다»로 두어
+        //   대통령 처리를 막는다(잘라 읽고 «대통령 아님»으로 오판하지 않게 · 수정 전 교차검증 codex).
+        const tooManyAppointed = appointedIds.length > MAX_APPOINTED_READS;
         const freshJobMap = new Map();
-        for (const id of appointedIds) {
+        for (const id of appointedIds.slice(0, MAX_APPOINTED_READS)) {
           const d = await transaction.get(db.collection("jobs").doc(id));
           if (d.exists && d.data().classCode === classCode) freshJobMap.set(id, d.data());
         }
+        const settingDoc = await transaction.get(jobApprovalSettingRef);
+        const jobInClass = job && job.classCode === classCode ? job : null;
+        // 신청자가 이 학급 학생이 아니면(전학) «모른다» — 대통령은 남의 학급 학생 신청을 못 건드린다.
+        const applicantKnown =
+          !!studentData && studentData.classCode === classCode && !tooManyAppointed;
         const verdict = canProcessJobApplication({
           isAdmin: hasAdminPower(callerData),
-          isPresident: hasJobTitle(callerData, freshJobMap, JOB_APPROVER_TITLE),
-          applicantIsPresident: studentData
+          presidentScope: presidentScopeOf(settingDoc.exists ? settingDoc.data() : null),
+          isPresident:
+            !tooManyAppointed && hasJobTitle(callerData, freshJobMap, JOB_APPROVER_TITLE),
+          applicantIsPresident: applicantKnown
             ? hasJobTitle(studentData, freshJobMap, JOB_APPROVER_TITLE)
             : undefined,
+          jobIsApproverTitle: jobInClass ? jobInClass.title === JOB_APPROVER_TITLE : undefined,
           // 다른 학급 직업·삭제된 직업은 «모른다» — 대통령은 못 건드리고 교사는 아래 존재 검사로 간다.
-          appointedJob: job && job.classCode === classCode ? isAppointedJob(job) : undefined,
+          appointedJob: jobInClass ? isAppointedJob(jobInClass) : undefined,
           isSelf: app.studentId === uid,
         });
         if (!verdict.ok) throw deny(verdict.reason);
