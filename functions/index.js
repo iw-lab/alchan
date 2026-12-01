@@ -130,6 +130,7 @@ exports.deleteGroupPurchase = groupPurchaseService.deleteGroupPurchase;
 
 // 🎭 아바타 상점 구매 + 시드 (서버사이드)
 const { transferPowerOf } = require("./transferPower");
+const { isSelfTargetBlocked } = require("./selfTarget");
 // 🎟️ 관리자 쿠폰 지급/회수 — 위임 학생·대통령도 쓰게 서버로(2026-11-17)
 exports.adminCouponAction = require("./adminCouponService").adminCouponAction;
 exports.processBankruptcy = require("./bankruptcyService").processBankruptcy; // ⚖️ 파산 처리(교사 전용)
@@ -3331,6 +3332,7 @@ exports.adminCashAction = onCall({ region: "asia-northeast3" }, async (request) 
   const isAdmin = hasAdminPower(userData);
   const power = await transferPowerOf(userData, classCode, "moneyTransfer", isAdmin);
   // 위임과 대통령은 같은 제약을 받는다(국고 = 승인 교사 · 자기 자신 대상 금지 · 마이너스 회수 금지)
+  //   예외 둘: 마이너스 회수(allowNegativeTake)와 «자기에게 보내기»(selfTarget.js)는 임명된 대통령에게만 열려 있다.
   const isDelegated = !isAdmin && power.allowed;
   if (!isAdmin && !isDelegated) {
     throw new HttpsError(
@@ -3414,12 +3416,14 @@ exports.adminCashAction = onCall({ region: "asia-northeast3" }, async (request) 
 
   // 4) 대상별 트랜잭션(원자적, 대상별 멱등).
   //    - 자기참조 방지(트랜잭션 전 skip): ① 위임 학생이 자기 자신 대상 = 자기 cash 조작(민팅/회수)
-  //      차단(방어심층화) ② take/toMe에서 대상==국고(관리자) 본인 = 자기→자기 회수 net 0 no-op
+  //      차단(방어심층화 — 단, 임명된 대통령의 «자기에게 보내기»는 2026-12-01 부터 허용) ② take/toMe에서 대상==국고(관리자) 본인 = 자기→자기 회수 net 0 no-op
   //      (구현 버그 방지: 차감만 되고 적립 skip돼 관리자 cash가 파괴되던 케이스).
   //    - 오류 처리: 이미 처리분(already-exists)은 skip, 그 외 per-target 오류는 전체 중단 대신
   //      failures에 수집하고 계속(부분성공 보고 — 한 학생 데이터 문제로 배치 전체가 깨지지 않게).
   for (const targetId of targetUserIds) {
-    if (isDelegated && targetId === uid) continue;
+    // 2026-12-01 사용자 «대통령이 자기 자신에게 스스로 돈을 보낼 수 있게 해줘» — 임명된 대통령의 보내기(send)만
+    //   자기 자신을 대상으로 삼을 수 있다. 위임만 받은 학생·자기 돈 가져오기/없애기는 그대로 건너뛴다(selfTarget.js).
+    if (isSelfTargetBlocked({ isDelegated, byJob: power.byJob, action, targetId, uid })) continue;
     if (action === "take" && takeMode === "toMe" && targetId === effectiveAdminId) {
       continue;
     }

@@ -1174,8 +1174,31 @@ if (want("president")) {
     const a1 = (await userDoc(s1)).cash, t1 = (await userDoc(t)).cash;
     note("president-cash", { student1: a1 - a0, treasury: t1 - t0 });
     expect(a1 - a0 === 600 && t1 - t0 === 400, `잔액 변화 학생 ${a1 - a0}(기대 600) 국고 ${t1 - t0}(기대 400)`);
-    const self = await call(1, "adminCashAction", { targetUserIds: [st.students[1].uid], action: "send", amountType: "fixed", amount: 999, idempotencyKey: key() });
-    expect(self.ok && self.data.count === 0, `대통령이 자기에게 보냈다 ${JSON.stringify(self).slice(0, 160)}`);
+    // 2026-12-01 사용자 «대통령이 자기 자신에게 스스로 돈을 보낼 수 있게 해줘» — 보내기만 열고, 자기 돈 가져오기·없애기는 그대로 막는다
+    const me = st.students[1].uid, m0 = (await userDoc(me)).cash, tS0 = (await userDoc(t)).cash;
+    const self = await call(1, "adminCashAction", { targetUserIds: [me], action: "send", amountType: "fixed", amount: 999, idempotencyKey: key() });
+    const m1 = (await userDoc(me)).cash;
+    expect(self.ok && self.data.count === 1 && m1 - m0 === 999, `대통령이 자기에게 못 보냈다 ${m1 - m0} ${JSON.stringify(self).slice(0, 160)}`);
+    for (const takeMode of ["toMe", "remove"]) {
+      const selfTake = await call(1, "adminCashAction", { targetUserIds: [me], action: "take", takeMode, amountType: "fixed", amount: 100, idempotencyKey: key() });
+      expect(selfTake.ok && selfTake.data.count === 0, `대통령이 자기 돈을 ${takeMode} 했다 ${JSON.stringify(selfTake).slice(0, 160)}`);
+    }
+    const m2 = (await userDoc(me)).cash, tS1 = (await userDoc(t)).cash;
+    expect(m2 === m1 && tS1 === tS0, `자기 대상 뒤 잔액이 어긋났다 대통령 ${m2 - m1} 국고 ${tS1 - tS0}`);
+  });
+  await step("president: 돈 화면(UI)에서 자기 자신을 골라 700 보내기", async () => {
+    const me = st.students[1].uid, m0 = (await userDoc(me)).cash;
+    const p = S[1].page;
+    await go(S[1], "/admin/money-transfer"); await settle(p, 1200);
+    await p.locator(".user-item").nth(1).locator(".user-label").click(); // 번호 순 둘째 줄 = 2번 = 대통령 본인
+    await p.locator('input[type="number"]').first().fill("700");
+    await p.locator("#taxRate").fill("0"); // 화면 기본 세금 10% — 남기면 630 이 들어온다(첫 실측에서 이 시험이 그걸 빼먹었다)
+    await p.locator('button[type="submit"]').click();
+    await waitFor(async () => (await userDoc(me)).cash === m0 + 700, { timeout: 15000 * SLOW, msg: "UI 자기에게 보내기 반영" });
+    let msg = "";
+    await waitFor(async () => !!(msg = await p.evaluate(() => document.body.innerText.match(/\d+명에게[^\n]*보내기 완료[^\n]*/)?.[0] || "")), { timeout: 15000 * SLOW, msg: "보내기 완료 문구" });
+    note("president-self-send-ui", msg);
+    expect(/^1명에게/.test(msg), `완료 문구가 1명이 아니다 «${msg}»`);
   });
   await step("president: 쿠폰 보내기·가져오기(국고로)·0개 바닥·교사 쿠폰 금지", async () => {
     const s1 = st.students[0].uid, t = st.teacherUid;
