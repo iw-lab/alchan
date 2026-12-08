@@ -54,6 +54,7 @@ import { WifiOff } from "lucide-react";
 import { getStreakInfo, DailyRewardBanner } from "./DailyReward";
 import EconomicEventBanner from "./EconomicEventBanner";
 import AutoPriceNotice from "./AutoPriceNotice";
+import PolicyChangeNotice from "./PolicyChangeNotice";
 import { EconomicEventProvider } from "../hooks/useActiveEconomicEvent";
 const EconomicEventPopup = lazyWithRetry(() => import("./EconomicEventPopup"));
 const NewBillPopup = lazyWithRetry(() => import("./NewBillPopup"));
@@ -532,13 +533,15 @@ export default function AlchanLayout() {
             />
           )}
 
-          {/* 알림 배너 4종 — 본문과 같은 폭에서 멈춘다(index.css .app-banner) */}
+          {/* 알림 배너 5종 — 본문과 같은 폭에서 멈춘다(index.css .app-banner) */}
           {!isImmersiveMusicRoom && (
             <div className="app-banner">
               {/* 경제 이벤트 */}
               <EconomicEventBanner />
               {/* 📢 자동 물가 기본 켜짐 — 선생님에게 한 번 안내 */}
               <AutoPriceNotice />
+              {/* 📢 개인정보 처리방침 변경 고지 — 모두에게, 시행 1주 뒤까지 */}
+              <PolicyChangeNotice />
               <Suspense fallback={null}>
                 {/* 📢 투표 미참여 법안 */}
                 <VoteReminderBanner />
