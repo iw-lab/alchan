@@ -168,12 +168,6 @@
       "location": "asia-northeast3",
       "rules": "firestore.rules",
       "indexes": "firestore.indexes.json"
-    },
-    {
-      "database": "alchan-kr",
-      "location": "asia-northeast3",
-      "rules": "firestore.rules",
-      "indexes": "firestore.indexes.json"
     }
   ],
   "functions": [

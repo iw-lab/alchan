@@ -61,8 +61,8 @@ const scheduler = require("./scheduler-http");
 // 🔥 핵심 스케줄러만 유지 (16개 → 5개)
 exports.stockPriceScheduler = scheduler.stockPriceScheduler; // 주식 가격 업데이트 스케줄러 (HTTP, GHA/수동 호출용 백업)
 exports.stockPriceSchedulerV2 = scheduler.stockPriceSchedulerV2; // 주식 가격 업데이트 스케줄러 (Cloud Scheduler v2, 5분마다 자동)
-exports.weeklyEconomySchedulerV2 = scheduler.weeklyEconomySchedulerV2; // 주급(월) + 월세·재산세(금) (Cloud Scheduler v2)
-exports.hourlySchedulerV2 = scheduler.hourlySchedulerV2; // 자정리셋 + 경제이벤트 + 환율 통합 (Cloud Scheduler v2)
+// 주급(월) + 월세·재산세(금) = hourlySchedulerV2 의 :30 틱(2026-12-08 합침 · scheduler-http.js runWeeklyEconomy)
+exports.hourlySchedulerV2 = scheduler.hourlySchedulerV2; // 자정리셋 + 경제이벤트 + 환율 + 주간 경제(월·금 08:30) + 배당(09:00, 매월 1일)
 exports.midnightReset = scheduler.midnightReset; // 자정 리셋용 엔드포인트 (수동 호출 백업)
 exports.weeklySalary = scheduler.weeklySalary; // 주급 지급용 엔드포인트 (수동 호출 백업)
 exports.weeklyRent = scheduler.weeklyRent; // 월세 징수용 엔드포인트 (수동 호출 백업)
@@ -111,8 +111,8 @@ exports.manualUpdateStockMarket = scheduler.manualUpdateStockMarket; // 주식 �
 // 🔥 TTL 만료 문서 정리
 exports.cleanupExpiredDocuments = scheduler.cleanupExpiredDocuments; // TTL 만료 문서 자동 삭제
 
-// 💎 주식 배당 시스템 (매월 첫 금요일 09:00 KST)
-exports.dividendSchedulerV2 = scheduler.dividendSchedulerV2; // 월간 배당 자동 지급 (Cloud Scheduler v2)
+// 💎 주식 배당 시스템 (매월 1일 09:00 KST — hourlySchedulerV2 가 부른다)
+// 월간 배당 자동 지급 = hourlySchedulerV2 09:00 분기(실제 지급 매월 1일 · 2026-12-08 합침)
 exports.payDividendsManual = scheduler.payDividendsManual;   // 수동 배당 지급 (테스트/긴급용)
 
 // 🔄 마이그레이션 endpoint

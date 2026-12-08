@@ -25,6 +25,7 @@ const {
   HttpsError,
 } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { scheduleTickPlan } = require("./scheduleTickPlan");
 const { checkAuthAndGetUserData, findApprovedAdminSnap, db, admin, logger, bumpCatalogVersion } = require("./utils");
 const { classCouponRef, couponValueFrom } = require("./classCoupon");
 const {
@@ -3115,21 +3116,12 @@ exports.cleanupExpiredDocuments = onRequest(
 // 🔥 [Cloud Scheduler v2] 주간 경제 스케줄러 — 주급(월), 월세+재산세(금)
 // 1개 Cloud Scheduler job으로 주급/월세/재산세 3가지 처리
 // ===================================================================================
-exports.weeklyEconomySchedulerV2 = onSchedule(
+// 🗓️ 주간 경제 — KST 월·금 08:30 · 주급(월) / 재산세+월세+자동 물가(금).
+//   2026-12-08 예약 작업 합치기: 따로 있던 Cloud Scheduler job 을 없애고 hourlySchedulerV2 의 :30 틱이
+//   «월·금 8시» 일 때만 이 함수를 부른다(시각·요일 그대로). 잡 4개 → 2개 = 결제 계정 무료 3개 안.
+//   ⚠️ hourly 는 timeZone "Asia/Seoul" 이라 08:30 은 KST 다. 아래 요일 판정 `kstNow.getUTCDay()` 는 실제 시각 기준.
+async function runWeeklyEconomy(firedAtMs = Date.now()) {
   {
-    region: "asia-northeast3",
-    // KST 월·금 08:30 — 주급(월) / 재산세+월세(금).
-    // ⚠️ timeZone 을 UTC 로 두면 "KST 08:30 = UTC 23:30 **전날**"이라 요일 필드까지
-    //    하루 당겨 써야 한다(월 08:30 → 일 23:30). 실제로 예전엔 그렇게 적혀 있었고,
-    //    시간만 고치고 요일을 안 당기면 지급이 통째로 하루 밀린다. 그 함정을 없애려고
-    //    스케줄 자체를 KST 로 표기한다. 한국은 서머타임이 없어 연중 고정이다.
-    //    (아래 본문의 요일 판정 `kstNow.getUTCDay()` 는 실제 시각 기준이라 이 설정과 무관하게 그대로 동작한다.)
-    schedule: "30 8 * * 1,5", // KST 월·금 08:30
-    timeZone: "Asia/Seoul",
-    timeoutSeconds: 540,
-    memory: "512MiB",
-  },
-  async () => {
     try {
       const vacationMode = await isVacationMode();
       if (vacationMode) {
@@ -3137,7 +3129,8 @@ exports.weeklyEconomySchedulerV2 = onSchedule(
         return;
       }
 
-      const now = new Date();
+      // 요일·주 키는 «예약 시각»으로 잰다 — 늦게 시작한 실행도 제 자리(그 주·그 요일)를 지킨다.
+      const now = new Date(firedAtMs);
       const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
       const day = kstNow.getUTCDay(); // 0=Sun, 1=Mon, 5=Fri
 
@@ -3164,9 +3157,17 @@ exports.weeklyEconomySchedulerV2 = onSchedule(
         const jobErrors = [];
         for (const job of jobs) {
           const ref = db.collection("systemState").doc(job.doc);
-          const claimed = await claimPeriodLock(ref, taxWeekKey, {
-            label: `weeklyEconomyV2 ${job.label}`,
-          });
+          // 잠금 트랜잭션 자체가 터져도 다음 작업은 돌린다(교차검증 2026-12-08 — 종전엔 루프 밖으로 튀어 월세·물가까지 멈췄다).
+          let claimed;
+          try {
+            claimed = await claimPeriodLock(ref, taxWeekKey, {
+              label: `weeklyEconomyV2 ${job.label}`,
+            });
+          } catch (lockError) {
+            logger.error(`[weeklyEconomyV2] ${job.label} 잠금 실패:`, lockError);
+            jobErrors.push(`${job.label} 잠금: ${lockError?.message || lockError}`);
+            continue;
+          }
           if (!claimed) {
             logger.info(`[weeklyEconomyV2] ${job.label} 이번 주 이미 완료 또는 진행 중 — skip`);
             continue;
@@ -3196,8 +3197,8 @@ exports.weeklyEconomySchedulerV2 = onSchedule(
       //    락은 위에서 이미 풀렸으므로(status:"failed") 수동/다음 실행이 실제로 지급한다.
       throw error;
     }
-  },
-);
+  }
+}
 
 
 // ===================================================================================
@@ -3208,12 +3209,23 @@ exports.weeklyEconomySchedulerV2 = onSchedule(
 exports.hourlySchedulerV2 = onSchedule(
   {
     region: "asia-northeast3",
-    schedule: "0 * * * *", // 매시 정각
+    // 매시 정각 + 30분. :30 틱은 «월·금 08:30 주간 경제» 하나만 한다(나머지 :30 틱은 읽기 0으로 바로 끝).
+    //   2026-12-08: 주간 경제·배당 job 을 여기로 합쳤다 — 발사 시각은 그대로, Cloud Scheduler job 4개 → 2개.
+    schedule: "0,30 * * * *",
     timeZone: "Asia/Seoul",
     timeoutSeconds: 540,
     memory: "512MiB",
   },
-  async () => {
+  async (event) => {
+    // 무엇을 할지는 scheduleTickPlan 이 «예약 시각»만 보고 정한다(시험: src/test/functions/salarySchedule.test.js).
+    //   실제 시작 시각(Date.now())을 쓰면 08:30 틱이 늦게 떠 09:00 을 넘길 때 :00 틱으로 잘못 갈린다(교차검증 2026-12-08).
+    //   event.scheduleTime = X-CloudScheduler-ScheduleTime 헤더(firebase-functions v2), 없으면 지금.
+    const firedAtMs = Date.parse(event?.scheduleTime) || Date.now();
+    const plan = scheduleTickPlan(firedAtMs);
+    if (plan.halfTick) {
+      if (plan.weeklyEconomy) await runWeeklyEconomy(firedAtMs); // 방학 확인·기간 잠금·실패 재throw 는 그 안에 있다
+      return;
+    }
     try {
       const vacationMode = await isVacationMode();
       if (vacationMode) {
@@ -3225,7 +3237,7 @@ exports.hourlySchedulerV2 = onSchedule(
       //   필요 시 scheduler.yml workflow_dispatch로 수동 실행 (init-classroom 등).
       //   ⚠️ recover-teachers·backfill-musicrooms 는 2026-08-20 제거됐다(완료된 마이그레이션).
 
-      const now = new Date();
+      const now = new Date(firedAtMs);
       const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
       const hour = kstNow.getUTCHours();
       const day = kstNow.getUTCDay(); // 0=Sun, 1=Mon ... 5=Fri, 6=Sat
@@ -3236,6 +3248,16 @@ exports.hourlySchedulerV2 = onSchedule(
       // 🔁 분기별 try/catch 는 **부분 실패 허용**이 의도다(환율이 죽어도 경제이벤트는 돌아야 한다).
       //    다만 종전엔 삼키기만 해서 job 이 초록색으로 끝났다 — 실패를 모아 마지막에 던진다(3차 검증 HIGH3).
       const branchErrors = [];
+
+      // 💎 09:00 월간 배당 — 종전 dividendSchedulerV2 "0 9 1-7 * 5" 와 같은 발사(1~7일 매일 또는 금요일). 월 1회는 잠금이 지킨다
+      //    (실제 지급일 = 매월 1일 · 사연은 scheduleTickPlan.js).
+      //    종전엔 별도 함수라 경제 이벤트와 «동시에» 각자 540초를 썼다 — 그대로 나란히 돌리고 끝에서 모은다(교차검증 2026-12-08).
+      const dividendRun = plan.monthlyDividend
+        ? runMonthlyDividends().then(
+          () => null,
+          (e) => `배당: ${e?.message || e}`,
+        )
+        : Promise.resolve(null);
 
       // 🕛 자정 (KST 0시): 일일 과제 리셋 + 적금 자동 납입
       if (hour === 0) {
@@ -3312,12 +3334,11 @@ exports.hourlySchedulerV2 = onSchedule(
         }
       }
 
-      // 시간대 밖이면 로그만
-      if (hour !== 0 && hour !== 7 && !(isWeekday && hour >= 8 && hour <= 17)) {
-        // no-op: 빠른 종료 (Firestore 읽기 0)
-        return;
-      }
+      const dividendError = await dividendRun;
+      if (dividendError) branchErrors.push(dividendError);
 
+      // 시간대 밖(분기 없음)이면 위에서 읽기 0 으로 지나왔다. 조기 return 을 두지 않는다 —
+      //   주말 09:00 배당 실패가 그 return 에 삼켜져 초록색으로 끝났다(교차검증 2026-12-08).
       if (branchErrors.length > 0) {
         throw new Error(`hourlyV2 부분 실패 — ${branchErrors.join(" / ")}`);
       }
@@ -3331,18 +3352,13 @@ exports.hourlySchedulerV2 = onSchedule(
 );
 
 // ===================================================================================
-// 💎 [Cloud Scheduler v2] 매월 첫 금요일 KST 09:00 — 주식 배당 지급
-// cron "0 9 1-7 * 5" = 매월 1~7일 중 금요일 (= 첫 금요일) 09:00
+// 💎 주식 배당 지급 — 종전 cron "0 9 1-7 * 5" 는 유닉스 OR 규칙으로 «1~7일 매일 또는 매주 금요일» 09:00 에 떴다
+//    (첫 금요일이 아니다). 월 1회 지급은 월 잠금이 지킨다 → 실제 지급일 = 매월 1일.
 // ===================================================================================
-exports.dividendSchedulerV2 = onSchedule(
+// 💎 월간 배당 — KST 09:00, 실제 지급은 매월 1일(scheduleTickPlan.js 사연). hourlySchedulerV2 의 :00 틱이 부른다(2026-12-08 합치기).
+//   중복 지급은 dividendService 의 기간 잠금(schedulerLocks/dividend · monthKey)이 막는다.
+async function runMonthlyDividends() {
   {
-    region: "asia-northeast3",
-    schedule: "0 9 1-7 * 5",
-    timeZone: "Asia/Seoul",
-    timeoutSeconds: 540,
-    memory: "512MiB",
-  },
-  async () => {
     try {
       const vacationMode = await isVacationMode();
       if (vacationMode) {
@@ -3358,8 +3374,8 @@ exports.dividendSchedulerV2 = onSchedule(
       //    이라 자동 재시도는 붙지 않는다. 삼키면 실패가 성공으로 보고돼 아무도 모른다.
       throw error;
     }
-  },
-);
+  }
+}
 
 
 // ===================================================================================

@@ -27,7 +27,8 @@ import { accessToken } from "./_auth.mjs";
 
 const PROJECT = "inconomysu-class";
 const REGION = "asia-northeast3";
-const FUNCS = ["stockPriceSchedulerV2", "hourlySchedulerV2", "weeklyEconomySchedulerV2", "dividendSchedulerV2"];
+// 2026-12-08: 주간 경제·배당은 hourlySchedulerV2 안으로 합쳐졌다 — job 은 둘뿐이다.
+const FUNCS = ["stockPriceSchedulerV2", "hourlySchedulerV2"];
 const CMD = process.argv[2] || "status";
 const FAIL_IF_PAUSED = process.argv.includes("--fail-if-paused");
 
