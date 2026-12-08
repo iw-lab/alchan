@@ -20,7 +20,7 @@ const PrivacyPolicy = () => {
  </div>
  <div>
  <h1 className="text-3xl font-bold text-slate-800">개인정보처리방침</h1>
- <p className="text-slate-500 text-sm mt-1">최종 수정일: 2026년 11월 14일 · 시행일: 2026년 11월 14일</p>
+ <p className="text-slate-500 text-sm mt-1">최종 수정일: 2026년 12월 8일 · 시행일: 2026년 12월 15일</p>
  </div>
  </div>
 
@@ -249,6 +249,13 @@ const PrivacyPolicy = () => {
  <p className="text-slate-800 font-semibold mb-1">Google Firebase (Google LLC)</p>
  <p className="text-slate-700 text-sm">위탁 업무: 클라우드 서버 운영, 데이터베이스(Firestore), 인증(Firebase Auth), 파일 저장(Cloud Storage)</p>
  <p className="text-slate-700 text-sm">서버 위치: <span className="text-green-600 font-medium">대한민국 서울 리전 (asia-northeast3)</span> — 학생 계정·자산·활동 기록과 게시판 첨부파일 모두 국내 서버에 저장됩니다. (2026-08-19~20 미국 리전에서 국내로 이전 완료)</p>
+ </div>
+ <div>
+ <p className="text-slate-800 font-semibold mb-1">Anthropic, PBC (미국) · Google LLC (미국, Gemini)</p>
+ <p className="text-slate-700 text-sm">위탁 업무: 세금정산표 사진 판독(선생님·국세청장이 올린 주간 정산표의 손글씨 금액 읽기). Anthropic Claude 가 먼저 읽고, 안 될 때만 Google Gemini 가 읽습니다.</p>
+ <p className="text-slate-700 text-sm">이전 항목: 이름 칸을 기기 안에서 검게 가린 정산표 사진(학생 번호·금액). 이름은 보내지 않습니다.</p>
+ <p className="text-slate-700 text-sm">이전 국가·시기·방법: 미국 · 사진 읽기 버튼을 누를 때 · 암호화된 통신(HTTPS)으로 전송</p>
+ <p className="text-slate-700 text-sm">보유 기간: 알찬은 사진을 저장하지 않습니다. 판독 업체는 각자의 API 약관에 따라 사진을 AI 학습에 쓰지 않으며, 오남용 감시를 위해 정해진 기간만 보관한 뒤 지웁니다.</p>
  </div>
  </div>
  </div>

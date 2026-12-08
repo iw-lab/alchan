@@ -193,3 +193,12 @@ describe("readTaxSheet 배선", () => {
     expect(SERVICE).toContain("return { rows, sheetHash, model: usedModel, applied }");
   });
 });
+
+describe("개인정보 처리방침", () => {
+  it("⭐ 판독 업체(Anthropic·Google Gemini)를 위탁·국외 이전에 적는다 — 업체를 바꾸면 방침도 같이", () => {
+    const policy = readFileSync(resolve(process.cwd(), "src/pages/legal/PrivacyPolicy.js"), "utf8");
+    expect(policy).toContain("Anthropic, PBC (미국)");
+    expect(policy).toMatch(/Google LLC \(미국, Gemini\)/);
+    expect(policy).toContain("세금정산표 사진 판독");
+  });
+});
