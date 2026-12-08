@@ -2,7 +2,8 @@
  * 세금정산(2026-11-17 사용자 «관리자탭에 세금정산 · 사진을 찍어 넣으면 학생별로 세금·쿠폰을 자동으로»).
  *
  * 두 단계로 나눈다 — 사진을 읽는 일과 돈을 옮기는 일을 한 번에 하지 않는다.
- *   ① readTaxSheet   : 선생님이 찍은 주간 정산표 사진 → Gemini(Vertex AI)가 칸마다 글자·금액을 읽어 돌려준다.
+ *   ① readTaxSheet   : 선생님이 찍은 주간 정산표 사진 → Claude(키가 있으면 · taxSheetClaude.js)가, 없거나 실패하면
+ *                      Gemini(Vertex AI)가 칸마다 글자·금액을 읽어 돌려준다(2026-12-08 사용자 «클로드로 바꿔»).
  *                      돈은 하나도 움직이지 않는다. 사진은 저장하지 않는다(판독이 끝나면 버린다).
  *   ② applyTaxSettlement : 선생님이 화면에서 확인·고친 «학생별 합계»만 받아 옮긴다.
  *                      벌금 = 학생 → 국고(승인 교사 cash) · 세입 통계(otherTaxRevenue) · 마이너스 허용(processFine 과 같은 규칙)
@@ -22,11 +23,15 @@ const {
 } = require("./utils");
 const { cleanSheet, validateSettlementItems, LIMITS } = require("./taxSettlementMath");
 const { buildJobMap, hasJobTitle } = require("./jobUtils");
+const { anthropicKey, askClaude, redactKey, CLAUDE_MODEL } = require("./taxSheetClaude");
 
 const PROJECT = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "inconomysu-class";
 // 서울 리전엔 Gemini 가 없다(2026-11-17 실측: asia-northeast3·northeast1 모두 404) → 전역 엔드포인트.
 const MODEL = process.env.TAX_SHEET_MODEL || "gemini-3.8-flash";
 const GEMINI_WAIT_MS = 170000; // 판독 기다리는 상한
+const CLAUDE_WAIT_MS = 55000; // Claude 를 기다리는 상한 — 넘으면 Gemini 로. 둘을 합쳐도 함수 제한(240s) 안에 들어야 한다
+const READ_BUDGET_MS = 205000; // 판독이 끝나야 하는 시각 = readTaxSheet «진입»부터 205s(함수 240s − 뒤쪽 Firestore 쓰기 여유) · 교차검증 2026-12-08
+const GEMINI_MIN_MS = 5000; // 남은 시간이 이보다 적어도 Gemini 는 한 번 불러 본다(음수 타이머 방지)
 const DAILY_READS = 30; // 학급당 하루 판독 상한(비용·오남용 방지 — 한 장 약 1~2원)
 const CHIEF_DAILY_READS = 10; // 그중 국세청장 몫 — 학생이 학급 한도를 다 써서 선생님이 못 읽는 일이 없게(8way gemini)
 
@@ -88,7 +93,7 @@ async function accessToken() {
   return (await r.json()).access_token;
 }
 
-async function askGemini(imageBase64, mimeType) {
+async function askGemini(imageBase64, mimeType, waitMs = GEMINI_WAIT_MS) {
   const url = `https://aiplatform.googleapis.com/v1/projects/${PROJECT}/locations/global/publishers/google/models/${MODEL}:generateContent`;
   const body = {
     contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text: PROMPT }] }],
@@ -98,7 +103,7 @@ async function askGemini(imageBase64, mimeType) {
   };
   const ctrl = new AbortController();
   // 2026-11-17 사용자 사진 2장이 100초에 끊겼다(우리 시험 사진은 27~39초) — 함수 제한(240s) 안에서 넉넉히
-  const timer = setTimeout(() => ctrl.abort(), GEMINI_WAIT_MS);
+  const timer = setTimeout(() => ctrl.abort(), waitMs);
   const t0 = Date.now();
   try {
     const r = await fetch(url, {
@@ -121,6 +126,28 @@ async function askGemini(imageBase64, mimeType) {
   }
 }
 
+/**
+ * Claude 먼저(키가 있을 때), 안 되면 Gemini. 둘 다 실패해야 던진다.
+ *   Claude 실패를 삼키는 게 아니다 — 로그에 남기고(error) 같은 사진을 Gemini 로 다시 읽어 선생님 일은 멈추지 않게 한다.
+ */
+async function readWithClaudeOrGemini(image, mimeType, classCode, startedAt) {
+  const apiKey = await anthropicKey(PROJECT, accessToken);
+  if (apiKey) {
+    try {
+      const { data, usage, seconds, stop } = await askClaude({
+        apiKey, imageBase64: image, mimeType, prompt: PROMPT, schema: SCHEMA, timeoutMs: CLAUDE_WAIT_MS,
+      });
+      logger.info(`[readTaxSheet] 판독(claude) ${seconds}s stop=${stop} in=${usage.input_tokens} out=${usage.output_tokens}`);
+      return { ...data, __model: CLAUDE_MODEL };
+    } catch (e) {
+      // 오류 문구에 키가 섞여 와도 로그에 남지 않게 가린다(교차검증 2026-12-08)
+      logger.error(`[readTaxSheet] ${classCode} Claude 판독 실패 → Gemini 로 다시 읽음`, redactKey(`${e?.status || ""} ${e?.name || ""} ${e?.message || e}`));
+    }
+  }
+  const left = READ_BUDGET_MS - (Date.now() - startedAt);
+  return { ...(await askGemini(image, mimeType, Math.max(GEMINI_MIN_MS, Math.min(GEMINI_WAIT_MS, left)))), __model: MODEL };
+}
+
 const dayKeyKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 
 // 세금정산 권한 = 선생님(관리자) 또는 선생님이 임명한 «국세청 직원»(국세청장 · 2026-11-17 사용자 «이 세금정산 기능을 국세청장에게도 줘»).
@@ -139,6 +166,7 @@ const requireSettler = async (request) => {
 };
 
 const readTaxSheet = onCall({ region: "asia-northeast3", timeoutSeconds: 240, memory: "512MiB" }, async (request) => {
+  const startedAt = Date.now(); // 판독 예산은 여기서부터 잰다(앞쪽 인증·한도 확인 시간까지 넣어)
   const { uid, classCode, byChief } = await requireSettler(request);
   const { image, mimeType = "image/jpeg" } = request.data || {};
   if (typeof image !== "string" || image.length < 1000) {
@@ -172,8 +200,11 @@ const readTaxSheet = onCall({ region: "asia-northeast3", timeoutSeconds: 240, me
   });
 
   let raw;
+  let usedModel = MODEL;
   try {
-    raw = await askGemini(image, mimeType);
+    raw = await readWithClaudeOrGemini(image, mimeType, classCode, startedAt);
+    usedModel = raw.__model;
+    delete raw.__model;
   } catch (e) {
     logger.error(`[readTaxSheet] ${classCode} 판독 실패`, e);
     // 시간 초과는 사진 탓이 아니다 — «다시 찍어 주세요»라고 하면 선생님이 멀쩡한 사진을 탓한다(2026-11-17 사용자 «화면 잘 보이는데 다시 찍으라네»)
@@ -197,7 +228,7 @@ const readTaxSheet = onCall({ region: "asia-northeast3", timeoutSeconds: 240, me
     at: admin.firestore.FieldValue.serverTimestamp(),
     expireAt: admin.firestore.Timestamp.fromMillis(Date.now() + 30 * 86400e3),
   }, { merge: true });
-  return { rows, sheetHash, model: MODEL, applied };
+  return { rows, sheetHash, model: usedModel, applied };
 });
 
 const applyTaxSettlement = onCall({ region: "asia-northeast3", timeoutSeconds: 300 }, async (request) => {
