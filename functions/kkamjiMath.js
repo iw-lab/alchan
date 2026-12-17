@@ -3,6 +3,7 @@
  *
  * 장부는 학급마다 문서 하나(kkamji/{classCode})다: 지갑·장터 물건이 한 문서에 있어
  * «지갑 합 + 장터에 걸린 수 = 채굴 − 사용» 이 트랜잭션 하나로 지켜진다.
+ * 인출(종이로 돌려줌)하면 지갑에서 빠지고 papersOut 에 쌓인다 — 다시 넣기는 그 장수까지만.
  */
 const DEFAULT_PRICE = 1000000; // 깜지 1장 = 국고가 사 주는 값(기본 100만)
 const MAX_PRICE = 100000000;
@@ -28,6 +29,7 @@ function readState(data) {
     mined: d.mined || {},
     offers: d.offers || {},
     selfMined: d.selfMined || {}, // 대통령·알찬은행장이 «자기 깜지»를 스스로 등록한 장수(선생님 화면에 표시)
+    papersOut: count(d.papersOut), // 인출해서 밖에 나간 종이 깜지(학급 전체) — 종이는 손바뀜이 되므로 학생별로 안 센다
     due: d.due || {}, // 학생별 «낼 깜지» 장수(선생님이 정함 → 학생이 submit 으로 낸다)
   };
 }

@@ -3,7 +3,7 @@
 
 import React, { useState, useRef, useEffect, memo, useMemo } from "react";
 import { hasWeakPassword, clearWeakPassword } from "../utils/weakPassword";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { verifyClassCode } from "../firebase";
 import {
@@ -13,9 +13,10 @@ import {
   Key,
   Building2,
   Trash2,
-  ChevronLeft,
-  ChevronRight,
+  ArrowLeft,
   ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
   Gift,
   Hammer,
   Settings,
@@ -23,6 +24,7 @@ import {
   Send,
 } from "lucide-react";
 import SettingsPanel from "./SettingsPanel";
+import { HOME_PATH, goBack } from "../utils/goBack";
 import { useBackClose } from "../hooks/useBackClose";
 import Avatar from "./Avatar";
 import { buildAvatarOverlays } from "../utils/avatarShop";
@@ -74,6 +76,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
 const AlchanHeader = memo(
   ({ toggleSidebar, isSidebarCollapsed, onToggleSidebarCollapse, helpButton = null }) => {
     const navigate = useNavigate();
+    const { pathname } = useLocation();
     const {
       user,
       userDoc,
@@ -390,6 +393,14 @@ const AlchanHeader = memo(
       </button>
     ) : null;
 
+    // ← 뒤로 — 홈이 아닌 모든 화면에 있다(2026-12-17)
+    const backButton = pathname !== HOME_PATH && pathname !== "/" ? (
+      <button type="button" onClick={() => goBack(navigate)} data-testid="header-back"
+        className="h-11 px-3 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold whitespace-nowrap border border-slate-300 bg-white text-slate-800">
+        <ArrowLeft size={18} aria-hidden="true" />뒤로
+      </button>
+    ) : null;
+
     return (
       <>
         {/* 폰·세로 태블릿 헤더 (1024px 미만)
@@ -404,9 +415,11 @@ const AlchanHeader = memo(
             >
               <LayoutDashboard size={22} className="text-slate-800" />
             </button>
-            <h2 className="flex-1 min-w-0 truncate text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>
-              오늘도 <span style={{ color: 'var(--accent)' }}>알찬</span> 하루!
-            </h2>
+            {backButton ? <div className="flex-1 min-w-0 flex">{backButton}</div> : (
+              <h2 className="flex-1 min-w-0 truncate text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>
+                오늘도 <span style={{ color: 'var(--accent)' }}>알찬</span> 하루!
+              </h2>
+            )}
 
             <div className="hidden md:flex items-center gap-2 shrink-0">
               {cashPill("")}
@@ -450,8 +463,9 @@ const AlchanHeader = memo(
               className="w-11 h-11 rounded-lg cursor-pointer flex items-center justify-center shrink-0"
               style={{ border: '1px solid var(--border-primary)', background: 'var(--bg-hover)', color: 'var(--text-primary)' }}
             >
-              {isSidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+              {isSidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
+            {backButton}
             <span className="hidden xl:inline text-[15px] font-bold whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
               오늘도 <span className="font-jua" style={{ color: 'var(--accent)' }}>알찬</span> 하루! 👋
             </span>

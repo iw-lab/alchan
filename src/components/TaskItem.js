@@ -357,7 +357,7 @@ export default TaskItem;
 
 const approvalBadgeStyle = {
   backgroundColor: "var(--warning-bg)",
-  color: "var(--warning)",
+  color: "#92400e",
   border: "1px solid rgba(245, 158, 11, 0.3)",
   padding: "4px 10px",
   fontSize: "12px",

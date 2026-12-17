@@ -14,6 +14,8 @@ describe("깜지코인 계산", () => {
     for (const price of ["1000000", -5, 0, 1.5, Infinity, NaN, M.MAX_PRICE + 1]) expect(M.readState({ price }).price).toBe(1_000_000);
     expect(M.walletOf(M.readState({ wallets: { a: "9", b: -3, c: 2 } }), "a")).toBe(0);
     expect(M.walletOf(M.readState({ wallets: { b: -3 } }), "b")).toBe(0);
+    for (const papersOut of [undefined, "3", -1, 1.5]) expect(M.readState({ papersOut }).papersOut).toBe(0);
+    expect(M.readState({ papersOut: 3 }).papersOut).toBe(3);
   });
   it("장수는 1~100 정수만", () => {
     for (const n of [0, -1, 1.5, "1", NaN, 101]) expect(M.isSheets(n)).toBe(false);

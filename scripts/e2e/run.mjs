@@ -898,6 +898,55 @@ if (want("shop")) {
   });
 }
 
+// ══ 시나리오: ← 뒤로 — 모든 화면에 돌아가는 버튼이 보이고, 누르면 정말 바로 전 화면으로 간다(2026-12-17 사용자) ══
+if (want("back")) {
+  const HOME = "/dashboard/tasks";
+  const at = (p) => p.evaluate(() => location.pathname);
+  // 앱 안에서 이동한 것과 같은 기록 한 칸을 쌓는다(page.goto 는 새로 여는 것이라 «전 화면»이 없다)
+  const spa = (p, to) => p.evaluate((u) => { const i = (window.history.state?.idx || 0) + 1; window.history.pushState({ usr: null, key: `k${i}`, idx: i }, "", u); window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state })); }, to);
+  const shotBack = (p, w, r) => p.screenshot({ path: `${OUT}/back-${w}${r.replace(/\W/g, "_")}.png` }).catch(() => {});
+  const EXTRA = ["/student-request/none", "/privacy", "/consent-form"];
+  const EXTRA_ADMIN = ["/admin/job-approvals", "/admin/guide", "/admin/kkamji", "/admin/tax-settlement", "/admin/economy-report"]; // 순회 목록(ROUTES_ADMIN)에 없는 화면
+  const checkAll = async (s, routes, home) => {
+    const p = s.page, old = p.viewportSize(), bad = []; let n = 0;
+    for (const vp of [{ width: 360, height: 740 }, { width: 1440, height: 900 }]) {
+      await p.setViewportSize(vp); await go(s, home);
+      for (const r of routes.filter((x) => x.split("?")[0] !== home)) {
+        await spa(p, r); await settle(p, 250); await dismissPopups(p);
+        const now = await at(p);
+        const look = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="header-back"]')].filter((b) => { const q = b.getBoundingClientRect(); if (!q.width || q.left < 0 || q.right > innerWidth) return false; return b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }).length);
+        let seen = await look();
+        if (seen !== 1) { await shotBack(p, vp.width, r); for (const x of await p.getByRole("button", { name: "알림 닫기" }).all()) await x.click().catch(() => {}); await sleep(1500); await dismissPopups(p); seen = await look(); } // 늦게 뜬 안내 창은 닫고 한 번 더
+        n += 1;
+        if (now === home) { bad.push(`${vp.width} ${r} → 홈으로 튕김`); continue; }
+        if (seen !== 1) { bad.push(`${vp.width} ${r} 버튼 ${seen}개`); await go(s, home); continue; }
+        await p.locator('[data-testid="header-back"]:visible').click();
+        const ok = await waitFor(async () => (await at(p)) === home, { timeout: 5000 * SLOW, msg: "back" }).then(() => true, () => false);
+        if (!ok) { bad.push(`${vp.width} ${r} 눌러도 ${await at(p)}`); await go(s, home); }
+      }
+    }
+    await p.setViewportSize(old);
+    note("back-check", { checked: n, bad });
+    expect(bad.length === 0, `돌아가기 결함 ${bad.length}/${n}: ${bad.join(" · ")}`);
+  };
+  await step("back: 학생 전 화면(폰·PC)", () => checkAll(S[0], [...ROUTES_COMMON, ...EXTRA], HOME));
+  await step("back: 선생님 전 화면(폰·PC)", () => checkAll(T, [...ROUTES_COMMON, ...ROUTES_ADMIN, ...EXTRA, ...EXTRA_ADMIN], HOME));
+  await step("back: 없는 음악방 → 음악 신청방으로 보낸 뒤 «뒤로» = 홈(덫 없음)", async () => {
+    const p = T.page; await go(T, HOME); await spa(p, "/music-room/none");
+    await waitFor(async () => (await at(p)) === "/learning-board/music-request", { msg: "없는 방" }); await settle(p);
+    for (const x of await p.getByRole("button", { name: "알림 닫기" }).all()) await x.click().catch(() => {});
+    await p.locator('[data-testid="header-back"]:visible').click();
+    await waitFor(async () => (await at(p)) === HOME, { msg: "홈으로" }); await sleep(1500);
+    expect((await at(p)) === HOME, "뒤로 눌렀는데 다시 튕겼다");
+  });
+  await step("back: 주소로 바로 연 화면 → 홈 · 홈에는 버튼 없음", async () => {
+    const { page } = S[0];
+    await go(S[0], "/kkamji"); await page.locator('[data-testid="header-back"]:visible').click();
+    await waitFor(async () => (await at(page)) === HOME, { msg: "홈으로" });
+    expect((await page.locator('[data-testid="header-back"]').count()) === 0, "홈에 뒤로 버튼이 있다");
+  });
+}
+
 // ══ 시나리오: ⛏️ 깜지코인 (선생님이 켜기 → 채굴 → 국고 매입·벌금·선물·장터) ═══════════
 if (want("kkamji")) {
   const [A, B] = st.students;
@@ -1004,8 +1053,22 @@ if (want("kkamji")) {
       const vp = page.viewportSize(); await page.setViewportSize({ width: 360, height: 740 }); await settle(page); await shot(S[1], "move-phone");
       expect((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, "보내기/가져오기 화면이 폰에서 옆으로 넘친다");
       await page.setViewportSize(vp);
+      await page.getByRole("link", { name: "깜지코인으로" }).click(); await page.getByTestId("kkamji-market").waitFor({ timeout: 10000 * SLOW });
+      await page.getByRole("link", { name: "깜지 등록·관리" }).click(); await page.getByTestId("kkamji-tab-move").click();
+      await page.getByTestId(`kkamji-pick-${A.uid}`).getByRole("checkbox").check();
       await page.getByRole("button", { name: "보내기", exact: true }).click(); await confirmModal(page);
       await waitFor(async () => { const b = await book(); return b.wallets[A.uid] === n0 + 1 && b.wallets.government === g0; }, { msg: "깜지 1장 보내기" });
+      // 깜지 인출 → 다시 넣기
+      await page.getByTestId("kkamji-tab-cash").click();
+      const cashRow = page.getByTestId(`kkamji-row-${A.uid}`);
+      await cashRow.getByRole("button", { name: /인출/ }).click(); await confirmModal(page);
+      await waitFor(async () => { const b = await book(); return b.wallets[A.uid] === n0 && b.papersOut === 1; }, { msg: "깜지 1장 인출" });
+      await page.getByText("지금 밖에 나간 종이 깜지 1장").waitFor({ timeout: 8000 * SLOW }); await shot(S[1], "cash");
+      await page.setViewportSize({ width: 360, height: 740 }); await settle(page); await page.getByTestId("kkamji-tab-cash").scrollIntoViewIfNeeded(); await shot(S[1], "cash-phone");
+      expect((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, "깜지 인출 화면이 폰에서 옆으로 넘친다");
+      await page.setViewportSize(vp);
+      await cashRow.getByRole("button", { name: "다시 넣기" }).click(); await confirmModal(page);
+      await waitFor(async () => { const b = await book(); return b.wallets[A.uid] === n0 + 1 && b.papersOut === 0; }, { msg: "깜지 1장 다시 넣기" });
     } finally {
       await fdb.doc(`users/${B.uid}`).update({ appointedJobIds: old }); await job.delete();
     }

@@ -67,7 +67,14 @@ const StudentRequest = () => {
         setRoomError("존재하지 않는 방입니다.");
       }
     };
-    fetchRoomInfo();
+    // 없는 방은 규칙이 permission-denied 로 막아 «없음» 분기까지 못 온다.
+    fetchRoomInfo().catch((err) => {
+      setRoomError(
+        err?.code === "permission-denied"
+          ? "존재하지 않거나 우리 반 방이 아니에요."
+          : "방을 불러오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.",
+      );
+    });
   }, [roomId]);
 
   useEffect(() => {

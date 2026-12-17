@@ -3,7 +3,8 @@
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Mail, Calendar, Lock, FileText, ChevronRight, AlertCircle, Printer, Server, Eye, Trash2, Globe } from 'lucide-react';
+import { goBack } from "../../utils/goBack";
+import { ArrowLeft, Shield, Mail, Calendar, Lock, FileText, ChevronRight, AlertCircle, Printer, Server, Eye, Trash2, Globe } from 'lucide-react';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 const PrivacyPolicy = () => {
@@ -12,6 +13,9 @@ const PrivacyPolicy = () => {
  return (
  <div className="min-h-screen text-slate-700 py-8 px-4 md:px-8">
  <div className="max-w-4xl mx-auto">
+ <button type="button" onClick={() => goBack(navigate)} data-testid="header-back" className="mb-4 h-11 px-3 rounded-xl inline-flex items-center gap-1 text-sm font-bold border border-slate-300 bg-white text-slate-800">
+ <ArrowLeft size={18} aria-hidden="true" />뒤로
+ </button>
  {/* 헤더 */}
  <div className="mb-8">
  <div className="flex items-center gap-3 mb-4">

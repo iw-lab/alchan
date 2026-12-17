@@ -2,6 +2,7 @@
 // 개인정보 수집·이용 동의서 (가정통신문) - 인쇄/다운로드용
 
 import React, { useRef } from 'react';
+import { goBack } from "../../utils/goBack";
 import { Printer, Download, ArrowLeft, FileText, Scissors } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -57,8 +58,9 @@ const ConsentForm = () => {
  <div className="no-print sticky top-0 z-50 glass-card-strong border-b border-white/60 px-4 py-3 rounded-none">
  <div className="max-w-4xl mx-auto flex items-center justify-between">
  <button
- onClick={() => navigate(-1)}
- className="flex items-center gap-2 text-slate-600 hover:text-indigo-600 transition-colors"
+ onClick={() => goBack(navigate)}
+ data-testid="header-back"
+ className="min-h-[44px] flex items-center gap-2 text-slate-600 hover:text-indigo-600 transition-colors"
  >
  <ArrowLeft size={18} />
  <span>뒤로가기</span>

@@ -13,6 +13,7 @@ export async function fetchKkamji(classCode) {
     wallets: d.wallets || {},
     mined: d.mined || {},
     due: d.due || {},
+    papersOut: Number.isInteger(d.papersOut) && d.papersOut > 0 ? d.papersOut : 0, // 인출해서 밖에 나간 종이(학급 전체)
     selfMined: d.selfMined || {},
     offers: Object.entries(d.offers || {}).map(([id, o]) => ({ id, ...o })).sort((a, b) => a.unitPrice - b.unitPrice || a.at - b.at),
   };

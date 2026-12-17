@@ -18,7 +18,7 @@ const MANAGER_TITLES = ["대통령", "알찬은행장"]; // 임명 전용 직업
 
 const FINE_TYPE = "벌금 납부"; // processFine · applyTaxSettlement 가 남기는 기록 종류
 const FINE_DAYS = 30;
-const SHARED_ACTIONS = ["mine", "assign", "send", "take"]; // 임명된 대통령·알찬은행장도 하는 일
+const SHARED_ACTIONS = ["mine", "assign", "send", "take", "withdraw", "deposit"]; // 임명된 대통령·알찬은행장도 하는 일
 const MAX_TARGETS = 60; // 한 번에 보내기·가져오기 할 수 있는 학생 수
 const MANAGER_ACTIONS = ["settings", ...SHARED_ACTIONS]; // 선생님 · settings 빼고는 임명된 대통령·알찬은행장도
 const STUDENT_ACTIONS = ["submit", "sell", "payFine", "buy"];
@@ -73,8 +73,8 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
   const { sheets, targetId, targetIds, offerId, fineId, unitPrice, enabled, price } = data;
   if (action === "settings" && (typeof enabled !== "boolean" || !M.isPrice(price))) throw bad(`깜지 값은 1원 ~ ${won(M.MAX_PRICE)} 사이 정수여야 합니다.`);
   if (["mine", "assign"].includes(action) && !(Number.isInteger(sheets) && M.isSheets(Math.abs(sheets)))) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
-  if (["submit", "sell", "gift", "offer", "send", "take"].includes(action) && !M.isSheets(sheets)) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
-  if (["mine", "assign", "gift"].includes(action) && !isId(targetId)) throw bad("학생을 골라 주세요.");
+  if (["submit", "sell", "gift", "offer", "send", "take", "withdraw", "deposit"].includes(action) && !M.isSheets(sheets)) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
+  if (["mine", "assign", "gift", "withdraw", "deposit"].includes(action) && !isId(targetId)) throw bad("학생을 골라 주세요.");
   if (["send", "take"].includes(action) && !(Array.isArray(targetIds) && targetIds.length >= 1 && targetIds.length <= MAX_TARGETS && targetIds.every(isId) && new Set(targetIds).size === targetIds.length)) {
     throw bad(`학생을 1 ~ ${MAX_TARGETS}명 골라 주세요.`);
   }
@@ -182,6 +182,16 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
         if (!out.total) throw stop("고른 학생이 가진 깜지가 없습니다.");
         if (action === "send" && out.total > M.walletOf(s, M.GOV)) throw stop(`정부 깜지가 모자랍니다. (필요 ${out.total}장 · 정부 깜지 ${M.walletOf(s, M.GOV)}장)`);
         move(M.GOV, action === "send" ? -out.total : out.total);
+      } else if (action === "withdraw" || action === "deposit") {
+        // 인출 = 걷어 둔 종이를 돌려주고 앱 깜지를 줄인다 · 다시 넣기 = 그 종이를 받고 앱 깜지를 늘린다. 같은 깜지가 종이와 앱에 동시에 있지 않게 한다.
+        const isGov = targetId === M.GOV;
+        const t = isGov ? { name: "정부" } : await readUser(targetId, "학생");
+        if (!isGov && (hasAdminPower(t) || t.isAdmin === true)) throw stop("선생님 깜지는 «정부»에서 해 주세요.");
+        const n = action === "withdraw" ? -sheets : sheets;
+        if (s.papersOut - n < 0) throw stop(`다시 넣기는 인출해 간 ${s.papersOut}장까지만 됩니다. 새로 쓴 깜지는 «깜지 등록»에서 넣어 주세요.`);
+        move(targetId, n);
+        patch.papersOut = s.papersOut - n;
+        writes.push(() => log(tx, isGov ? uid : targetId, isGov ? me.name : t.name, n < 0 ? "깜지 인출" : "깜지 다시 넣기", (isGov ? "[정부] " : "") + (n < 0 ? `깜지 ${sheets}장을 종이로 찾음` : `종이 깜지 ${sheets}장을 다시 넣음`) + (asManager ? ` (${title} ${me.name || "학생"})` : ""), 0, { sheets: n, byManager: asManager }));
       } else if (action === "submit") {
         const left = M.dueOf(s, uid) - sheets;
         if (left < 0) throw stop(`낼 깜지는 ${M.dueOf(s, uid)}장입니다.`);

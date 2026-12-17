@@ -258,6 +258,23 @@ await kk("take", { targetIds: [S.uid], sheets: 2 });
 await kk("send", { targetIds: [S2.uid], sheets: 2 });
 await kk("mine", { targetId: "government", sheets: -5 });
 check("깜지 보내기·가져오기: 되돌리면 처음 그대로", (await book()).wallets[S.uid] === 10 && (await book()).wallets[S2.uid] === 2 && ((await book()).wallets.government || 0) === (mv0.wallets.government || 0) - 5);
+// 인출(종이로 돌려줌)·다시 넣기 — 앱 깜지 + 밖에 나간 종이 = 그대로
+const w0 = await book();
+check("깜지 다시 넣기: 인출한 적 없으면 거절", !!(await kkErr("deposit", { targetId: S.uid, sheets: 1 })) && sumW(await book()) === sumW(w0));
+const wdErr = await kkErr("withdraw", { targetId: S.uid, sheets: 3 });
+const w1 = await book();
+check("깜지 인출: 앱 깜지 −3 · 밖에 나간 종이 3", !wdErr && w1.wallets[S.uid] === w0.wallets[S.uid] - 3 && w1.papersOut === 3 && w1.mined[S.uid] === w0.mined[S.uid], String(wdErr));
+const badWd = [await kkErr("withdraw", { targetId: S.uid, sheets: 99 }), await kkErr("withdraw", { targetId: S.uid, sheets: -1 }), await kkErr("withdraw", { targetId: S.uid, sheets: "1" }), await kkErr("withdraw", { sheets: 1 }), await kkErr("deposit", { targetId: S.uid, sheets: 4 })];
+check("깜지 인출: 가진 것보다 많이·음수·문자열·대상 없음·나간 것보다 많이 넣기는 거절", badWd.every(Boolean) && JSON.stringify((await book()).wallets) === JSON.stringify(w1.wallets) && (await book()).papersOut === 3, badWd.join(" | "));
+await as(S);
+check("깜지 인출: 일반 학생은 거절", !!(await kkErr("withdraw", { targetId: S.uid, sheets: 1 })) && !!(await kkErr("deposit", { targetId: S.uid, sheets: 1 })));
+await as(P);
+await kk("deposit", { targetId: S2.uid, sheets: 1 }); // 종이는 손바뀜이 된다
+const w2 = await book();
+check("깜지 다시 넣기: 다른 친구가 가져와도 된다 · 합은 그대로", w2.wallets[S2.uid] === (w0.wallets[S2.uid] || 0) + 1 && w2.papersOut === 2 && sumW(w2) + w2.papersOut === sumW(w0));
+await kk("withdraw", { targetId: S2.uid, sheets: 1 });
+await kk("deposit", { targetId: S.uid, sheets: 3 });
+check("깜지 인출: 되돌리면 처음 그대로 · 돈은 안 움직인다", (await book()).papersOut === 0 && (await book()).wallets[S.uid] === w0.wallets[S.uid] && (await db.doc(`users/${S.uid}`).get()).data().cash === cashMv.data().cash);
 check("깜지: 알찬은행장도 값·켜고 끄기는 못 한다", !!(await kkErr("settings", { enabled: true, price: 5 })) && (await book()).price === 1_000_000);
 await db.doc(`users/${P.uid}`).update({ appointedJobIds: [] });
 check("깜지: 해임되면 바로 거절", !!(await kkErr("mine", { targetId: S.uid, sheets: 1 })) && (await book()).wallets[S.uid] === 10);

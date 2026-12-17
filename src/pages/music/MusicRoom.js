@@ -93,7 +93,7 @@ const MusicRoom = ({ user }) => {
 
       if (!docSnap.exists()) {
         toast.error("존재하지 않는 방입니다.");
-        navigate("/learning-board/music-request");
+        navigate("/learning-board/music-request", { replace: true }); // 없는 방 주소를 기록에 남기지 않는다(뒤로 → 다시 튕김)
         return null;
       }
 
@@ -107,7 +107,7 @@ const MusicRoom = ({ user }) => {
 
       if (roomData.teacherId !== user.uid && !isAdmin) {
         toast.error("접근 권한이 없습니다.");
-        navigate("/learning-board/music-request");
+        navigate("/learning-board/music-request", { replace: true }); // 없는 방 주소를 기록에 남기지 않는다(뒤로 → 다시 튕김)
         return null;
       }
 
@@ -243,7 +243,7 @@ const MusicRoom = ({ user }) => {
       await deleteDoc(doc(db, "musicRooms", roomId));
       refetchRoom();
       toast.success("방이 삭제되었습니다.");
-      navigate("/learning-board/music-request");
+      navigate("/learning-board/music-request", { replace: true });
     } catch (error) {
       logger.error("Error deleting room:", error);
       toast.error("방을 삭제하는 중 오류가 발생했습니다.");
