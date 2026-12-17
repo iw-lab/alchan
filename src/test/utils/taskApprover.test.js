@@ -3,6 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 import {
+  KKAMJI_MANAGER_TITLES,
   isTaskApproverByJob as clientRule,
   taskApproverScope as clientScope,
 } from "../../utils/jobPermissions";
@@ -84,7 +85,7 @@ describe("승인 범위 — 국무총리 할일은 대통령이(2026-11-14 사�
 describe("새 학급 기본값(정본 classroomDefaults.json)", () => {
   const titles = defaults.jobs.map((j) => j.title);
   it("⭐ 나라를 굴리는 기본 직업이 들어 있다", () => {
-    for (const t of ["대통령", "국무총리", "판사", "국회의원", "경찰청장", "국세청 직원"]) {
+    for (const t of ["대통령", "국무총리", "판사", "국회의원", "경찰청장", "국세청 직원", "알찬은행장"]) {
       expect(titles, `${t} 가 기본 직업에 없다`).toContain(t);
     }
     expect(new Set(titles).size).toBe(titles.length);
@@ -94,6 +95,11 @@ describe("새 학급 기본값(정본 classroomDefaults.json)", () => {
       const job = defaults.jobs.find((j) => j.title === t);
       expect(job?.appointedOnly, `${t} 에 appointedOnly 가 없다`).toBe(true);
     }
+  });
+  it("⭐ 깜지를 맡는 직함은 화면·서버가 같고 모두 임명 전용이다", () => {
+    const src = readFileSync("functions/kkamjiService.js", "utf8");
+    expect(src).toContain(`const MANAGER_TITLES = ${JSON.stringify(KKAMJI_MANAGER_TITLES).replace(",", ", ")};`);
+    for (const t of KKAMJI_MANAGER_TITLES) expect(server.APPOINTED_FALLBACK_TITLES).toContain(t);
   });
   it("모든 직업에 안내(하는 일·뽑는 법)와 할일이 있다", () => {
     for (const j of defaults.jobs) {

@@ -6,7 +6,8 @@ import { fetchClassJobs } from "../firebase/db/jobApplications";
 import globalCacheService from "../services/globalCacheService";
 import { toJobIdArray } from "../utils/jobPermissions";
 
-export default function useAppointedJobTitle(userDoc, title) {
+export default function useAppointedJobTitle(userDoc, title) { // title = 직함 하나 또는 여럿(그중 하나면 된다)
+  const titleKey = [].concat(title).join("|");
   const [has, setHas] = useState(false);
   const classCode = userDoc?.classCode;
   const isAdmin = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
@@ -15,7 +16,8 @@ export default function useAppointedJobTitle(userDoc, title) {
   useEffect(() => {
     if (isAdmin || !appointedKey || !classCode) { setHas(false); return undefined; }
     const ids = appointedKey.split(",");
-    const pick = (jobs) => jobs.some((j) => ids.includes(j.id) && j.title === title);
+    const titles = titleKey.split("|");
+    const pick = (jobs) => jobs.some((j) => ids.includes(j.id) && titles.includes(j.title));
     const cached = globalCacheService.get(`jobs_${classCode}`);
     if (cached) { setHas(pick(cached)); return undefined; }
     let cancelled = false;
@@ -26,6 +28,6 @@ export default function useAppointedJobTitle(userDoc, title) {
       } catch { /* 표시용 — 못 읽으면 숨긴다 */ }
     })();
     return () => { cancelled = true; };
-  }, [isAdmin, appointedKey, classCode, title]);
+  }, [isAdmin, appointedKey, classCode, titleKey]);
   return has;
 }

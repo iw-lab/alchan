@@ -904,10 +904,10 @@ if (want("kkamji")) {
   const cash = async (uid) => (await userDoc(uid)).cash || 0;
   const book = async () => (await fdb.doc(`kkamji/${st.classCode}`).get()).data() || {};
   const shot = (s, n) => s.page.screenshot({ path: `${OUT}/kkamji-${n}.png`, fullPage: true }).catch(() => {});
-  const openMarket = async (s) => { await go(s, "/my-items"); await go(s, "/personal-shop"); await s.page.locator(".tab-button", { hasText: "깜지코인" }).click(); await s.page.getByTestId("kkamji-market").waitFor(); };
-  await step("kkamji: 안 켠 학급에는 탭이 없다", async () => {
+  const openMarket = async (s) => { await go(s, "/my-items"); await go(s, "/kkamji"); await s.page.getByTestId("kkamji-market").waitFor(); };
+  await step("kkamji: 안 켠 학급에는 메뉴·헤더 수량이 없다", async () => {
     await go(S[0], "/personal-shop"); await settle(S[0].page);
-    expect((await S[0].page.getByRole("button", { name: /깜지코인/ }).count()) === 0, "꺼진 학급에 깜지코인 탭이 보인다");
+    expect((await S[0].page.locator("a,button", { hasText: "깜지코인" }).count()) === 0, "꺼진 학급에 깜지코인 메뉴가 보인다");
     expect((await S[0].page.getByTestId("header-kkamji").count()) === 0, "꺼진 학급 헤더에 깜지가 보인다");
   });
   await step("kkamji: 선생님 켜기 → 학생1 깜지 4장 채굴(UI)", async () => {
@@ -968,12 +968,14 @@ if (want("kkamji")) {
     await page.getByRole("button", { name: "제출하기" }).click(); await confirmModal(page);
     await page.getByText("낼 깜지 없음").waitFor({ timeout: 10000 * SLOW });
     await waitFor(async () => (await page.locator('[data-testid="header-kkamji"]:visible').innerText()).includes(`${n0 - 1}장`), { msg: "헤더 깜지 수량" });
+    await go(S[1], "/personal-shop"); await settle(page);
+    expect((await page.locator(".market-tabs", { hasText: "깜지코인" }).count()) === 0, "개인 상점에 깜지코인 탭이 남아 있다");
     const b = await book();
     expect(b.due[B.uid] === 0 && b.wallets[B.uid] === n0 - 1 && (await cash(B.uid)) === c0, "제출 뒤 장부 이상");
   });
-  await step("kkamji: 금융 메뉴 · 대통령이 깜지 확인(UI) · 일반 학생은 막힘", async () => {
+  await step("kkamji: 금융 메뉴 · 알찬은행장이 깜지 확인(UI · 대통령과 같은 권한) · 일반 학생은 막힘", async () => {
     const { page } = S[1], old = (await userDoc(B.uid)).appointedJobIds || [];
-    const job = await fdb.collection("jobs").add({ title: "대통령", classCode: st.classCode, salary: 0, tasks: [] });
+    const job = await fdb.collection("jobs").add({ title: "알찬은행장", classCode: st.classCode, salary: 0, tasks: [] });
     try {
       await go(S[0], "/admin/kkamji"); await S[0].page.getByText(/권한이 없습니다/).waitFor({ timeout: 10000 * SLOW });
       await fdb.doc(`users/${B.uid}`).update({ appointedJobIds: [job.id] });

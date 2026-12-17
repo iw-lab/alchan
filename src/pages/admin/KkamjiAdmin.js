@@ -1,10 +1,11 @@
-// ⛏️ 깜지코인 관리. 선생님 = 켜고 끄기·1장 값·깜지 확인 / 임명된 대통령 = 깜지 등록·낼 깜지(자기 것도). 장부는 학급마다 따로다.
+// ⛏️ 깜지코인 관리. 선생님 = 켜고 끄기·1장 값·깜지 확인 / 임명된 대통령·알찬은행장 = 깜지 등록·낼 깜지(자기 것도). 장부는 학급마다 따로다.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { toast } from "../../utils/toast";
 import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
+import { KKAMJI_MANAGER_TITLES } from "../../utils/jobPermissions";
 import { GOV, fetchKkamji, kkamjiAction } from "../../utils/kkamji";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 
@@ -18,7 +19,7 @@ const plain = "min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 tex
 export default function KkamjiAdmin() {
   const { userDoc, allClassMembers } = useAuth();
   const isTeacher = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
-  const isPresident = useAppointedJobTitle(userDoc, "대통령");
+  const isManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
   const classCode = userDoc?.classCode;
   const [state, setState] = useState(null);
   const [price, setPrice] = useState("");
@@ -57,7 +58,7 @@ export default function KkamjiAdmin() {
     }
   };
 
-  if (!isTeacher && !isPresident) return <div className="p-4 text-sm text-slate-600">권한이 없습니다. 선생님과 선생님이 임명한 대통령만 볼 수 있어요.</div>;
+  if (!isTeacher && !isManager) return <div className="p-4 text-sm text-slate-600">권한이 없습니다. 선생님과 선생님이 임명한 대통령·알찬은행장만 볼 수 있어요.</div>;
   if (!state) return <div className="p-4 text-sm text-slate-500">깜지코인을 불러오는 중…</div>;
   const p = toInt(price);
 
@@ -66,8 +67,8 @@ export default function KkamjiAdmin() {
       <section className={card}>
         <h1 className="text-lg font-extrabold text-slate-900">⛏️ 깜지코인 <span className={state.enabled ? "text-emerald-700" : "text-slate-500"}>· {state.enabled ? "켜짐" : "꺼짐"}</span></h1>
         <p className="mt-1 break-keep text-sm text-slate-600">
-          종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»이나 개인 상점에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
-          {isTeacher ? " 선생님이 임명한 대통령도 «특별 권한 → 깜지 등록»에서 함께 등록하고 낼 깜지를 정할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
+          종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
+          {isTeacher ? " 선생님이 임명한 대통령·알찬은행장도 «특별 권한 → 깜지 등록»에서 함께 등록하고 낼 깜지를 정할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
         </p>
         {isTeacher && <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-sm text-slate-600">국고가 사 주는 1장 값

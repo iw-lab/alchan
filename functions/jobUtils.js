@@ -31,7 +31,7 @@ const { SALARY } = require("./salaryUtils");
 //   전교생 자산을 차감하는 주간 세금 징수 권한을 갖는데, 임명 전용이 아니면 학생이 saveSelectedJobs로
 //   스스로 국세청 직원을 선택→hasJobTitle 통과→전교생 자산 갈취(반복 징수)가 가능하다. 판사·경찰청장과
 //   동일하게 교사 appointedJobIds 임명자만 유효.
-const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원"];
+const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원", "알찬은행장"];
 
 const isAppointedJob = (jobData) =>
   !!jobData &&

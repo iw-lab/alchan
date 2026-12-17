@@ -27,7 +27,7 @@ function readState(data) {
     wallets: d.wallets || {},
     mined: d.mined || {},
     offers: d.offers || {},
-    selfMined: d.selfMined || {}, // 대통령이 «자기 깜지»를 스스로 등록한 장수(선생님 화면에 표시)
+    selfMined: d.selfMined || {}, // 대통령·알찬은행장이 «자기 깜지»를 스스로 등록한 장수(선생님 화면에 표시)
     due: d.due || {}, // 학생별 «낼 깜지» 장수(선생님이 정함 → 학생이 submit 으로 낸다)
   };
 }

@@ -1,6 +1,6 @@
 /* eslint-disable max-len */
 // ===================================================================================
-// ⛏️ 깜지코인 (2026-12-17) — 깜지를 쓰면 «채굴». 선생님(또는 임명된 대통령)이 깜지를 확인하면 그 장수만큼 코인이 생긴다.
+// ⛏️ 깜지코인 (2026-12-17) — 깜지를 쓰면 «채굴». 선생님(또는 임명된 대통령·알찬은행장)이 깜지를 확인하면 그 장수만큼 코인이 생긴다.
 //   - 학급마다 따로(kkamji/{classCode}) · 선생님이 켠 학급에서만 돈다(기본 꺼짐).
 //   - 국고가 1장을 정한 값(기본 100만)에 언제나 사 준다 · 벌금을 깜지로 낼 수 있다 · 학생끼리 선물·장터 거래.
 //   - 장부·현금은 여기서만 쓴다(rules 는 같은 학급 읽기만). 현금은 increment, 학생↔국고는 같은 트랜잭션.
@@ -14,11 +14,11 @@ const {
 const M = require("./kkamjiMath");
 const { buildJobMap, hasJobTitle, toJobIdArray } = require("./jobUtils");
 
-const PRESIDENT_TITLE = "대통령"; // 임명 전용 직업 — 스스로 고른 대통령은 hasJobTitle 이 안 센다
+const MANAGER_TITLES = ["대통령", "알찬은행장"]; // 임명 전용 직업 — 스스로 고른 것은 hasJobTitle 이 안 센다(화면 사본 src/utils/jobPermissions.js)
 
 const FINE_TYPE = "벌금 납부"; // processFine · applyTaxSettlement 가 남기는 기록 종류
 const FINE_DAYS = 30;
-const MANAGER_ACTIONS = ["settings", "mine", "assign"]; // 선생님 · settings 빼고는 임명된 대통령도
+const MANAGER_ACTIONS = ["settings", "mine", "assign"]; // 선생님 · settings 빼고는 임명된 대통령·알찬은행장도
 const STUDENT_ACTIONS = ["submit", "sell", "payFine", "buy"];
 const BOTH_ACTIONS = ["gift", "offer", "cancelOffer"]; // 선생님이 하면 정부 깜지로 한다
 
@@ -59,12 +59,12 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(idempotencyKey)) {
     throw bad("요청 번호가 올바르지 않습니다. 화면을 새로고침해 주세요.");
   }
-  // 깜지 확인(mine)·낼 깜지 정하기(assign)는 선생님이 임명한 대통령도 한다. 자기 것도 된다(2026-12-17 사용자). 값·켜고 끄기는 선생님만.
-  //   누가 했는지는 기록(activity_logs metadata.by·«대통령 ○○ 확인»)에 남는다.
-  const asPresident = ["mine", "assign"].includes(action) && !isTeacher;
-  const notPresident = () => new HttpsError("permission-denied", "선생님이나 선생님이 임명한 대통령만 할 수 있습니다.");
+  // 깜지 확인(mine)·낼 깜지 정하기(assign)는 선생님이 임명한 대통령·알찬은행장도 한다. 자기 것도 된다(2026-12-17 사용자). 값·켜고 끄기는 선생님만.
+  //   누가 했는지는 기록(activity_logs metadata.by·«대통령 ○○ 확인»·«알찬은행장 ○○ 확인»)에 남는다.
+  const asManager = ["mine", "assign"].includes(action) && !isTeacher;
+  const notManager = () => new HttpsError("permission-denied", "선생님이나 선생님이 임명한 대통령·알찬은행장만 할 수 있습니다.");
   if (action === "settings" && !isTeacher) throw new HttpsError("permission-denied", "선생님만 할 수 있습니다.");
-  if (asPresident && !toJobIdArray(userData.appointedJobIds).length) throw notPresident();
+  if (asManager && !toJobIdArray(userData.appointedJobIds).length) throw notManager();
   if (STUDENT_ACTIONS.includes(action) && isTeacher) throw stop("학생만 할 수 있습니다.");
   if (![...MANAGER_ACTIONS, ...STUDENT_ACTIONS, ...BOTH_ACTIONS].includes(action)) throw bad("알 수 없는 동작입니다.");
 
@@ -108,9 +108,12 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
       // 권한은 커밋 시점 문서로 다시 본다(확인과 실행 사이에 승인이 취소될 수 있다)
       if (hasAdminPower(me) !== isTeacher) throw new HttpsError("permission-denied", "권한이 바뀌었습니다. 새로고침해 주세요.");
       // 임명 여부도 커밋 시점 문서로 본다 — 해임된 직후의 요청은 거절된다
-      if (asPresident) {
-        const jobs = await tx.get(db.collection("jobs").where("classCode", "==", classCode).where("title", "==", PRESIDENT_TITLE));
-        if (!hasJobTitle(me, buildJobMap(jobs), PRESIDENT_TITLE)) throw notPresident();
+      let title = "";
+      if (asManager) {
+        const jobs = await tx.get(db.collection("jobs").where("classCode", "==", classCode).where("title", "in", MANAGER_TITLES));
+        const jobMap = buildJobMap(jobs);
+        title = MANAGER_TITLES.find((t) => hasJobTitle(me, jobMap, t));
+        if (!title) throw notManager();
       }
       const readTreasury = async () => {
         const t = await readUser(treasuryRef.id, "국고");
@@ -145,8 +148,8 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
         if (dug + sheets < 0) throw stop(`취소는 직접 캔 깜지까지만 됩니다. (캔 깜지 ${dug}장)`);
         move(targetId, sheets);
         mined[targetId] = dug + sheets;
-        if (asPresident && targetId === uid) selfMined[uid] = Math.max(0, (Number(s.selfMined[uid]) || 0) + sheets);
-        writes.push(() => log(tx, isGov ? uid : targetId, isGov ? me.name : t.name, "깜지 채굴", (isGov ? "[정부] " : "") + (sheets > 0 ? `깜지 ${sheets}장 확인 → 깜지코인 ${sheets}개 채굴` : `깜지 확인 취소 ${-sheets}장`) + (asPresident ? ` (대통령 ${me.name || "학생"} 확인)` : ""), 0, { sheets, byPresident: asPresident }));
+        if (asManager && targetId === uid) selfMined[uid] = Math.max(0, (Number(s.selfMined[uid]) || 0) + sheets);
+        writes.push(() => log(tx, isGov ? uid : targetId, isGov ? me.name : t.name, "깜지 채굴", (isGov ? "[정부] " : "") + (sheets > 0 ? `깜지 ${sheets}장 확인 → 깜지코인 ${sheets}개 채굴` : `깜지 확인 취소 ${-sheets}장`) + (asManager ? ` (${title} ${me.name || "학생"} 확인)` : ""), 0, { sheets, byManager: asManager }));
       } else if (action === "assign") {
         const t = await readUser(targetId, "학생");
         if (hasAdminPower(t) || t.isAdmin === true) throw stop("선생님 계정에는 넣지 않습니다.");
@@ -154,7 +157,7 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
         if (next < 0) throw stop(`줄일 수 있는 건 남은 ${M.dueOf(s, targetId)}장까지입니다.`);
         if (next > M.MAX_DUE) throw stop(`낼 깜지는 ${M.MAX_DUE}장까지만 쌓을 수 있습니다.`);
         due[targetId] = next;
-        writes.push(() => log(tx, targetId, t.name, "깜지 제출", `낼 깜지 ${sheets > 0 ? `${sheets}장 추가` : `${-sheets}장 줄임`} (남은 ${next}장)${asPresident ? ` (대통령 ${me.name || "학생"})` : ""}`, 0, { sheets: 0, due: next, byPresident: asPresident }));
+        writes.push(() => log(tx, targetId, t.name, "깜지 제출", `낼 깜지 ${sheets > 0 ? `${sheets}장 추가` : `${-sheets}장 줄임`} (남은 ${next}장)${asManager ? ` (${title} ${me.name || "학생"})` : ""}`, 0, { sheets: 0, due: next, byManager: asManager }));
       } else if (action === "submit") {
         const left = M.dueOf(s, uid) - sheets;
         if (left < 0) throw stop(`낼 깜지는 ${M.dueOf(s, uid)}장입니다.`);

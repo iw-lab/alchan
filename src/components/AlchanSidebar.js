@@ -71,6 +71,7 @@ import {
 } from "../config/learningApps";
 import globalCacheService from "../services/globalCacheService";
 import useAppointedJobTitle from "../hooks/useAppointedJobTitle";
+import { KKAMJI_MANAGER_TITLES } from "../utils/jobPermissions";
 import useKkamji from "../hooks/useKkamji";
 import { fetchUnreadBoardCount, WALL_SEEN_EVENT } from "../pages/personal-board/wallUnread";
 import { toast } from "../utils/toast";
@@ -395,7 +396,7 @@ export const ALCHAN_MENU_ITEMS = [
     parentId: "delegationCategory",
     delegatedOnly: "taxSettlement",
   },
-  // ⛏️ 교사가 임명한 대통령도 깜지를 확인(2026-12-17 · 서버 kkamjiService 가 다시 판정)
+  // ⛏️ 교사가 임명한 대통령·알찬은행장도 깜지를 확인(2026-12-17 · 서버 kkamjiService 가 다시 판정)
   {
     id: "delegatedKkamji",
     label: "깜지 등록",
@@ -1254,9 +1255,11 @@ export default function AlchanSidebar({
   const hasDelegatedCouponTransfer =
     userDoc?.delegatedPermissions?.couponTransfer === true || isAppointedPresident;
   const kkamjiOn = !!useKkamji(userDoc?.classCode)?.enabled;
+  const isKkamjiManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
   const isAppointedTaxChief = useAppointedJobTitle(userDoc, "국세청 직원");
   const hasAnyDelegation =
-    hasDelegatedTaskApproval || hasDelegatedMoneyTransfer || hasDelegatedCouponTransfer || isAppointedTaxChief;
+    hasDelegatedTaskApproval || hasDelegatedMoneyTransfer || hasDelegatedCouponTransfer || isAppointedTaxChief ||
+    (kkamjiOn && isKkamjiManager);
 
   let userRole = "학생";
   if (userDoc?.isSuperAdmin) userRole = "앱 관리자";
@@ -1288,12 +1291,12 @@ export default function AlchanSidebar({
         if (item.delegatedOnly === "couponTransfer") return hasDelegatedCouponTransfer;
         if (item.delegatedOnly === "taxSettlement") return isAppointedTaxChief;
         if (item.delegatedOnly === "jobApproval") return isAppointedPresident;
-        if (item.delegatedOnly === "kkamji") return isAppointedPresident;
+        if (item.delegatedOnly === "kkamji") return isKkamjiManager;
         return false;
       }
       return true;
     },
-    [isAdmin, isSuperAdmin, isTaskApprover, hasAnyDelegation, hasDelegatedTaskApproval, hasDelegatedMoneyTransfer, hasDelegatedCouponTransfer, isAppointedTaxChief, isAppointedPresident, kkamjiOn, lockedItemIds],
+    [isAdmin, isSuperAdmin, isTaskApprover, hasAnyDelegation, hasDelegatedTaskApproval, hasDelegatedMoneyTransfer, hasDelegatedCouponTransfer, isAppointedTaxChief, isAppointedPresident, isKkamjiManager, kkamjiOn, lockedItemIds],
   );
 
   // 카테고리별 메뉴 렌더링

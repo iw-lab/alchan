@@ -1,16 +1,17 @@
-// ⛏️ 알찬 금융 → 깜지코인. 개인 상점의 «깜지코인» 탭과 같은 화면을 따로 연다.
+// ⛏️ 알찬 금융 → 깜지코인(들어가는 길은 여기 하나).
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 import { toast } from "../../utils/toast";
 import { fetchKkamji } from "../../utils/kkamji";
+import { KKAMJI_MANAGER_TITLES } from "../../utils/jobPermissions";
 import KkamjiMarket from "./KkamjiMarket";
 
 export default function KkamjiPage() {
   const { userDoc } = useAuth();
-  const isPresident = useAppointedJobTitle(userDoc, "대통령");
-  const canManage = isPresident || userDoc?.isAdmin || userDoc?.isSuperAdmin;
+  const isManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
+  const canManage = isManager || userDoc?.isAdmin || userDoc?.isSuperAdmin;
   const classCode = userDoc?.classCode;
   const [state, setState] = useState(null);
   const [failed, setFailed] = useState(false);

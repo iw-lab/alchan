@@ -16,7 +16,7 @@
 //   클라 UI(Dashboard RESTRICTED_JOB_TITLES)에서도 학생 self-select 목록에서 제외됨(사용자 결정 2026-07-18).
 // 🔒 tax-lock(2026-07-21): 국세청 직원 추가(서버 functions/jobUtils.js와 동일 목록 유지). 주간 세금 징수
 //   권한을 갖는 역할이라 self-select 시 전교생 자산 갈취 가능 → 임명 전용으로 강제, Dashboard 자가선택 제외.
-export const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원"];
+export const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원", "알찬은행장"];
 
 export const isAppointedOnlyJob = (job) =>
   !!job &&
@@ -94,3 +94,6 @@ export const taskApproverScope = (userDoc, jobs) => {
 /** 모든 할일을 승인할 수 있는 학생인지(범위 "all"). */
 export const isTaskApproverByJob = (userDoc, jobs) =>
   taskApproverScope(userDoc, jobs) === "all";
+
+// 깜지 등록·낼 깜지를 함께 맡는 임명 전용 직업 — 화면 표시용(서버 kkamjiService MANAGER_TITLES 가 다시 판정)
+export const KKAMJI_MANAGER_TITLES = ["대통령", "알찬은행장"];

@@ -227,6 +227,16 @@ check("깜지: 대통령은 자기 깜지·정부 깜지도 등록한다", own.e
 await kk("mine", { targetId: P.uid, sheets: -2 });
 await kk("mine", { targetId: "government", sheets: -1 });
 check("깜지: 대통령도 값·켜고 끄기는 못 한다", !!(await kkErr("settings", { enabled: true, price: 5 })) && (await book()).price === 1_000_000);
+// 알찬은행장도 대통령과 같은 깜지 권한(2026-12-17 사용자) — 임명될 때만
+const bankJob = db.collection("jobs").doc();
+await bankJob.set({ classCode: CC, title: "알찬은행장", salary: 0, tasks: [] });
+await db.doc(`users/${P.uid}`).update({ selectedJobIds: [bankJob.id], appointedJobIds: ["otherjob"] });
+check("깜지: 스스로 고른 알찬은행장은 거절", !!(await kkErr("mine", { targetId: S.uid, sheets: 1 })));
+await db.doc(`users/${P.uid}`).update({ selectedJobIds: [], appointedJobIds: [bankJob.id] });
+const byBank = [await kkErr("mine", { targetId: S.uid, sheets: 1 }), await kkErr("mine", { targetId: S.uid, sheets: -1 }), await kkErr("assign", { targetId: S.uid, sheets: 1 }), await kkErr("assign", { targetId: S.uid, sheets: -1 })];
+const bankLog = (await db.collection("activity_logs").where("userId", "==", S.uid).get()).docs.some((d) => /\(알찬은행장 .+ 확인\)/.test(d.data().description || ""));
+check("깜지: 임명된 알찬은행장은 등록·낼 깜지를 하고 기록에 직함이 남는다", byBank.every((e) => !e) && (await book()).wallets[S.uid] === 10 && bankLog, byBank.join(" | "));
+check("깜지: 알찬은행장도 값·켜고 끄기는 못 한다", !!(await kkErr("settings", { enabled: true, price: 5 })) && (await book()).price === 1_000_000);
 await db.doc(`users/${P.uid}`).update({ appointedJobIds: [] });
 check("깜지: 해임되면 바로 거절", !!(await kkErr("mine", { targetId: S.uid, sheets: 1 })) && (await book()).wallets[S.uid] === 10);
 const cash0 = await all3();

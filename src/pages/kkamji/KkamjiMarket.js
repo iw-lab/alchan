@@ -1,4 +1,4 @@
-// ⛏️ 깜지코인 — 개인 상점 안의 학생 화면(내 깜지 · 국고에 팔기 · 벌금 내기 · 선물 · 장터).
+// ⛏️ 깜지코인 — 깜지코인 화면(내 깜지 · 국고에 팔기 · 벌금 내기 · 선물 · 장터).
 import React, { useMemo, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
@@ -99,7 +99,7 @@ export default function KkamjiMarket({ state, reload }) {
             <div className="text-sm font-bold text-slate-600">🏛️ 정부 깜지</div>
             <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-gov">{mine}장</div>
             <p className="mt-1 break-keep text-sm text-slate-600">
-              학생이 국고에 팔거나 벌금으로 낸 깜지가 여기 모여요. 아래 장터에 올리면 판 돈은 국고로 들어와요.
+              학생이 국고에 팔거나 벌금으로 낸 깜지가 여기 모여요. 선생님이 <b>정부 깜지</b>를 장터에 올려 팔면 그 돈은 국고로 들어와요.
             </p>
           </section>
           {giftCard}
@@ -111,7 +111,7 @@ export default function KkamjiMarket({ state, reload }) {
             <div className="text-sm font-bold text-slate-600">⛏️ 내 깜지코인</div>
             <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-mine">{mine}장</div>
             <p className="mt-1 text-sm text-slate-600">
-              종이 깜지를 선생님이나 대통령에게 내면 1장마다 깜지코인 1개가 생겨요(아직 돈은 아니에요). 종이는 정부가 보관하고, 그 뒤로는 앱 깜지로만 주고받아요.
+              종이 깜지를 선생님·대통령·알찬은행장에게 내면 1장마다 깜지코인 1개가 생겨요(아직 돈은 아니에요). 종이는 정부가 보관하고, 그 뒤로는 앱 깜지로만 주고받아요.
               그다음 <b>제출하기 · 친구에게 팔기 · 국고에 팔기(1장 {won(state.price)}) · 벌금 내기</b> 중에서 골라요.
               지금까지 캔 깜지 {state.mined[uid] || 0}장
             </p>
@@ -178,6 +178,7 @@ export default function KkamjiMarket({ state, reload }) {
 
       <section className={card}>
         <h3 className="text-base font-bold text-slate-800">🛒 깜지 장터</h3>
+        <p className="mt-1 break-keep text-sm text-slate-600">친구가 올린 깜지가 팔리면 그 돈은 <b>깜지를 판 친구</b>에게 들어가요. 사는 사람이 부가세 10%를 더 내고, 부가세만 국고로 가요.</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="text-sm text-slate-600">장수
               <input className={field} style={{ width: 80, display: "block" }} inputMode="numeric" value={offer.sheets} onChange={(e) => setOffer({ ...offer, sheets: e.target.value })} />
