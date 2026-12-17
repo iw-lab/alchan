@@ -132,12 +132,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22 # firebase-tools 최신판이 Node 22+ · Java 25+ 를 요구한다(2026-12-17)
           cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: 의존성 설치
         run: |
           npm ci --legacy-peer-deps
