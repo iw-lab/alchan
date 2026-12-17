@@ -55,8 +55,7 @@ import {
   Briefcase,
   ReceiptText,
 } from "lucide-react";
-import {
-  getEffectiveJobIds,
+import { getEffectiveJobIds,
   taskApproverScope,
   toJobIdArray,
 } from "../utils/jobPermissions";
@@ -71,7 +70,7 @@ import {
 } from "../config/learningApps";
 import globalCacheService from "../services/globalCacheService";
 import useAppointedJobTitle from "../hooks/useAppointedJobTitle";
-import { KKAMJI_MANAGER_TITLES } from "../utils/jobPermissions";
+import { KKAMJI_MANAGER_TITLES, TAX_CHIEF_TITLES } from "../utils/jobPermissions";
 import useKkamji from "../hooks/useKkamji";
 import { fetchUnreadBoardCount, WALL_SEEN_EVENT } from "../pages/personal-board/wallUnread";
 import { toast } from "../utils/toast";
@@ -1256,7 +1255,7 @@ export default function AlchanSidebar({
     userDoc?.delegatedPermissions?.couponTransfer === true || isAppointedPresident;
   const kkamjiOn = !!useKkamji(userDoc?.classCode)?.enabled;
   const isKkamjiManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
-  const isAppointedTaxChief = useAppointedJobTitle(userDoc, "국세청 직원");
+  const isAppointedTaxChief = useAppointedJobTitle(userDoc, TAX_CHIEF_TITLES);
   const hasAnyDelegation =
     hasDelegatedTaskApproval || hasDelegatedMoneyTransfer || hasDelegatedCouponTransfer || isAppointedTaxChief ||
     (kkamjiOn && isKkamjiManager);

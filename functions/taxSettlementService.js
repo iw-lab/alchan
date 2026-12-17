@@ -22,7 +22,7 @@ const {
   findApprovedAdminSnap, checkIdempotent, markIdempotent, sanitizeInput,
 } = require("./utils");
 const { cleanSheet, validateSettlementItems, LIMITS } = require("./taxSettlementMath");
-const { buildJobMap, hasJobTitle } = require("./jobUtils");
+const { buildJobMap, hasJobTitle, TAX_CHIEF_TITLES } = require("./jobUtils");
 const { anthropicKey, askClaude, redactKey, CLAUDE_MODEL } = require("./taxSheetClaude");
 
 const PROJECT = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "inconomysu-class";
@@ -153,7 +153,6 @@ const dayKeyKST = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 // 세금정산 권한 = 선생님(관리자) 또는 선생님이 임명한 «국세청 직원»(국세청장 · 2026-11-17 사용자 «이 세금정산 기능을 국세청장에게도 줘»).
 //   국세청 직원은 임명 전용 직업이라 hasJobTitle 이 appointedJobIds 로만 센다 — 학생이 스스로 고른 국세청 직원은 안 된다(jobUtils tax-lock).
 //   국세청장은 자기 줄을 넣지 못한다(applyTaxSettlement 의 userId === uid 건너뜀 — 스스로 상금을 주거나 벌금을 지우지 못하게).
-const TAX_CHIEF_TITLE = "국세청 직원";
 const requireSettler = async (request) => {
   const ctx = await checkAuthAndGetUserData(request);
   if (!ctx.classCode || typeof ctx.classCode !== "string" || ctx.classCode.includes("/")) {
@@ -161,7 +160,7 @@ const requireSettler = async (request) => {
   }
   if (hasAdminPower(ctx.userData)) return { ...ctx, byChief: false };
   const jobMap = buildJobMap(await db.collection("jobs").where("classCode", "==", ctx.classCode).get());
-  if (hasJobTitle(ctx.userData, jobMap, TAX_CHIEF_TITLE)) return { ...ctx, byChief: true, jobMap };
+  if (hasJobTitle(ctx.userData, jobMap, TAX_CHIEF_TITLES)) return { ...ctx, byChief: true, jobMap };
   throw new HttpsError("permission-denied", "선생님이나 선생님이 임명한 국세청장만 세금정산을 할 수 있습니다.");
 };
 
@@ -286,7 +285,7 @@ const applyTaxSettlement = onCall({ region: "asia-northeast3", timeoutSeconds: 3
         if (u.classCode !== classCode) throw new HttpsError("permission-denied", "다른 학급 학생입니다.");
         if (hasAdminPower(u) || u.isAdmin === true) throw new HttpsError("failed-precondition", "선생님 계정에는 넣지 않습니다.");
         // 국세청장이 둘 이상이면 서로의 줄을 넣어 주는 길도 막는다 — 국세청장 줄은 선생님이(8way gemini·codex)
-        if (byChief && hasJobTitle(u, jobMap, TAX_CHIEF_TITLE)) throw new HttpsError("failed-precondition", "국세청장 줄은 선생님이 넣어요.");
+        if (byChief && hasJobTitle(u, jobMap, TAX_CHIEF_TITLES)) throw new HttpsError("failed-precondition", "국세청장 줄은 선생님이 넣어요.");
         if (t.classCode !== classCode || !hasAdminPower(t)) throw new HttpsError("failed-precondition", "유효한 국고 계정이 아닙니다.");
         // 정수가 정확한 범위만(9e15 넘으면 +1만 원이 반올림으로 사라져 한쪽만 바뀐다 — 민팅·소각)
         const safe = (v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 9e15;

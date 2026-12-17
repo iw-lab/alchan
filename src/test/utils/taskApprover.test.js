@@ -91,7 +91,8 @@ describe("새 학급 기본값(정본 classroomDefaults.json)", () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
   it("⭐ 권한직은 제목 목록이 아니라 플래그로도 표시돼 있다", () => {
-    for (const t of server.APPOINTED_FALLBACK_TITLES) {
+    // «국세청장»은 «국세청 직원»을 바꿔 부르는 이름이라 기본 직업에는 없다
+    for (const t of server.APPOINTED_FALLBACK_TITLES.filter((x) => x !== "국세청장")) {
       const job = defaults.jobs.find((j) => j.title === t);
       expect(job?.appointedOnly, `${t} 에 appointedOnly 가 없다`).toBe(true);
     }

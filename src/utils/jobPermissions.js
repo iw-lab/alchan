@@ -16,7 +16,10 @@
 //   클라 UI(Dashboard RESTRICTED_JOB_TITLES)에서도 학생 self-select 목록에서 제외됨(사용자 결정 2026-07-18).
 // 🔒 tax-lock(2026-07-21): 국세청 직원 추가(서버 functions/jobUtils.js와 동일 목록 유지). 주간 세금 징수
 //   권한을 갖는 역할이라 self-select 시 전교생 자산 갈취 가능 → 임명 전용으로 강제, Dashboard 자가선택 제외.
-export const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원", "알찬은행장"];
+export const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원", "국세청장", "알찬은행장"];
+
+// 세금 권한(주간 징수·세금정산) 직함 — 학급마다 «국세청 직원»을 «국세청장»으로 바꿔 쓴다(2026-12-17). 둘 다 임명 전용.
+export const TAX_CHIEF_TITLES = ["국세청 직원", "국세청장"];
 
 export const isAppointedOnlyJob = (job) =>
   !!job &&
@@ -70,7 +73,7 @@ export const hasJobTitle = (userDoc, jobs, title) => {
 export const hasAppointedJobTitle = (userDoc, jobs, title) => {
   if (!userDoc || !Array.isArray(jobs) || jobs.length === 0) return false;
   const appointedIds = toJobIdArray(userDoc?.appointedJobIds);
-  return jobs.some((job) => appointedIds.includes(job.id) && job.title === title);
+  return jobs.some((job) => appointedIds.includes(job.id) && [].concat(title).includes(job.title));
 };
 
 /**

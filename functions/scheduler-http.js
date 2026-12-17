@@ -42,7 +42,7 @@ const {
 } = require("./realStockService");
 
 const { payMonthlyDividends } = require("./dividendService");
-const { buildJobMap, resolveStudentJobs, hasJobTitle } = require("./jobUtils");
+const { buildJobMap, resolveStudentJobs, hasJobTitle, TAX_CHIEF_TITLES } = require("./jobUtils");
 const { normalizeWeeklyTaxSettings, computeWeeklyTax } = require("./taxMath");
 // 주기 작업 락 — 판정은 periodLock.js(순수), Firestore 바인딩은 periodLockStore.js(공유 모듈).
 // 공유 모듈로 둔 이유: 진입점이 여러 파일에 흩어져 있어 지역 함수로 두면 반드시 하나를 빠뜨린다.
@@ -1064,10 +1064,10 @@ exports.collectWeeklyTaxesByOfficer = onCall(
       .where("classCode", "==", classCode)
       .get();
     const jobMap = buildJobMap(jobsSnap);
-    if (!hasJobTitle(userData, jobMap, "국세청 직원")) {
+    if (!hasJobTitle(userData, jobMap, TAX_CHIEF_TITLES)) {
       throw new HttpsError(
         "permission-denied",
-        "선생님이 허가한 국세청 직원만 세금을 징수할 수 있습니다.",
+        "선생님이 임명한 국세청장(국세청 직원)만 세금을 징수할 수 있습니다.",
       );
     }
 

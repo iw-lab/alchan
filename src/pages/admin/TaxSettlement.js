@@ -15,6 +15,7 @@ import { sortByStudentNumber, plainStudentName, studentNumberOf } from "../../ut
 import { matchRows, shortWon } from "../../utils/taxSettlement";
 import { maskNamesInPhoto, canvasToBase64 } from "../../utils/maskPhoto";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
+import { TAX_CHIEF_TITLES } from "../../utils/jobPermissions";
 
 const readSheetFn = httpsCallable(functions, "readTaxSheet", { timeout: 250000 }); // 서버 240s 보다 조금 길게
 const applyFn = httpsCallable(functions, "applyTaxSettlement", { timeout: 300000 });
@@ -84,7 +85,7 @@ function MoneyInput({ value, onChange, label, unit = "원", wide = false }) {
 export default function TaxSettlement() {
   const { userDoc, allClassMembers, refreshAllUsers } = useAuth();
   const isTeacher = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin || userDoc?.role === "admin");
-  const isTaxChief = useAppointedJobTitle(userDoc, "국세청 직원");
+  const isTaxChief = useAppointedJobTitle(userDoc, TAX_CHIEF_TITLES);
   const [photo, setPhoto] = useState(null);       // { canvas(이름 가린 것), auto(자동으로 가렸나), snap(가린 직후 모습) }
   const [strokes, setStrokes] = useState(0);      // 손으로 칠한 횟수
   const [checked, setChecked] = useState(false);  // 선생님이 «이름이 하나도 안 보인다»를 눈으로 확인했나 — 자동 가리기가 틀린 자리를 칠해도 이름이 그대로 나가지 않게(2026-11-18)

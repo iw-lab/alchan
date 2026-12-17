@@ -31,7 +31,9 @@ const { SALARY } = require("./salaryUtils");
 //   전교생 자산을 차감하는 주간 세금 징수 권한을 갖는데, 임명 전용이 아니면 학생이 saveSelectedJobs로
 //   스스로 국세청 직원을 선택→hasJobTitle 통과→전교생 자산 갈취(반복 징수)가 가능하다. 판사·경찰청장과
 //   동일하게 교사 appointedJobIds 임명자만 유효.
-const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원", "알찬은행장"];
+const APPOINTED_FALLBACK_TITLES = ["대통령", "국무총리", "판사", "경찰청장", "국세청 직원", "국세청장", "알찬은행장"];
+// 세금 권한(주간 징수·세금정산) 직함 — 학급마다 «국세청 직원»을 «국세청장»으로 바꿔 쓴다(2026-12-17). 둘 다 임명 전용.
+const TAX_CHIEF_TITLES = ["국세청 직원", "국세청장"];
 
 const isAppointedJob = (jobData) =>
   !!jobData &&
@@ -105,7 +107,7 @@ const hasJobTitle = (userData, jobMap, title) => {
     (id) => jobMap.has(id) && !isAppointedJob(jobMap.get(id)),
   );
   return [...appointed, ...selected].some(
-    (id) => jobMap.get(id)?.title === title,
+    (id) => [].concat(title).includes(jobMap.get(id)?.title), // 직함 하나 또는 여럿
   );
 };
 
@@ -153,6 +155,7 @@ module.exports = {
   isTaskApproverByJob,
   taskApproverScope,
   APPOINTED_FALLBACK_TITLES,
+  TAX_CHIEF_TITLES,
   isAppointedJob,
   toJobIdArray,
   buildJobMap,

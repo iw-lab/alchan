@@ -5,11 +5,16 @@ import {
   getEffectiveJobIds,
   hasJobTitle,
   hasProsecutorJob,
+  hasAppointedJobTitle,
+  TAX_CHIEF_TITLES,
+  APPOINTED_FALLBACK_TITLES,
 } from "../../utils/jobPermissions";
 // 서버 규약(진실원)도 같은 스펙으로 고정한다 — 클라/서버 규칙이 갈라지면 여기서 깨진다.
 import {
   resolveStudentJobs,
   hasJobTitle as serverHasJobTitle,
+  TAX_CHIEF_TITLES as SERVER_TAX,
+  APPOINTED_FALLBACK_TITLES as SERVER_APPOINTED,
 } from "../../../functions/jobUtils";
 
 // 2026-07-13 FULL 교차검증에서 확인된 결함의 회귀 테스트:
@@ -182,5 +187,20 @@ describe("법원 화면이 직함 한 글자 비교로 기소 권한을 정하�
     const src = readFileSync("src/pages/government/Court.js", "utf8");
     expect(src).toContain("hasProsecutorJob(currentUserDoc, jobs)");
     expect(src).not.toContain('hasJobTitle(currentUserDoc, jobs, "검찰총장")');
+  });
+});
+
+describe("세금 권한은 «국세청장»으로 이름을 바꾼 학급에서도 열리고, 스스로 골라서는 안 열린다(2026-12-17)", () => {
+  it.each(["국세청 직원", "국세청장"])("%s: 임명 O · 자가선택 X (서버·화면 같다)", (title) => {
+    const jobs = [{ id: "t", title }];
+    const map = new Map([["t", { title }]]);
+    expect(serverHasJobTitle({ appointedJobIds: ["t"] }, map, SERVER_TAX)).toBe(true);
+    expect(serverHasJobTitle({ selectedJobIds: ["t"] }, map, SERVER_TAX)).toBe(false);
+    expect(hasAppointedJobTitle({ appointedJobIds: ["t"] }, jobs, TAX_CHIEF_TITLES)).toBe(true);
+    expect(hasAppointedJobTitle({ selectedJobIds: ["t"] }, jobs, TAX_CHIEF_TITLES)).toBe(false);
+  });
+  it("서버·화면 목록이 같다", () => {
+    expect(TAX_CHIEF_TITLES).toEqual(SERVER_TAX);
+    expect(APPOINTED_FALLBACK_TITLES).toEqual(SERVER_APPOINTED);
   });
 });

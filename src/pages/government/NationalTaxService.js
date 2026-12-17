@@ -25,7 +25,7 @@ import { usePolling } from "../../hooks/usePolling";
 import { useBackClose } from "../../hooks/useBackClose";
 import { formatKoreanCurrency } from "../../utils/numberFormatter";
 import { useAuth } from "../../contexts/AuthContext";
-import { hasAppointedJobTitle } from "../../utils/jobPermissions";
+import { hasAppointedJobTitle, TAX_CHIEF_TITLES } from "../../utils/jobPermissions";
 import { logger } from '../../utils/logger';
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
@@ -125,7 +125,7 @@ const NationalTaxService = ({ classCode }) => {
 
   // 국세청장 = 교사가 appointedJobIds로 임명한 '국세청 직원'만(자가선택 무효 — 서버와 동일 의미).
   const isTaxOfficer = useMemo(
-    () => hasAppointedJobTitle(userDoc, jobs || [], "국세청 직원"),
+    () => hasAppointedJobTitle(userDoc, jobs || [], TAX_CHIEF_TITLES),
     [userDoc, jobs],
   );
   const canCollect = isAdminUser || isTaxOfficer; // 징수 버튼 노출 대상

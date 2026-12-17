@@ -1547,10 +1547,12 @@ if (want("taxchief")) {
   }, { name, data });
   const key = () => `e2e-${RUN}-${Math.random().toString(36).slice(2, 12)}`;
   await step("taxchief: 임명·자가선택 준비", async () => {
-    let job = (await fdb.collection("jobs").where("classCode", "==", st.classCode).where("title", "==", "국세청 직원").get()).docs[0];
-    if (!job) { const ref = fdb.collection("jobs").doc(); await ref.set({ classCode: st.classCode, title: "국세청 직원", salary: 0, active: true }); job = await ref.get(); }
+    let job = (await fdb.collection("jobs").where("classCode", "==", st.classCode).where("title", "==", "국세청장").get()).docs[0];
+    if (!job) { const ref = fdb.collection("jobs").doc(); await ref.set({ classCode: st.classCode, title: "국세청장", salary: 0, active: true }); job = await ref.get(); }
     await fdb.doc(`users/${st.students[1].uid}`).update({ appointedJobIds: [job.id] }); // 2번 = 교사 임명
     await fdb.doc(`users/${st.students[2].uid}`).update({ selectedJobIds: [job.id] });  // 3번 = 스스로 고름(인정 안 됨)
+    // 직업을 방금 새로 만들었다 — 화면이 들고 있던 옛 직업 목록을 버린다
+    for (const i of [1, 2]) await S[i].page.evaluate(async (cc) => { (await import("/src/services/globalCacheService.js")).default.invalidate(`jobs_${cc}`); }, st.classCode);
   });
   await step("taxchief: 메뉴·화면·국세청 바로가기가 열린다(임명) / 안 열린다(자가선택)", async () => {
     await go(S[1], "/admin/tax-settlement"); await settle(S[1].page, 1500);
@@ -1623,6 +1625,12 @@ if (want("taxchief")) {
       expect(!rd.ok && rd.code === "functions/permission-denied", `${i + 1}번 학생 사진 읽기 거절 안 됨 ${JSON.stringify(rd).slice(0, 160)}`);
     }
     expect((await userDoc(st.students[0].uid)).cash === before, "거절됐는데 잔액이 바뀜");
+  });
+  await step("taxchief: 주간 세금 징수 — 임명된 국세청장만", async () => {
+    const no = await call(2, "collectWeeklyTaxesByOfficer", {});
+    expect(!no.ok && no.code === "functions/permission-denied", `스스로 고른 국세청장이 세금을 걷었다 ${JSON.stringify(no)}`);
+    const yes = await call(1, "collectWeeklyTaxesByOfficer", {});
+    expect(yes.ok, `임명된 국세청장 징수 실패 ${JSON.stringify(yes)}`);
   });
   expectRejections = false;
 }
