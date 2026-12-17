@@ -3,6 +3,8 @@ import { functions, httpsCallable } from "../firebase";
 
 export { fetchKkamji } from "../firebase/db/kkamji";
 
+export const GOV = "government"; // 정부 지갑 열쇠(functions/kkamjiMath.js GOV 와 같다)
+export const KKAMJI_CHANGED = "kkamji:changed"; // 선생님이 켜고 끔 → 사이드바 메뉴 갱신
 export const KKAMJI_VAT_RATE = 0.1; // functions/kkamjiMath.js VAT_RATE 와 같다
 const call = httpsCallable(functions, "kkamjiAction");
 

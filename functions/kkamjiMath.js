@@ -7,6 +7,8 @@
 const DEFAULT_PRICE = 1000000; // 깜지 1장 = 국고가 사 주는 값(기본 100만)
 const MAX_PRICE = 100000000;
 const MAX_SHEETS = 100; // 한 번에 확인·거래하는 최대 장수
+const GOV = "government"; // 정부(국고) 지갑 열쇠 — 선생님 uid 대신 고정 열쇠라 선생님이 여럿이어도 하나다
+const MAX_DUE = 1000; // 한 학생에게 쌓일 수 있는 «낼 깜지»
 const MAX_OFFER_PRICE = 1000000000; // 개인상점 상품 단가 상한과 같다
 const MAX_OPEN_OFFERS = 5; // 한 학생이 장터에 동시에 올릴 수 있는 수
 const VAT_RATE = 0.1; // 개인상점과 같은 부가세 — 다르면 세금 없는 송금 통로가 된다
@@ -25,10 +27,13 @@ function readState(data) {
     wallets: d.wallets || {},
     mined: d.mined || {},
     offers: d.offers || {},
+    selfMined: d.selfMined || {}, // 대통령이 «자기 깜지»를 스스로 등록한 장수(선생님 화면에 표시)
+    due: d.due || {}, // 학생별 «낼 깜지» 장수(선생님이 정함 → 학생이 submit 으로 낸다)
   };
 }
 
 const walletOf = (state, uid) => count(state.wallets[uid]);
+const dueOf = (state, uid) => count(state.due[uid]);
 const openOffersOf = (state, uid) => Object.values(state.offers).filter((o) => o.sellerId === uid).length;
 
 /** 벌금을 깜지로 낼 때 필요한 장수와 거스름돈. 벌금은 이미 현금에서 빠졌으므로 깜지 값 전부가 돌아간다. */
@@ -45,6 +50,6 @@ function saleAmounts(unitPrice, sheets) {
 }
 
 module.exports = {
-  DEFAULT_PRICE, MAX_PRICE, MAX_SHEETS, MAX_OFFER_PRICE, MAX_OPEN_OFFERS, VAT_RATE,
-  isSheets, isPrice, isOfferPrice, readState, walletOf, openOffersOf, finePlan, saleAmounts,
+  GOV, DEFAULT_PRICE, MAX_PRICE, MAX_SHEETS, MAX_DUE, MAX_OFFER_PRICE, MAX_OPEN_OFFERS, VAT_RATE,
+  isSheets, isPrice, isOfferPrice, readState, walletOf, dueOf, openOffersOf, finePlan, saleAmounts,
 };

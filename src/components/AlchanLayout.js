@@ -112,6 +112,7 @@ const AlchanPlaza = lazyWithRetry(() => import("../pages/plaza/AlchanPlaza"));
 const LearningSitesGallery = lazyWithRetry(() => import("../pages/learning/LearningSitesGallery"));
 const TaxSettlement = lazyWithRetry(() => import("../pages/admin/TaxSettlement"));
 const KkamjiAdmin = lazyWithRetry(() => import("../pages/admin/KkamjiAdmin"));
+const KkamjiPage = lazyWithRetry(() => import("../pages/kkamji/KkamjiPage"));
 const ClassEconomyReport = lazyWithRetry(
   () => import("../pages/admin/ClassEconomyReport"),
 );
@@ -687,6 +688,14 @@ export default function AlchanLayout() {
                     </ProtectedRoute>
                   }
                 />
+                <Route
+                  path="/kkamji"
+                  element={
+                    <ProtectedRoute>
+                      <KkamjiPage />
+                    </ProtectedRoute>
+                  }
+                />
 
                 {/* 공공기관 */}
                 <Route
@@ -889,9 +898,9 @@ export default function AlchanLayout() {
                 <Route
                   path="/admin/kkamji"
                   element={
-                    <AdminRoute>
+                    <ProtectedRoute>
                       <KkamjiAdmin />
-                    </AdminRoute>
+                    </ProtectedRoute>
                   }
                 />
                 <Route

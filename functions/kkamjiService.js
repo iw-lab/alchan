@@ -1,6 +1,6 @@
 /* eslint-disable max-len */
 // ===================================================================================
-// ⛏️ 깜지코인 (2026-12-17) — 깜지를 쓰면 «채굴». 선생님이 깜지를 확인하면 그 장수만큼 코인이 생긴다.
+// ⛏️ 깜지코인 (2026-12-17) — 깜지를 쓰면 «채굴». 선생님(또는 임명된 대통령)이 깜지를 확인하면 그 장수만큼 코인이 생긴다.
 //   - 학급마다 따로(kkamji/{classCode}) · 선생님이 켠 학급에서만 돈다(기본 꺼짐).
 //   - 국고가 1장을 정한 값(기본 100만)에 언제나 사 준다 · 벌금을 깜지로 낼 수 있다 · 학생끼리 선물·장터 거래.
 //   - 장부·현금은 여기서만 쓴다(rules 는 같은 학급 읽기만). 현금은 increment, 학생↔국고는 같은 트랜잭션.
@@ -12,11 +12,15 @@ const {
   sanitizeInput, db, admin, logger,
 } = require("./utils");
 const M = require("./kkamjiMath");
+const { buildJobMap, hasJobTitle, toJobIdArray } = require("./jobUtils");
+
+const PRESIDENT_TITLE = "대통령"; // 임명 전용 직업 — 스스로 고른 대통령은 hasJobTitle 이 안 센다
 
 const FINE_TYPE = "벌금 납부"; // processFine · applyTaxSettlement 가 남기는 기록 종류
 const FINE_DAYS = 30;
-const TEACHER_ACTIONS = ["settings", "mine"];
-const STUDENT_ACTIONS = ["sell", "payFine", "gift", "offer", "buy"];
+const MANAGER_ACTIONS = ["settings", "mine", "assign"]; // 선생님 · settings 빼고는 임명된 대통령도
+const STUDENT_ACTIONS = ["submit", "sell", "payFine", "buy"];
+const BOTH_ACTIONS = ["gift", "offer", "cancelOffer"]; // 선생님이 하면 정부 깜지로 한다
 
 const bad = (msg) => new HttpsError("invalid-argument", msg);
 const stop = (msg) => new HttpsError("failed-precondition", msg);
@@ -35,6 +39,7 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
   const { action, idempotencyKey } = data;
   if (!isId(classCode) || classCode === "미지정") throw stop("학급 코드가 없습니다.");
   const isTeacher = hasAdminPower(userData);
+  const actor = isTeacher ? M.GOV : uid; // 이 사람이 쓰는 지갑
   const stateRef = db.collection("kkamji").doc(classCode);
   const FV = admin.firestore.FieldValue;
 
@@ -46,23 +51,28 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
     const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .filter((l) => l.classCode === classCode && fineAmountOf(l) > 0 && (l.timestamp?.toMillis?.() || 0) >= since)
       .map((l) => ({ id: l.id, amount: fineAmountOf(l), reason: String(l.description || "벌금"), at: l.timestamp.toMillis() }))
-      .sort((a, b) => b.at - a.at).slice(0, 20);
+      .sort((a, b) => b.at - a.at).slice(0, 60);
     const paid = rows.length ? await db.getAll(...rows.map((r) => stateRef.collection("paidFines").doc(r.id))) : [];
-    return { fines: rows.filter((_, i) => !paid[i].exists) };
+    return { fines: rows.filter((_, i) => !paid[i].exists).slice(0, 20) };
   }
 
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9-]{16,64}$/.test(idempotencyKey)) {
     throw bad("요청 번호가 올바르지 않습니다. 화면을 새로고침해 주세요.");
   }
-  if (TEACHER_ACTIONS.includes(action) && !isTeacher) throw new HttpsError("permission-denied", "선생님만 할 수 있습니다.");
+  // 깜지 확인(mine)·낼 깜지 정하기(assign)는 선생님이 임명한 대통령도 한다. 자기 것도 된다(2026-12-17 사용자). 값·켜고 끄기는 선생님만.
+  //   누가 했는지는 기록(activity_logs metadata.by·«대통령 ○○ 확인»)에 남는다.
+  const asPresident = ["mine", "assign"].includes(action) && !isTeacher;
+  const notPresident = () => new HttpsError("permission-denied", "선생님이나 선생님이 임명한 대통령만 할 수 있습니다.");
+  if (action === "settings" && !isTeacher) throw new HttpsError("permission-denied", "선생님만 할 수 있습니다.");
+  if (asPresident && !toJobIdArray(userData.appointedJobIds).length) throw notPresident();
   if (STUDENT_ACTIONS.includes(action) && isTeacher) throw stop("학생만 할 수 있습니다.");
-  if (!TEACHER_ACTIONS.includes(action) && !STUDENT_ACTIONS.includes(action) && action !== "cancelOffer") throw bad("알 수 없는 동작입니다.");
+  if (![...MANAGER_ACTIONS, ...STUDENT_ACTIONS, ...BOTH_ACTIONS].includes(action)) throw bad("알 수 없는 동작입니다.");
 
   const { sheets, targetId, offerId, fineId, unitPrice, enabled, price } = data;
   if (action === "settings" && (typeof enabled !== "boolean" || !M.isPrice(price))) throw bad(`깜지 값은 1원 ~ ${won(M.MAX_PRICE)} 사이 정수여야 합니다.`);
-  if (action === "mine" && !(Number.isInteger(sheets) && M.isSheets(Math.abs(sheets)))) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
-  if (["sell", "gift", "offer"].includes(action) && !M.isSheets(sheets)) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
-  if (["mine", "gift"].includes(action) && !isId(targetId)) throw bad("학생을 골라 주세요.");
+  if (["mine", "assign"].includes(action) && !(Number.isInteger(sheets) && M.isSheets(Math.abs(sheets)))) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
+  if (["submit", "sell", "gift", "offer"].includes(action) && !M.isSheets(sheets)) throw bad(`장수는 1 ~ ${M.MAX_SHEETS} 사이여야 합니다.`);
+  if (["mine", "assign", "gift"].includes(action) && !isId(targetId)) throw bad("학생을 골라 주세요.");
   if (action === "gift" && targetId === uid) throw bad("자기 자신에게는 줄 수 없습니다.");
   if (action === "offer" && !M.isOfferPrice(unitPrice)) throw bad("한 장 값을 올바르게 적어 주세요.");
   if (["buy", "cancelOffer"].includes(action) && !isId(offerId)) throw bad("장터 물건을 찾을 수 없습니다.");
@@ -97,6 +107,11 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
       const me = await readUser(uid, "사용자");
       // 권한은 커밋 시점 문서로 다시 본다(확인과 실행 사이에 승인이 취소될 수 있다)
       if (hasAdminPower(me) !== isTeacher) throw new HttpsError("permission-denied", "권한이 바뀌었습니다. 새로고침해 주세요.");
+      // 임명 여부도 커밋 시점 문서로 본다 — 해임된 직후의 요청은 거절된다
+      if (asPresident) {
+        const jobs = await tx.get(db.collection("jobs").where("classCode", "==", classCode).where("title", "==", PRESIDENT_TITLE));
+        if (!hasJobTitle(me, buildJobMap(jobs), PRESIDENT_TITLE)) throw notPresident();
+      }
       const readTreasury = async () => {
         const t = await readUser(treasuryRef.id, "국고");
         if (!hasAdminPower(t)) throw stop("국고(승인된 선생님) 계정을 찾을 수 없습니다.");
@@ -108,6 +123,8 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
       const wallets = {};
       const mined = {};
       const offers = {};
+      const due = {};
+      const selfMined = {};
       const move = (id, n) => { // 지갑 증감 — 0장 아래로는 못 간다
         const next = (wallets[id] ?? M.walletOf(s, id)) + n;
         if (next < 0) throw stop(`깜지가 모자랍니다. (가진 깜지 ${M.walletOf(s, id)}장)`);
@@ -120,14 +137,30 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
         patch.enabled = enabled;
         patch.price = price;
       } else if (action === "mine") {
-        const t = await readUser(targetId, "학생");
-        if (hasAdminPower(t) || t.isAdmin === true) throw stop("선생님 계정에는 넣지 않습니다.");
+        const isGov = targetId === M.GOV;
+        const t = isGov ? { name: "정부" } : await readUser(targetId, "학생");
+        if (!isGov && (hasAdminPower(t) || t.isAdmin === true)) throw stop("선생님 깜지는 «정부»에 넣어 주세요.");
         // 취소는 그 학생이 직접 캔 만큼만 — 선물·구매로 받은 깜지까지 지우면 «채굴 − 사용 = 남은 깜지»가 어긋난다
         const dug = Number(s.mined[targetId]) || 0;
         if (dug + sheets < 0) throw stop(`취소는 직접 캔 깜지까지만 됩니다. (캔 깜지 ${dug}장)`);
         move(targetId, sheets);
         mined[targetId] = dug + sheets;
-        writes.push(() => log(tx, targetId, t.name, "깜지 채굴", sheets > 0 ? `깜지 ${sheets}장 확인 → 깜지코인 ${sheets}개 채굴` : `깜지 확인 취소 ${-sheets}장`, 0, { sheets }));
+        if (asPresident && targetId === uid) selfMined[uid] = Math.max(0, (Number(s.selfMined[uid]) || 0) + sheets);
+        writes.push(() => log(tx, isGov ? uid : targetId, isGov ? me.name : t.name, "깜지 채굴", (isGov ? "[정부] " : "") + (sheets > 0 ? `깜지 ${sheets}장 확인 → 깜지코인 ${sheets}개 채굴` : `깜지 확인 취소 ${-sheets}장`) + (asPresident ? ` (대통령 ${me.name || "학생"} 확인)` : ""), 0, { sheets, byPresident: asPresident }));
+      } else if (action === "assign") {
+        const t = await readUser(targetId, "학생");
+        if (hasAdminPower(t) || t.isAdmin === true) throw stop("선생님 계정에는 넣지 않습니다.");
+        const next = M.dueOf(s, targetId) + sheets;
+        if (next < 0) throw stop(`줄일 수 있는 건 남은 ${M.dueOf(s, targetId)}장까지입니다.`);
+        if (next > M.MAX_DUE) throw stop(`낼 깜지는 ${M.MAX_DUE}장까지만 쌓을 수 있습니다.`);
+        due[targetId] = next;
+        writes.push(() => log(tx, targetId, t.name, "깜지 제출", `낼 깜지 ${sheets > 0 ? `${sheets}장 추가` : `${-sheets}장 줄임`} (남은 ${next}장)${asPresident ? ` (대통령 ${me.name || "학생"})` : ""}`, 0, { sheets: 0, due: next, byPresident: asPresident }));
+      } else if (action === "submit") {
+        const left = M.dueOf(s, uid) - sheets;
+        if (left < 0) throw stop(`낼 깜지는 ${M.dueOf(s, uid)}장입니다.`);
+        move(uid, -sheets); // 낸 깜지는 사라진다(돈은 안 움직인다)
+        due[uid] = left;
+        writes.push(() => log(tx, uid, me.name, "깜지 제출", `깜지 ${sheets}장을 제출함 (남은 ${left}장)`, 0, { sheets: -sheets, due: left }));
       } else if (action === "sell" || action === "payFine") {
         const plan = { sheets, type: "깜지 판매", what: `깜지 ${sheets}장을 국고에 팜` };
         if (action === "payFine") {
@@ -150,6 +183,7 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
         const n = plan.sheets;
         const amount = n * s.price;
         move(uid, -n);
+        move(M.GOV, n); // 국고가 산 깜지는 정부 것이 된다(장터에서 다시 팔 수 있다)
         Object.assign(out, { cashDelta: amount, sheets: n });
         writes.push(() => {
           addCash(tx, me.ref, amount);
@@ -159,17 +193,18 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
       } else if (action === "gift") {
         const t = await readUser(targetId, "학생");
         if (hasAdminPower(t) || t.isAdmin === true) throw stop("선생님께는 보낼 수 없습니다.");
-        move(uid, -sheets);
+        move(actor, -sheets);
         move(targetId, sheets);
+        const giver = isTeacher ? "정부" : `${me.name || "친구"}님`;
         writes.push(() => {
           log(tx, uid, me.name, "깜지 선물", `${t.name || "친구"}님에게 깜지 ${sheets}장을 줌`, 0, { sheets: -sheets });
-          log(tx, targetId, t.name, "깜지 선물", `${me.name || "친구"}님에게 깜지 ${sheets}장을 받음`, 0, { sheets });
+          log(tx, targetId, t.name, "깜지 선물", `${giver}에게 깜지 ${sheets}장을 받음`, 0, { sheets });
         });
       } else if (action === "offer") {
-        if (M.openOffersOf(s, uid) >= M.MAX_OPEN_OFFERS) throw stop(`장터에는 한 번에 ${M.MAX_OPEN_OFFERS}개까지만 올릴 수 있습니다.`);
+        if (M.openOffersOf(s, actor) >= M.MAX_OPEN_OFFERS) throw stop(`장터에는 한 번에 ${M.MAX_OPEN_OFFERS}개까지만 올릴 수 있습니다.`);
         if (M.saleAmounts(unitPrice, sheets).total > 1e10) throw stop("한 번에 파는 값이 너무 큽니다(100억까지).");
-        move(uid, -sheets); // 올려 둔 깜지는 지갑에서 빠져 있다(두 번 팔기 방지)
-        offers[db.collection("kkamji").doc().id] = { sellerId: uid, sellerName: me.name || "학생", sheets, unitPrice, at: Date.now() };
+        move(actor, -sheets); // 올려 둔 깜지는 지갑에서 빠져 있다(두 번 팔기 방지)
+        offers[db.collection("kkamji").doc().id] = { sellerId: actor, sellerName: isTeacher ? "정부" : me.name || "학생", sheets, unitPrice, at: Date.now() };
       } else { // buy · cancelOffer
         const o = Object.prototype.hasOwnProperty.call(s.offers, offerId) ? s.offers[offerId] : null;
         if (!o) throw stop("이미 팔렸거나 내려간 물건입니다.");
@@ -180,8 +215,9 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
           if (o.sellerId === uid) throw stop("내가 올린 물건은 살 수 없습니다.");
           // 화면에서 본 값과 다르면 멈춘다
           if (data.sheets !== o.sheets || data.unitPrice !== o.unitPrice) throw stop("물건 내용이 바뀌었습니다. 새로고침해 주세요.");
-          const seller = await readUser(o.sellerId, "판매자");
           const treasury = await readTreasury();
+          const fromGov = o.sellerId === M.GOV; // 정부가 팔면 값도 국고로
+          const seller = fromGov ? treasury : await readUser(o.sellerId, "판매자");
           if (![me, seller, treasury].every(cashOk)) throw stop("잔액 데이터에 오류가 있습니다. 선생님께 알려 주세요.");
           const a = M.saleAmounts(o.unitPrice, o.sheets);
           if (me.cash < a.total) throw stop("현금이 부족합니다.");
@@ -189,11 +225,14 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
           out.cashDelta = -a.total;
           writes.push(() => {
             addCash(tx, me.ref, -a.total);
-            addCash(tx, seller.ref, a.seller);
-            addCash(tx, treasury.ref, a.tax);
+            if (fromGov) addCash(tx, treasury.ref, a.total); // 값 + 부가세 모두 국고
+            else {
+              addCash(tx, seller.ref, a.seller);
+              addCash(tx, treasury.ref, a.tax);
+            }
             tx.set(db.collection("nationalTreasuries").doc(classCode), { vatRevenue: FV.increment(a.tax), lastUpdated: FV.serverTimestamp() }, { merge: true });
-            log(tx, uid, me.name, "깜지 구매", `${o.sellerName}님의 깜지 ${o.sheets}장을 삼 (부가세 ${won(a.tax)} 포함)`, -a.total, { sheets: o.sheets });
-            log(tx, o.sellerId, seller.name, "깜지 판매", `${me.name || "친구"}님에게 깜지 ${o.sheets}장을 팜`, a.seller, { sheets: -o.sheets });
+            log(tx, uid, me.name, "깜지 구매", `${fromGov ? "정부" : `${o.sellerName}님`}의 깜지 ${o.sheets}장을 삼 (부가세 ${won(a.tax)} 포함)`, -a.total, { sheets: o.sheets });
+            log(tx, seller.ref.id, seller.name, "깜지 판매", `${me.name || "친구"}님에게 깜지 ${o.sheets}장을 팜`, a.seller, { sheets: -o.sheets });
           });
         }
         offers[offerId] = FV.delete();
@@ -202,7 +241,7 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
       // ── 쓰기 ── 바뀐 칸만 merge 한다.
       // 🔴 빈 맵({})은 싣지 않는다 — merge 여도 빈 맵은 그 칸을 통째로 덮어 남의 지갑·장터가 사라진다.
       writes.forEach((w) => w());
-      for (const [field, map] of Object.entries({ wallets, mined, offers })) {
+      for (const [field, map] of Object.entries({ wallets, mined, offers, due, selfMined })) {
         if (Object.keys(map).length) patch[field] = map;
       }
       tx.set(stateRef, patch, { merge: true });

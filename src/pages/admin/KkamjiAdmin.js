@@ -1,11 +1,12 @@
-// ⛏️ 깜지코인 — 선생님 화면. 켜고 끄기·1장 값 정하기·깜지 확인(채굴). 장부는 학급마다 따로다.
+// ⛏️ 깜지코인 관리. 선생님 = 켜고 끄기·1장 값·깜지 확인 / 임명된 대통령 = 깜지 등록·낼 깜지(자기 것도). 장부는 학급마다 따로다.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { toast } from "../../utils/toast";
 import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
-import { fetchKkamji, kkamjiAction } from "../../utils/kkamji";
+import { GOV, fetchKkamji, kkamjiAction, KKAMJI_CHANGED } from "../../utils/kkamji";
+import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 
 const won = (n) => `${Number(n || 0).toLocaleString()}${getCurrencyUnit()}`;
 const toInt = (v) => (/^\d+$/.test(String(v).replace(/,/g, "")) ? Number(String(v).replace(/,/g, "")) : 0);
@@ -16,6 +17,8 @@ const plain = "min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 tex
 
 export default function KkamjiAdmin() {
   const { userDoc, allClassMembers } = useAuth();
+  const isTeacher = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
+  const isPresident = useAppointedJobTitle(userDoc, "대통령");
   const classCode = userDoc?.classCode;
   const [state, setState] = useState(null);
   const [price, setPrice] = useState("");
@@ -34,7 +37,7 @@ export default function KkamjiAdmin() {
   useEffect(() => { load(); }, [load]);
 
   const students = useMemo(
-    () => sortByStudentNumber((allClassMembers || []).filter((m) => !m.isAdmin && !m.isSuperAdmin && !m.isTeacher)),
+    () => [{ id: GOV, name: "정부" }, ...sortByStudentNumber((allClassMembers || []).filter((m) => !m.isAdmin && !m.isSuperAdmin && !m.isTeacher))],
     [allClassMembers],
   );
 
@@ -45,7 +48,8 @@ export default function KkamjiAdmin() {
       if (ask && !(await confirmDialog(ask))) return;
       await kkamjiAction(action, data);
       toast.success(done);
-      if (action === "mine") setSheets((v) => ({ ...v, [data.targetId]: "" }));
+      if (action === "settings") window.dispatchEvent(new Event(KKAMJI_CHANGED));
+      if (data.targetId) setSheets((v) => ({ ...v, [data.targetId]: "" }));
     } catch (e) {
       toast.error(e?.message || "처리하지 못했어요.");
     } finally {
@@ -54,6 +58,7 @@ export default function KkamjiAdmin() {
     }
   };
 
+  if (!isTeacher && !isPresident) return <div className="p-4 text-sm text-slate-600">권한이 없습니다. 선생님과 선생님이 임명한 대통령만 볼 수 있어요.</div>;
   if (!state) return <div className="p-4 text-sm text-slate-500">깜지코인을 불러오는 중…</div>;
   const p = toInt(price);
 
@@ -62,9 +67,10 @@ export default function KkamjiAdmin() {
       <section className={card}>
         <h1 className="text-lg font-extrabold text-slate-900">⛏️ 깜지코인 <span className={state.enabled ? "text-emerald-700" : "text-slate-500"}>· {state.enabled ? "켜짐" : "꺼짐"}</span></h1>
         <p className="mt-1 break-keep text-sm text-slate-600">
-          학생이 깜지를 가져오면 확인하고 «채굴»을 눌러 주세요. 깜지 1장이 깜지코인 1개가 돼요. 학생은 개인 상점의 «깜지코인» 칸에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요. 우리 반에만 적용돼요.
+          종이 깜지를 걷고 «등록»을 눌러 주세요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»이나 개인 상점에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
+          {isTeacher ? " 선생님이 임명한 대통령도 «특별 권한 → 깜지 등록»에서 함께 등록하고 낼 깜지를 정할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
         </p>
-        <div className="mt-3 flex flex-wrap items-end gap-2">
+        {isTeacher && <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-sm text-slate-600">국고가 사 주는 1장 값
             <input className={`${field} block`} style={{ width: 160 }} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
           </label>
@@ -78,13 +84,14 @@ export default function KkamjiAdmin() {
               : run("settings", { enabled: true, price: p }, "깜지코인을 켰어요!", `우리 반에 깜지코인을 켤까요?\n깜지 1장을 국고가 ${won(p)}에 사 줘요.`))}>
             {state.enabled ? "끄기" : "우리 반에 켜기"}
           </button>
-        </div>
+        </div>}
       </section>
 
       {state.enabled && (
         <section className={card}>
-          <h2 className="text-base font-bold text-slate-800">깜지 확인</h2>
-          {students.length === 0 && <p className="mt-3 text-sm text-slate-500">학생이 없어요.</p>}
+          <h2 className="text-base font-bold text-slate-800">깜지 등록 · 낼 깜지</h2>
+          <p className="mt-1 break-keep text-sm text-slate-600">장수를 적고 «낼 깜지 +»를 누르면 그 학생의 «깜지 제출»란에 떠요. 학생이 제출하면 저절로 줄어요.</p>
+          {students.length === 1 && <p className="mt-3 text-sm text-slate-500">학생이 없어요.</p>}
           {students.map((st) => {
             const n = toInt(sheets[st.id] || "1");
             const have = state.wallets[st.id] || 0;
@@ -92,12 +99,18 @@ export default function KkamjiAdmin() {
             return (
               <div key={st.id} className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2" data-testid={`kkamji-row-${st.id}`}>
                 <div className="min-w-0 flex-1 text-sm text-slate-700" style={{ minWidth: 120 }}>
-                  <b className="text-base text-slate-900">{numberedStudentName(st)}</b>
+                  <b className="text-base text-slate-900">{st.id === GOV ? "🏛️ 정부" : numberedStudentName(st)}</b>
                   <div className="text-slate-500">가진 깜지 {have}장 · 캔 깜지 {state.mined[st.id] || 0}장</div>
+                  {isTeacher && state.selfMined[st.id] > 0 && <div className="font-bold text-amber-700">이 중 {state.selfMined[st.id]}장은 본인이 직접 등록</div>}
+                  {(state.due[st.id] || 0) > 0 && <div className="font-bold text-indigo-700">낼 깜지 {state.due[st.id]}장</div>}
                 </div>
-                <input className={field} style={{ width: 64 }} inputMode="numeric" placeholder="1" aria-label={`${st.name} 깜지 장수`} value={sheets[st.id] || ""} onChange={(e) => setSheets({ ...sheets, [st.id]: e.target.value })} />
-                <button type="button" className={primary} disabled={busy || !ok} onClick={() => run("mine", { targetId: st.id, sheets: n }, `${st.name} — 깜지 ${n}장 채굴!`)}>⛏️ 채굴</button>
+                                <input className={field} style={{ width: 64 }} inputMode="numeric" placeholder="1" aria-label={`${st.name} 깜지 장수`} value={sheets[st.id] || ""} onChange={(e) => setSheets({ ...sheets, [st.id]: e.target.value })} />
+                <button type="button" className={primary} disabled={busy || !ok} onClick={() => run("mine", { targetId: st.id, sheets: n }, `${st.name} — 깜지 ${n}장 등록!`)}>⛏️ 등록</button>
                 <button type="button" className={plain} disabled={busy || !ok || n > have || n > (state.mined[st.id] || 0)} onClick={() => run("mine", { targetId: st.id, sheets: -n }, "확인을 취소했어요.", `${st.name}의 깜지 ${n}장을 취소할까요?`)}>취소</button>
+                {st.id !== GOV && <>
+                  <button type="button" className={plain} disabled={busy || !ok} onClick={() => run("assign", { targetId: st.id, sheets: n }, `${st.name} — 낼 깜지 ${n}장을 더했어요.`, `${st.name}에게 낼 깜지 ${n}장을 더할까요?`)}>낼 깜지 +</button>
+                  <button type="button" className={plain} aria-label={`${st.name} 낼 깜지 줄이기`} disabled={busy || !ok || n > (state.due[st.id] || 0)} onClick={() => run("assign", { targetId: st.id, sheets: -n }, "낼 깜지를 줄였어요.", `${st.name}의 낼 깜지를 ${n}장 줄일까요?`)}>−</button>
+                </>}
               </div>
             );
           })}

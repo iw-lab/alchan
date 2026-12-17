@@ -170,7 +170,7 @@ async function loginStudent(s, id, classCode, password) {
 export const ROUTES_COMMON = [
   "/dashboard/tasks", "/my-assets", "/my-profile", "/coupon-goal", "/learning-sites",
   "/item-shop", "/my-items", "/item-market", "/personal-shop", "/group-purchase", "/avatar-shop",
-  "/banking", "/stock-trading", "/auction", "/real-estate",
+  "/banking", "/stock-trading", "/auction", "/real-estate", "/kkamji",
   "/national-tax", "/national-assembly", "/court", "/police", "/organization-chart",
   "/learning-board", "/personal-board", "/learning-board/music-request",
 ];
@@ -904,7 +904,7 @@ if (want("kkamji")) {
   const cash = async (uid) => (await userDoc(uid)).cash || 0;
   const book = async () => (await fdb.doc(`kkamji/${st.classCode}`).get()).data() || {};
   const shot = (s, n) => s.page.screenshot({ path: `${OUT}/kkamji-${n}.png`, fullPage: true }).catch(() => {});
-  const openMarket = async (s) => { await go(s, "/my-items"); await go(s, "/personal-shop"); await s.page.getByRole("button", { name: /깜지코인/ }).click(); await s.page.getByTestId("kkamji-market").waitFor(); };
+  const openMarket = async (s) => { await go(s, "/my-items"); await go(s, "/personal-shop"); await s.page.locator(".tab-button", { hasText: "깜지코인" }).click(); await s.page.getByTestId("kkamji-market").waitFor(); };
   await step("kkamji: 안 켠 학급에는 탭이 없다", async () => {
     await go(S[0], "/personal-shop"); await settle(S[0].page);
     expect((await S[0].page.getByRole("button", { name: /깜지코인/ }).count()) === 0, "꺼진 학급에 깜지코인 탭이 보인다");
@@ -915,7 +915,7 @@ if (want("kkamji")) {
     const row = T.page.getByTestId(`kkamji-row-${A.uid}`);
     await row.waitFor({ timeout: 10000 * SLOW });
     await row.getByRole("textbox").fill("4");
-    await row.getByRole("button", { name: /채굴/ }).click();
+    await row.getByRole("button", { name: /등록/ }).click();
     await waitFor(async () => (await book()).wallets?.[A.uid] === 4, { msg: "채굴 4장" });
     await row.getByText(/가진 깜지 4장/).waitFor({ timeout: 8000 * SLOW });
     await shot(T, "teacher");
@@ -954,6 +954,42 @@ if (want("kkamji")) {
     await S[1].page.getByRole("button", { name: "사기" }).click(); await confirmModal(S[1].page);
     await waitFor(async () => (await book()).wallets?.[B.uid] === 2, { msg: "구매 완료" });
     expect((await cash(B.uid)) === 680000 && (await cash(A.uid)) === a0 + 1200000, "장터 금액 이상");
+  });
+  await step("kkamji: 낼 깜지 1장 정하기 → 학생 «깜지 제출»(UI)", async () => {
+    await go(T, "/kkamji"); await T.page.getByTestId("kkamji-gov").getByText("2장").waitFor({ timeout: 10000 * SLOW }); await shot(T, "gov"); await T.page.getByRole("link", { name: "깜지 등록·관리" }).click();
+    const row = T.page.getByTestId(`kkamji-row-${B.uid}`);
+    await row.waitFor({ timeout: 10000 * SLOW });
+    await row.getByRole("button", { name: "낼 깜지 +" }).click(); await confirmModal(T.page);
+    await row.getByText("낼 깜지 1장").waitFor({ timeout: 8000 * SLOW }); await shot(T, "teacher-due");
+    const n0 = (await book()).wallets[B.uid], c0 = await cash(B.uid), { page } = S[1];
+    await go(S[1], "/my-items"); await go(S[1], "/kkamji");
+    await page.getByText("1장 남음").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
+    await page.getByRole("button", { name: "제출하기" }).click(); await confirmModal(page);
+    await page.getByText("낼 깜지 없음").waitFor({ timeout: 10000 * SLOW });
+    const b = await book();
+    expect(b.due[B.uid] === 0 && b.wallets[B.uid] === n0 - 1 && (await cash(B.uid)) === c0, "제출 뒤 장부 이상");
+  });
+  await step("kkamji: 금융 메뉴 · 대통령이 깜지 확인(UI) · 일반 학생은 막힘", async () => {
+    const { page } = S[1], old = (await userDoc(B.uid)).appointedJobIds || [];
+    const job = await fdb.collection("jobs").add({ title: "대통령", classCode: st.classCode, salary: 0, tasks: [] });
+    try {
+      await go(S[0], "/admin/kkamji"); await S[0].page.getByText(/권한이 없습니다/).waitFor({ timeout: 10000 * SLOW });
+      await fdb.doc(`users/${B.uid}`).update({ appointedJobIds: [job.id] });
+      await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes("jobs_")) localStorage.removeItem(k); });
+      await go(S[1], "/kkamji"); await page.reload(); await page.getByTestId("kkamji-market").waitFor({ timeout: 20000 * SLOW });
+      await page.getByText("깜지 등록", { exact: true }).first().waitFor({ state: "attached", timeout: 15000 * SLOW });
+      expect(/알찬 금융[\s\S]*깜지코인/.test(await page.evaluate(() => document.body.textContent)), "금융에 깜지코인 메뉴가 없다");
+      await page.getByRole("link", { name: "깜지 등록·관리" }).click();
+      const n0 = (await book()).wallets?.[A.uid] || 0, row = page.getByTestId(`kkamji-row-${A.uid}`);
+      await row.waitFor({ timeout: 15000 * SLOW });
+      expect((await page.getByRole("button", { name: /끄기|값 바꾸기/ }).count()) === 0, "대통령에게 값·끄기 단추가 보인다");
+      expect((await page.getByTestId(`kkamji-row-${B.uid}`).getByRole("button", { name: /등록/ }).count()) === 1 && (await page.getByTestId("kkamji-row-government").count()) === 1, "대통령 화면에 자기 줄·정부 줄이 없다");
+      await shot(S[1], "president");
+      await row.getByRole("button", { name: /등록/ }).click();
+      await waitFor(async () => ((await book()).wallets?.[A.uid] || 0) === n0 + 1, { msg: "대통령 확인 1장" });
+    } finally {
+      await fdb.doc(`users/${B.uid}`).update({ appointedJobIds: old }); await job.delete();
+    }
   });
 }
 

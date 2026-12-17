@@ -12,6 +12,8 @@ export async function fetchKkamji(classCode) {
     price: Number.isInteger(d.price) && d.price > 0 ? d.price : 1000000,
     wallets: d.wallets || {},
     mined: d.mined || {},
+    due: d.due || {},
+    selfMined: d.selfMined || {},
     offers: Object.entries(d.offers || {}).map(([id, o]) => ({ id, ...o })).sort((a, b) => a.unitPrice - b.unitPrice || a.at - b.at),
   };
 }

@@ -71,6 +71,7 @@ import {
 } from "../config/learningApps";
 import globalCacheService from "../services/globalCacheService";
 import useAppointedJobTitle from "../hooks/useAppointedJobTitle";
+import useKkamjiEnabled from "../hooks/useKkamjiEnabled";
 import { fetchUnreadBoardCount, WALL_SEEN_EVENT } from "../pages/personal-board/wallUnread";
 import { toast } from "../utils/toast";
 import { launchLearningApp } from "../services/appLaunch";
@@ -245,6 +246,15 @@ export const ALCHAN_MENU_ITEMS = [
     path: "/real-estate",
     parentId: "financeCategory",
   },
+  // ⛏️ 깜지코인 — 선생님이 켠 학급에서만 보인다(개인 상점의 «깜지코인» 탭과 같은 화면)
+  {
+    id: "kkamjiMarket",
+    label: "깜지코인",
+    icon: Hammer,
+    path: "/kkamji",
+    parentId: "financeCategory",
+    kkamjiOnly: true,
+  },
 
   // Public Category - 공공기관
   {
@@ -384,6 +394,16 @@ export const ALCHAN_MENU_ITEMS = [
     path: "/admin/tax-settlement",
     parentId: "delegationCategory",
     delegatedOnly: "taxSettlement",
+  },
+  // ⛏️ 교사가 임명한 대통령도 깜지를 확인(2026-12-17 · 서버 kkamjiService 가 다시 판정)
+  {
+    id: "delegatedKkamji",
+    label: "깜지 등록",
+    icon: Hammer,
+    path: "/admin/kkamji",
+    parentId: "delegationCategory",
+    delegatedOnly: "kkamji",
+    kkamjiOnly: true,
   },
 
   // Admin Category - 관리자
@@ -1233,6 +1253,7 @@ export default function AlchanSidebar({
     userDoc?.delegatedPermissions?.moneyTransfer === true || isAppointedPresident;
   const hasDelegatedCouponTransfer =
     userDoc?.delegatedPermissions?.couponTransfer === true || isAppointedPresident;
+  const kkamjiOn = useKkamjiEnabled(userDoc?.classCode);
   const isAppointedTaxChief = useAppointedJobTitle(userDoc, "국세청 직원");
   const hasAnyDelegation =
     hasDelegatedTaskApproval || hasDelegatedMoneyTransfer || hasDelegatedCouponTransfer || isAppointedTaxChief;
@@ -1254,6 +1275,7 @@ export default function AlchanSidebar({
     (item) => {
       if (item.adminOnly && !isAdmin) return false;
       if (item.superAdminOnly && !isSuperAdmin) return false;
+      if (item.kkamjiOnly && !kkamjiOn) return false;
       // 🔒 교사가 잠근 메뉴는 학생에게만 숨김(교사 본인은 계속 보임)
       if (!isAdmin && lockedItemIds.includes(item.id)) return false;
       // delegatedOnly 항목: 관리자가 아닌 학생 중 위임된 학생 또는 국무총리에게 표시
@@ -1266,11 +1288,12 @@ export default function AlchanSidebar({
         if (item.delegatedOnly === "couponTransfer") return hasDelegatedCouponTransfer;
         if (item.delegatedOnly === "taxSettlement") return isAppointedTaxChief;
         if (item.delegatedOnly === "jobApproval") return isAppointedPresident;
+        if (item.delegatedOnly === "kkamji") return isAppointedPresident;
         return false;
       }
       return true;
     },
-    [isAdmin, isSuperAdmin, isTaskApprover, hasAnyDelegation, hasDelegatedTaskApproval, hasDelegatedMoneyTransfer, hasDelegatedCouponTransfer, isAppointedTaxChief, isAppointedPresident, lockedItemIds],
+    [isAdmin, isSuperAdmin, isTaskApprover, hasAnyDelegation, hasDelegatedTaskApproval, hasDelegatedMoneyTransfer, hasDelegatedCouponTransfer, isAppointedTaxChief, isAppointedPresident, kkamjiOn, lockedItemIds],
   );
 
   // 카테고리별 메뉴 렌더링
