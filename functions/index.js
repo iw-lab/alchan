@@ -158,6 +158,7 @@ exports.claimQuizReward = require("./quizRewardService").claimQuizReward;
 const taxSettlement = require("./taxSettlementService");
 exports.readTaxSheet = taxSettlement.readTaxSheet;
 exports.applyTaxSettlement = taxSettlement.applyTaxSettlement;
+exports.kkamjiAction = require("./kkamjiService").kkamjiAction; // ⛏️ 깜지코인 — 채굴·국고 매입·벌금·선물·장터
 
 // 주기 작업(주가·할일 초기화·정리)은 이 파일의 …SchedulerV2 들이 돈다.
 

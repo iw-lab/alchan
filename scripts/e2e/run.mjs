@@ -898,6 +898,65 @@ if (want("shop")) {
   });
 }
 
+// ══ 시나리오: ⛏️ 깜지코인 (선생님이 켜기 → 채굴 → 국고 매입·벌금·선물·장터) ═══════════
+if (want("kkamji")) {
+  const [A, B] = st.students;
+  const cash = async (uid) => (await userDoc(uid)).cash || 0;
+  const book = async () => (await fdb.doc(`kkamji/${st.classCode}`).get()).data() || {};
+  const shot = (s, n) => s.page.screenshot({ path: `${OUT}/kkamji-${n}.png`, fullPage: true }).catch(() => {});
+  const openMarket = async (s) => { await go(s, "/my-items"); await go(s, "/personal-shop"); await s.page.getByRole("button", { name: /깜지코인/ }).click(); await s.page.getByTestId("kkamji-market").waitFor(); };
+  await step("kkamji: 안 켠 학급에는 탭이 없다", async () => {
+    await go(S[0], "/personal-shop"); await settle(S[0].page);
+    expect((await S[0].page.getByRole("button", { name: /깜지코인/ }).count()) === 0, "꺼진 학급에 깜지코인 탭이 보인다");
+  });
+  await step("kkamji: 선생님 켜기 → 학생1 깜지 4장 채굴(UI)", async () => {
+    await go(T, "/admin/kkamji");
+    await T.page.getByRole("button", { name: "우리 반에 켜기" }).click(); await confirmModal(T.page);
+    const row = T.page.getByTestId(`kkamji-row-${A.uid}`);
+    await row.waitFor({ timeout: 10000 * SLOW });
+    await row.getByRole("textbox").fill("4");
+    await row.getByRole("button", { name: /채굴/ }).click();
+    await waitFor(async () => (await book()).wallets?.[A.uid] === 4, { msg: "채굴 4장" });
+    await row.getByText(/가진 깜지 4장/).waitFor({ timeout: 8000 * SLOW });
+    await shot(T, "teacher");
+  });
+  await step("kkamji: 국고에 1장 팔기 · 벌금 깜지로 내기(UI)", async () => {
+    await fdb.collection("activity_logs").add({ userId: A.uid, classCode: st.classCode, type: "벌금 납부", description: "복도에서 뛰기", amount: 0, metadata: { amount: 700000 }, timestamp: new Date() });
+    const a0 = await cash(A.uid), t0 = await cash(st.teacherUid);
+    await openMarket(S[0]);
+    const p = S[0].page;
+    await p.getByRole("button", { name: "팔기", exact: true }).click(); await confirmModal(p);
+    await waitFor(async () => (await cash(A.uid)) === a0 + 1000000, { msg: "국고 매입 100만" });
+    const fineBtn = p.getByRole("button", { name: "내 벌금 보기" });
+    await waitFor(async () => fineBtn.isEnabled(), { msg: "버튼 풀림" });
+    await fineBtn.click();
+    await p.getByRole("button", { name: "깜지 1장으로 내기" }).click(); await confirmModal(p);
+    await waitFor(async () => (await cash(A.uid)) === a0 + 2000000, { msg: "벌금 깜지 납부" });
+    expect((await cash(st.teacherUid)) === t0 - 2000000, "국고에서 같은 금액이 빠지지 않았다");
+    expect((await book()).wallets[A.uid] === 2, "깜지 4 → 2 아님");
+    await waitFor(async () => (await p.getByTestId("kkamji-fine").count()) === 0, { msg: "낸 벌금이 목록에서 사라짐" });
+  });
+  await step("kkamji: 선물 1장 · 장터 1장 → 학생2 구매(UI)", async () => {
+    const p = S[0].page;
+    await waitFor(async () => p.getByRole("button", { name: "올리기" }).isEnabled(), { msg: "버튼 풀림" });
+    await p.getByLabel("받을 친구").selectOption(B.uid);
+    await p.getByRole("button", { name: "주기", exact: true }).click(); await confirmModal(p);
+    await waitFor(async () => (await book()).wallets?.[B.uid] === 1, { msg: "선물 1장" });
+    await waitFor(async () => p.getByRole("button", { name: "올리기" }).isEnabled(), { msg: "버튼 풀림" });
+    await p.getByLabel("한 장 값").fill("1200000");
+    await p.getByRole("button", { name: "올리기" }).click(); await confirmModal(p);
+    await waitFor(async () => Object.keys((await book()).offers || {}).length === 1, { msg: "장터 올림" });
+    await p.getByTestId("kkamji-offer").waitFor(); await shot(S[0], "student");
+    await fdb.doc(`users/${B.uid}`).update({ cash: 2000000 });
+    const a0 = await cash(A.uid);
+    await openMarket(S[1]);
+    await waitFor(async () => S[1].page.getByRole("button", { name: "사기" }).isEnabled(), { msg: "사기 버튼" });
+    await S[1].page.getByRole("button", { name: "사기" }).click(); await confirmModal(S[1].page);
+    await waitFor(async () => (await book()).wallets?.[B.uid] === 2, { msg: "구매 완료" });
+    expect((await cash(B.uid)) === 680000 && (await cash(A.uid)) === a0 + 1200000, "장터 금액 이상");
+  });
+}
+
 // ══ 시나리오: 돈 CF 악성 입력 퍼징 ═════════════════════════════════
 //   불변식 ① 거부된 호출은 아무것도 바꾸지 않는다(학급 전원 숫자 필드·국고·인벤토리 스냅샷 동일)
 //          ② 양의 정수가 아닌 금액·수량으로 성공하면 결함

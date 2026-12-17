@@ -1521,6 +1521,12 @@ const CASES = [
     ];
   })(),
 
+  // ── ⛏️ 깜지코인 장부 (2026-12-17) — 읽기는 같은 학급만, 쓰기는 CF 전용 ──
+  tc("ALLOW", "🐤 학생이 자기 학급 깜지 장부를 본다", { path: "/kkamji/C1", method: "get", as: "stu1", before: { enabled: true, wallets: {} } }),
+  tc("DENY", "학생이 다른 학급 깜지 장부를 본다", { path: "/kkamji/C2", method: "get", as: "stu1", before: { enabled: true, wallets: {} } }),
+  tc("DENY", "학생이 자기 지갑에 깜지를 직접 넣는다", { path: "/kkamji/C1", method: "update", as: "stu1", before: { wallets: {} }, after: { wallets: { stu1: 100 } } }),
+  tc("DENY", "학생이 깜지 장부를 새로 만든다", { path: "/kkamji/C1", method: "create", as: "stu1", after: { enabled: true, wallets: { stu1: 100 } } }),
+
   // ── 🏪 개인상점 (2026-10-14) — 자기 학급 이름표로만 만들고, 주인·학급은 못 바꾼다 ──
   tc("ALLOW", "🐤 학생이 자기 학급 상점을 연다", { path: "/personalShops/s1", method: "create", as: "stu1", after: { ownerId: "stu1", classCode: "C1", name: "가게" } }),
   tc("DENY", "학생이 학급 이름표 없이(전 학급 노출) 상점을 연다", { path: "/personalShops/s1", method: "create", as: "stu1", after: { ownerId: "stu1", classCode: null, name: "가게" } }),

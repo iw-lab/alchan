@@ -1,0 +1,176 @@
+// ⛏️ 깜지코인 — 개인 상점 안의 학생 화면(내 깜지 · 국고에 팔기 · 벌금 내기 · 선물 · 장터).
+import React, { useMemo, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+import { getCurrencyUnit } from "../../utils/numberFormatter";
+import { confirmDialog } from "../../utils/confirmDialog";
+import { toast } from "../../utils/toast";
+import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
+import { logger } from "../../utils/logger";
+import { kkamjiAction, offerTotal, fineSheets } from "../../utils/kkamji";
+
+const won = (n) => `${Number(n || 0).toLocaleString()}${getCurrencyUnit()}`;
+const toInt = (v) => (/^\d+$/.test(String(v).replace(/,/g, "")) ? Number(String(v).replace(/,/g, "")) : 0);
+const card = "rounded-2xl border border-slate-200 bg-white p-4";
+const field = "min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-800";
+const primary = "min-h-[44px] rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white disabled:opacity-50";
+const plain = "min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 disabled:opacity-50";
+
+export default function KkamjiMarket({ state, reload }) {
+  const { user, userDoc, allClassMembers, refreshUserDocument } = useAuth();
+  const uid = user?.uid;
+  const isTeacher = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
+  const mine = state.wallets[uid] || 0;
+  const [busy, setBusy] = useState(false);
+  const [sell, setSell] = useState("1");
+  const [gift, setGift] = useState({ to: "", sheets: "1" });
+  const [offer, setOffer] = useState({ sheets: "1", unitPrice: String(state.price) });
+  const [fines, setFines] = useState(null);
+
+  const friends = useMemo(
+    () => sortByStudentNumber((allClassMembers || []).filter((m) => m.id !== uid && !m.isAdmin && !m.isSuperAdmin && !m.isTeacher)),
+    [allClassMembers, uid],
+  );
+
+  const run = async (ask, action, data, done) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!(await confirmDialog(ask))) return;
+      await kkamjiAction(action, data);
+      toast.success(done);
+      if (action === "payFine") setFines((f) => (f || []).filter((x) => x.id !== data.fineId));
+    } catch (e) {
+      toast.error(e?.message || "처리하지 못했어요.");
+    } finally {
+      // 실패해도 다시 읽는다 — 답만 끊기고 서버는 처리했을 수 있고, 장터 물건이 이미 팔렸을 수도 있다
+      try {
+        await Promise.all([reload(), refreshUserDocument?.()]);
+      } catch (e) {
+        logger.warn("[깜지] 새로 읽기 실패", e);
+      }
+      setBusy(false);
+    }
+  };
+
+  const loadFines = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setFines((await kkamjiAction("fines")).fines);
+    } catch (e) {
+      toast.error(e?.message || "벌금을 불러오지 못했어요.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sellN = toInt(sell);
+  const giftN = toInt(gift.sheets);
+  const offerN = toInt(offer.sheets);
+  const offerPrice = toInt(offer.unitPrice);
+  const friend = friends.find((f) => f.id === gift.to);
+
+  return (
+    <div className="grid gap-4" data-testid="kkamji-market">
+      {!isTeacher && (
+        <>
+          <section className={`${card} bg-gradient-to-br from-amber-50 to-white`}>
+            <div className="text-sm font-bold text-slate-600">⛏️ 내 깜지코인</div>
+            <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-mine">{mine}장</div>
+            <p className="mt-1 text-sm text-slate-600">
+              깜지를 써서 선생님께 확인받으면 1장마다 깜지코인 1개를 캐요. 국고가 1장에 <b>{won(state.price)}</b>에 사 줘요.
+              지금까지 캔 깜지 {state.mined[uid] || 0}장
+            </p>
+          </section>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <section className={card}>
+              <h3 className="mb-3 text-base font-bold text-slate-800">🏛️ 국고에 팔기</h3>
+              <div className="flex gap-2">
+                <input className={field} inputMode="numeric" aria-label="팔 장수" value={sell} onChange={(e) => setSell(e.target.value)} />
+                <button type="button" className={`${primary} shrink-0`} disabled={busy || sellN < 1 || sellN > mine}
+                  onClick={() => run(`깜지 ${sellN}장을 국고에 ${won(sellN * state.price)}에 팔까요?`, "sell", { sheets: sellN }, "깜지를 팔았어요!")}>
+                  팔기
+                </button>
+              </div>
+            </section>
+
+            <section className={card}>
+              <h3 className="mb-3 text-base font-bold text-slate-800">🎁 친구에게 주기</h3>
+              <div className="flex flex-wrap gap-2">
+                <select className={`${field} flex-1`} aria-label="받을 친구" value={gift.to} onChange={(e) => setGift({ ...gift, to: e.target.value })}>
+                  <option value="">친구 고르기</option>
+                  {friends.map((f) => <option key={f.id} value={f.id}>{numberedStudentName(f)}</option>)}
+                </select>
+                <input className={field} style={{ width: 72 }} inputMode="numeric" aria-label="줄 장수" value={gift.sheets} onChange={(e) => setGift({ ...gift, sheets: e.target.value })} />
+                <button type="button" className={plain} disabled={busy || !friend || giftN < 1 || giftN > mine}
+                  onClick={() => run(`${friend.name}님에게 깜지 ${giftN}장을 줄까요?`, "gift", { targetId: friend.id, sheets: giftN }, "깜지를 보냈어요!")}>
+                  주기
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <section className={card}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-slate-800">🚨 벌금을 깜지로 내기</h3>
+              <button type="button" className={plain} disabled={busy} onClick={loadFines}>내 벌금 보기</button>
+            </div>
+            <p className="mt-1 text-sm text-slate-600">이미 빠져나간 벌금을 깜지로 대신 내면 그만큼 현금으로 돌려받아요. 남는 값은 거스름돈으로 줘요. (최근 30일)</p>
+            {fines && fines.length === 0 && <p className="mt-3 text-sm text-slate-500">깜지로 낼 벌금이 없어요.</p>}
+            {fines && fines.map((f) => {
+              const p = fineSheets(f.amount, state.price);
+              return (
+                <div key={f.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" data-testid="kkamji-fine">
+                  <div className="min-w-0 flex-1 text-sm text-slate-700">
+                    <b>{won(f.amount)}</b> · {new Date(f.at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}
+                    <div className="break-keep text-slate-500">{f.reason}</div>
+                  </div>
+                  <button type="button" className={primary} disabled={busy || p.sheets > mine}
+                    onClick={() => run(`벌금 ${won(f.amount)}을 깜지 ${p.sheets}장으로 낼까요?${p.change ? `\n거스름돈 ${won(p.change)}도 받아요.` : ""}`, "payFine", { fineId: f.id }, "벌금을 깜지로 냈어요!")}>
+                    깜지 {p.sheets}장으로 내기
+                  </button>
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      <section className={card}>
+        <h3 className="text-base font-bold text-slate-800">🛒 깜지 장터</h3>
+        {!isTeacher && (
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="text-sm text-slate-600">장수
+              <input className={field} style={{ width: 80, display: "block" }} inputMode="numeric" value={offer.sheets} onChange={(e) => setOffer({ ...offer, sheets: e.target.value })} />
+            </label>
+            <label className="flex-1 text-sm text-slate-600" style={{ minWidth: 150 }}>한 장 값
+              <input className={field} inputMode="numeric" value={offer.unitPrice} onChange={(e) => setOffer({ ...offer, unitPrice: e.target.value })} />
+            </label>
+            <button type="button" className={primary} disabled={busy || offerN < 1 || offerN > mine || offerPrice < 1}
+              onClick={() => run(
+                `깜지 ${offerN}장을 한 장에 ${won(offerPrice)}씩 장터에 올릴까요?${offerPrice < state.price ? `\n⚠️ 국고에 팔면 한 장에 ${won(state.price)}을 받아요.` : ""}`,
+                "offer", { sheets: offerN, unitPrice: offerPrice }, "장터에 올렸어요!")}>
+              올리기
+            </button>
+          </div>
+        )}
+        {state.offers.length === 0 && <p className="mt-3 text-sm text-slate-500">장터에 나온 깜지가 없어요.</p>}
+        {state.offers.map((o) => (
+          <div key={o.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" data-testid="kkamji-offer">
+            <div className="min-w-0 flex-1 text-sm text-slate-700">
+              <b>{o.sellerName}</b> · 깜지 {o.sheets}장 · 한 장 {won(o.unitPrice)}
+              <div className="text-slate-500">부가세 10% 더해서 모두 {won(offerTotal(o))}</div>
+            </div>
+            {o.sellerId === uid || isTeacher ? (
+              <button type="button" className={plain} disabled={busy} onClick={() => run(`${o.sellerName}님의 깜지 ${o.sheets}장을 장터에서 내릴까요?`, "cancelOffer", { offerId: o.id }, "장터에서 내렸어요.")}>내리기</button>
+            ) : (
+              <button type="button" className={primary} disabled={busy || (userDoc?.cash || 0) < offerTotal(o)}
+                onClick={() => run(`${o.sellerName}님의 깜지 ${o.sheets}장을 ${won(offerTotal(o))}에 살까요?`, "buy", { offerId: o.id, sheets: o.sheets, unitPrice: o.unitPrice }, "깜지를 샀어요!")}>사기</button>
+            )}
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

@@ -29,6 +29,8 @@ import {
   NEGATIVE_ASSETS_MESSAGE,
 } from "../../utils/netAssets";
 import { toast } from "../../utils/toast";
+import { fetchKkamji } from "../../utils/kkamji";
+import KkamjiMarket from "../kkamji/KkamjiMarket";
 import { confirmDialog } from "../../utils/confirmDialog";
 import {
   getCachedFirestoreData,
@@ -658,8 +660,20 @@ const PersonalShop = () => {
   //    ItemContext.purchaseItem이 refreshData()를 불러 이 구멍이 없었다 — 여기만 빠져 있었다.
   const { refreshData: refreshItemData } = useItems() || {};
 
+  // ⛏️ 깜지코인 — 선생님이 켠 학급에서만 탭이 보인다(화면을 열 때 문서 1개만 읽는다)
+  const [kkamji, setKkamji] = useState(null);
+  const kkamjiClass = userProfile?.classCode;
+  const loadKkamji = useCallback(async () => {
+    try {
+      setKkamji(await fetchKkamji(kkamjiClass));
+    } catch (e) {
+      logger.warn("[PersonalShop] 깜지코인 읽기 실패:", e);
+    }
+  }, [kkamjiClass]);
+  useEffect(() => { loadKkamji(); }, [loadKkamji]);
+
   // 탭 상태
-  const [activeTab, setActiveTab] = useState("browse"); // browse, myshop, sales
+  const [activeTab, setActiveTab] = useState("browse"); // browse, myshop, sales, kkamji
 
   // 상점 데이터
   const [shops, setShops] = useState([]);
@@ -1467,6 +1481,9 @@ const PersonalShop = () => {
           </div>
         );
 
+      case "kkamji":
+        return kkamji?.enabled ? <KkamjiMarket state={kkamji} reload={loadKkamji} /> : null;
+
       default:
         return null;
     }
@@ -1483,11 +1500,12 @@ const PersonalShop = () => {
       </div>
 
       {/* 탭 네비게이션 */}
-      <div className="market-tabs">
+      <div className={`market-tabs ${kkamji?.enabled ? "four-tabs" : ""}`}>
         {[
           { id: "browse", label: "상점 둘러보기", icon: "🛍️" },
           { id: "myshop", label: "내 상점", icon: "🏪" },
           { id: "sales", label: "판매 내역", icon: "📊" },
+          ...(kkamji?.enabled ? [{ id: "kkamji", label: "깜지코인", icon: "⛏️" }] : []),
         ].map((tab) => (
           <button
             key={tab.id}

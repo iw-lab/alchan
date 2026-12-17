@@ -188,6 +188,72 @@ check("직전 환급 1인당액 그대로 지급·국고에서 빠짐(합계 보
   (await cash(S.uid)) - s10 === 123_456 && (await cash(T.uid)) === t10 - 123_456 && (await total()) === sum0,
   JSON.stringify(refundRes?.result ?? refundRes));
 
+// ── 11. ⛏️ 깜지코인 — 채굴·국고 매입·벌금·선물·장터 (2026-12-17) ──
+//    깜지 수(지갑+장터 = 채굴−사용)와 현금 합계(학생들+국고)를 걸음마다 대조한다.
+const S2 = await makeUser("friend");
+const as = (u) => signInWithEmailAndPassword(auth, u.email, PROBE_PW);
+const kk = (action, data = {}) => call("kkamjiAction", { action, idempotencyKey: key(), ...data });
+const kkErr = (action, data = {}) => callErr("kkamjiAction", { action, idempotencyKey: key(), ...data });
+const book = async () => (await db.doc(`kkamji/${CC}`).get()).data() || {};
+const coins = (b) => Object.values(b.wallets || {}).reduce((a, n) => a + n, 0) + Object.values(b.offers || {}).reduce((a, o) => a + o.sheets, 0);
+const all3 = async () => (await cash(S.uid)) + (await cash(S2.uid)) + (await cash(T.uid));
+
+await as(T);
+check("깜지: 켜기 전에는 채굴 거절", !!(await kkErr("mine", { targetId: S.uid, sheets: 1 })));
+await kk("settings", { enabled: true, price: 1_000_000 });
+await kk("mine", { targetId: S.uid, sheets: 10 });
+await kk("mine", { targetId: S2.uid, sheets: 2 });
+let b = await book();
+check("깜지: 두 학생 채굴이 서로를 지우지 않는다", b.wallets[S.uid] === 10 && b.wallets[S2.uid] === 2 && b.mined[S.uid] === 10, JSON.stringify(b.wallets));
+check("깜지: 가진 것보다 많이 취소는 거절", !!(await kkErr("mine", { targetId: S2.uid, sheets: -3 })));
+const cash0 = await all3();
+
+await as(S);
+check("깜지: 학생은 채굴·설정을 못 한다", !!(await kkErr("mine", { targetId: S.uid, sheets: 5 })) && !!(await kkErr("settings", { enabled: true, price: 100 })));
+let before = await cash(S.uid);
+const sellKey = key();
+await call("kkamjiAction", { action: "sell", sheets: 2, idempotencyKey: sellKey });
+const dup = await callErr("kkamjiAction", { action: "sell", sheets: 2, idempotencyKey: sellKey });
+check("깜지: 국고 매입 2장 = 200만, 같은 요청 두 번째는 거절", !!dup && (await cash(S.uid)) - before === 2_000_000 && (await book()).wallets[S.uid] === 8);
+
+await as(T);
+await call("processFine", { defendantId: S.uid, amount: 1_500_000, reason: "탐침 벌금", context: "police", idempotencyKey: key() });
+await as(S);
+const fines = (await call("kkamjiAction", { action: "fines" })).fines;
+before = await cash(S.uid);
+await kk("payFine", { fineId: fines[0].id });
+check("깜지: 벌금 150만 = 2장(거스름돈 50만 포함 200만 돌려받음)", fines.length === 1 && fines[0].amount === 1_500_000 && (await cash(S.uid)) - before === 2_000_000 && (await book()).wallets[S.uid] === 6);
+check("깜지: 같은 벌금 두 번은 거절·목록에서 빠짐", !!(await kkErr("payFine", { fineId: fines[0].id })) && (await call("kkamjiAction", { action: "fines" })).fines.length === 0);
+
+await kk("offer", { sheets: 2, unitPrice: 300_000 });
+await kk("offer", { sheets: 1, unitPrice: 400_000 });
+await kk("gift", { targetId: S2.uid, sheets: 1 });
+b = await book();
+check("깜지: 선물 뒤에도 장터·지갑이 그대로(빈 맵 덮어쓰기 없음)", Object.keys(b.offers).length === 2 && b.wallets[S.uid] === 2 && b.wallets[S2.uid] === 3 && coins(b) === 8, JSON.stringify(b.wallets));
+check("깜지: 가진 것보다 많이 팔기·선물·올리기 거절", !!(await kkErr("sell", { sheets: 3 })) && !!(await kkErr("gift", { targetId: S2.uid, sheets: 3 })) && !!(await kkErr("offer", { sheets: 3, unitPrice: 1 })));
+const [cheap, other] = Object.entries(b.offers).sort((x, y) => x[1].unitPrice - y[1].unitPrice);
+check("깜지: 내 물건은 못 산다", !!(await kkErr("buy", { offerId: cheap[0], sheets: 2, unitPrice: 300_000 })));
+
+await as(S2);
+check("깜지: 화면과 값이 다르면 거절 · 남의 물건은 못 내린다", !!(await kkErr("buy", { offerId: cheap[0], sheets: 2, unitPrice: 1 })) && !!(await kkErr("cancelOffer", { offerId: cheap[0] })));
+const [b1, s1, t1] = [await cash(S2.uid), await cash(S.uid), await cash(T.uid)];
+const race = await Promise.all([1, 2].map(() => kkErr("buy", { offerId: cheap[0], sheets: 2, unitPrice: 300_000 })));
+check("깜지: 동시에 두 번 사도 한 번만 · 판매자 60만 · 부가세 6만 국고", race.filter((e) => !e).length === 1
+  && (await cash(S2.uid)) === b1 - 660_000 && (await cash(S.uid)) === s1 + 600_000 && (await cash(T.uid)) === t1 + 60_000, race.join(" | "));
+check("깜지: 현금이 모자라면 거절", !!(await kkErr("buy", { offerId: other[0], sheets: 1, unitPrice: 400_000 })));
+
+await as(S);
+await kk("cancelOffer", { offerId: other[0] });
+b = await book();
+check("깜지: 내리면 지갑으로 돌아온다 · 깜지 수 보존(12 채굴 − 4 사용 = 8)", b.wallets[S.uid] === 3 && b.wallets[S2.uid] === 5 && Object.keys(b.offers || {}).length === 0 && coins(b) === 8);
+check("깜지: 현금 합계 보존(학생 둘 + 국고)", (await all3()) === cash0, `${cash0} → ${await all3()}`);
+await as(T);
+check("깜지: 장수를 글자로 보내면 거절", !!(await kkErr("mine", { targetId: S.uid, sheets: "2" })) && (await book()).wallets[S.uid] === 3);
+check("깜지: 선물·구매로 받은 깜지는 채굴 취소로 못 지운다(캔 2장 · 가진 5장)", !!(await kkErr("mine", { targetId: S2.uid, sheets: -3 })) && (await book()).wallets[S2.uid] === 5);
+await kk("settings", { enabled: false, price: 1_000_000 });
+await as(S);
+check("깜지: 끄면 팔 수 없고 깜지는 남는다", !!(await kkErr("sell", { sheets: 1 })) && (await book()).wallets[S.uid] === 3);
+
 const pass = results.filter(Boolean).length;
 console.log(pass === results.length ? `BANK PROBE PASS ${pass}/${results.length}` : `BANK PROBE FAIL ${pass}/${results.length}`);
 process.exit(pass === results.length ? 0 : 1);

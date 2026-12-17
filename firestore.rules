@@ -2312,6 +2312,15 @@ service cloud.firestore {
     }
 
     // ========================================================
+    // ⛏️ 깜지코인 장부 (kkamji/{classCode}) — 쓰기는 kkamjiAction CF 전용
+    //    깜지 1장이 현금이 되므로 선생님 계정도 직접 쓰지 못한다(설정도 CF 로).
+    // ========================================================
+    match /kkamji/{classCode} {
+      allow get: if isSameClassFast(classCode) || isAdminFast();
+      allow list, write: if false;
+    }
+
+    // ========================================================
     // 🤝 함께구매 (groupPurchases)
     // ========================================================
     match /groupPurchases/{purchaseId} {

@@ -1347,6 +1347,11 @@ select.category-filter {
     white-space: nowrap;
   }
 
+  /* 깜지코인을 켠 학급은 탭이 4개 — 한 줄에 두면 글자가 탭 밖으로 밀려난다 */
+  .market-tabs.four-tabs .tab-button {
+    flex-basis: calc(50% - 8px);
+  }
+
   .tab-icon {
     font-size: 1rem;
   }

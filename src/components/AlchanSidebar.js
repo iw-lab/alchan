@@ -480,6 +480,15 @@ export const ALCHAN_MENU_ITEMS = [
     parentId: "adminCategory",
     adminOnly: true,
   },
+  // ⛏️ 깜지코인(2026-12-17) — 깜지 확인(채굴)·1장 값·학급별 켜고 끄기.
+  {
+    id: "kkamji",
+    label: "깜지코인",
+    icon: Hammer,
+    path: "/admin/kkamji",
+    parentId: "adminCategory",
+    adminOnly: true,
+  },
   {
     id: "activityLog",
     label: "데이터베이스",
