@@ -24,6 +24,7 @@ export default function KkamjiAdmin() {
   const [state, setState] = useState(null);
   const [price, setPrice] = useState("");
   const [sheets, setSheets] = useState({}); // 학생별 입력 장수(비면 1)
+  const [tab, setTab] = useState("mine"); // mine = 깜지 등록 · fine = 깜지벌금
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -61,6 +62,8 @@ export default function KkamjiAdmin() {
   if (!isTeacher && !isManager) return <div className="p-4 text-sm text-slate-600">권한이 없습니다. 선생님과 선생님이 임명한 대통령·알찬은행장만 볼 수 있어요.</div>;
   if (!state) return <div className="p-4 text-sm text-slate-500">깜지코인을 불러오는 중…</div>;
   const p = toInt(price);
+  const pupils = students.filter((x) => x.id !== GOV);
+  const owing = pupils.filter((x) => (state.due[x.id] || 0) > 0);
 
   return (
     <div className="grid gap-4 p-2" data-testid="kkamji-admin">
@@ -68,7 +71,7 @@ export default function KkamjiAdmin() {
         <h1 className="text-lg font-extrabold text-slate-900">⛏️ 깜지코인 <span className={state.enabled ? "text-emerald-700" : "text-slate-500"}>· {state.enabled ? "켜짐" : "꺼짐"}</span></h1>
         <p className="mt-1 break-keep text-sm text-slate-600">
           종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
-          {isTeacher ? " 선생님이 임명한 대통령·알찬은행장도 «특별 권한 → 깜지 등록»에서 함께 등록하고 낼 깜지를 정할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
+          {isTeacher ? " 선생님이 임명한 대통령·알찬은행장도 «특별 권한 → 깜지 등록»에서 함께 등록하고 깜지벌금을 줄 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
         </p>
         {isTeacher && <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-sm text-slate-600">국고가 사 주는 1장 값
@@ -89,10 +92,19 @@ export default function KkamjiAdmin() {
 
       {state.enabled && (
         <section className={card}>
-          <h2 className="text-base font-bold text-slate-800">깜지 등록 · 낼 깜지</h2>
-          <p className="mt-1 break-keep text-sm text-slate-600">장수를 적고 «낼 깜지 +»를 누르면 그 학생의 «깜지 제출»란에 떠요. 학생이 제출하면 저절로 줄어요.</p>
+          <div className="flex gap-2" role="tablist" aria-label="깜지 관리">
+            {[["mine", "⛏️ 깜지 등록"], ["fine", `📥 깜지벌금${owing.length ? ` ${owing.length}명` : ""}`]].map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`kkamji-tab-${id}`}
+                className={`${tab === id ? primary : plain} flex-1`} onClick={() => setTab(id)}>{label}</button>
+            ))}
+          </div>
+          <p className="mt-3 break-keep text-sm text-slate-600" data-testid="kkamji-tab-note">
+            {tab === "mine"
+              ? "종이 깜지를 걷은 장수를 적고 «등록»을 눌러 주세요."
+              : `장수를 적고 «벌금 주기»를 누르면 그 학생의 «깜지 제출»란에 떠요. 학생이 앱 깜지로 내면 저절로 줄어요. ${owing.length ? `지금 ${owing.length}명이 모두 ${owing.reduce((t, x) => t + state.due[x.id], 0)}장을 내야 해요.` : "지금은 낼 학생이 없어요."}`}
+          </p>
           {students.length === 1 && <p className="mt-3 text-sm text-slate-500">학생이 없어요.</p>}
-          {students.map((st) => {
+          {(tab === "mine" ? students : pupils).map((st) => {
             const n = toInt(sheets[st.id] || "1");
             const have = state.wallets[st.id] || 0;
             const ok = n >= 1 && n <= 100;
@@ -104,12 +116,13 @@ export default function KkamjiAdmin() {
                   {isTeacher && state.selfMined[st.id] > 0 && <div className="font-bold text-amber-700">이 중 {state.selfMined[st.id]}장은 본인이 직접 등록</div>}
                   {(state.due[st.id] || 0) > 0 && <div className="font-bold text-indigo-700">낼 깜지 {state.due[st.id]}장</div>}
                 </div>
-                                <input className={field} style={{ width: 64 }} inputMode="numeric" placeholder="1" aria-label={`${st.name} 깜지 장수`} value={sheets[st.id] || ""} onChange={(e) => setSheets({ ...sheets, [st.id]: e.target.value })} />
-                <button type="button" className={primary} disabled={busy || !ok} onClick={() => run("mine", { targetId: st.id, sheets: n }, `${st.name} — 깜지 ${n}장 등록!`)}>⛏️ 등록</button>
-                <button type="button" className={plain} disabled={busy || !ok || n > have || n > (state.mined[st.id] || 0)} onClick={() => run("mine", { targetId: st.id, sheets: -n }, "확인을 취소했어요.", `${st.name}의 깜지 ${n}장을 취소할까요?`)}>취소</button>
-                {st.id !== GOV && <>
-                  <button type="button" className={plain} disabled={busy || !ok} onClick={() => run("assign", { targetId: st.id, sheets: n }, `${st.name} — 낼 깜지 ${n}장을 더했어요.`, `${st.name}에게 낼 깜지 ${n}장을 더할까요?`)}>낼 깜지 +</button>
-                  <button type="button" className={plain} aria-label={`${st.name} 낼 깜지 줄이기`} disabled={busy || !ok || n > (state.due[st.id] || 0)} onClick={() => run("assign", { targetId: st.id, sheets: -n }, "낼 깜지를 줄였어요.", `${st.name}의 낼 깜지를 ${n}장 줄일까요?`)}>−</button>
+                <input className={field} style={{ width: 64 }} inputMode="numeric" placeholder="1" aria-label={`${st.name} 깜지 장수`} value={sheets[st.id] || ""} onChange={(e) => setSheets({ ...sheets, [st.id]: e.target.value })} />
+                {tab === "mine" ? <>
+                  <button type="button" className={primary} disabled={busy || !ok} onClick={() => run("mine", { targetId: st.id, sheets: n }, `${st.name} — 깜지 ${n}장 등록!`)}>⛏️ 등록</button>
+                  <button type="button" className={plain} disabled={busy || !ok || n > have || n > (state.mined[st.id] || 0)} onClick={() => run("mine", { targetId: st.id, sheets: -n }, "확인을 취소했어요.", `${st.name}의 깜지 ${n}장을 취소할까요?`)}>취소</button>
+                </> : <>
+                  <button type="button" className={primary} disabled={busy || !ok} onClick={() => run("assign", { targetId: st.id, sheets: n }, `${st.name} — 깜지벌금 ${n}장을 줬어요.`, `${st.name}에게 깜지벌금 ${n}장을 줄까요?`)}>벌금 주기</button>
+                  <button type="button" className={plain} aria-label={`${st.name} 깜지벌금 줄이기`} disabled={busy || !ok || n > (state.due[st.id] || 0)} onClick={() => run("assign", { targetId: st.id, sheets: -n }, "깜지벌금을 줄였어요.", `${st.name}의 깜지벌금을 ${n}장 줄일까요?`)}>줄이기</button>
                 </>}
               </div>
             );

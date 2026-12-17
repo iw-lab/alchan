@@ -22,7 +22,7 @@ export default function KkamjiMarket({ state, reload }) {
   const mine = state.wallets[isTeacher ? GOV : uid] || 0; // 선생님 화면에서는 정부 깜지
   const [busy, setBusy] = useState(false);
   const due = state.due[uid] || 0; // 낼 깜지
-  const [submit, setSubmit] = useState("1");
+  const [submit, setSubmit] = useState(null); // null = 손대지 않음 → 낼 수 있는 만큼 채워 둔다
   const [sell, setSell] = useState("1");
   const [gift, setGift] = useState({ to: "", sheets: "1" });
   const [offer, setOffer] = useState({ sheets: "1", unitPrice: String(state.price) });
@@ -67,7 +67,8 @@ export default function KkamjiMarket({ state, reload }) {
   };
 
   const sellN = toInt(sell);
-  const submitN = toInt(submit);
+  const submitText = submit ?? String(Math.min(due, mine, 100) || 1);
+  const submitN = toInt(submitText);
   const giftN = toInt(gift.sheets);
   const offerN = toInt(offer.sheets);
   const offerPrice = toInt(offer.unitPrice);
@@ -125,9 +126,9 @@ export default function KkamjiMarket({ state, reload }) {
                   내 깜지로 내요.{mine < due ? ` ${due - mine}장이 모자라요 — 직접 써서 등록하거나 아래 깜지 장터에서 구해 보세요.` : ""}
                 </p>
                 <div className="mt-3 flex gap-2">
-                  <input className={field} inputMode="numeric" aria-label="제출할 장수" value={submit} onChange={(e) => setSubmit(e.target.value)} />
+                  <input className={field} inputMode="numeric" aria-label="제출할 장수" value={submitText} onChange={(e) => setSubmit(e.target.value)} />
                   <button type="button" className={`${primary} shrink-0`} disabled={busy || submitN < 1 || submitN > 100 || submitN > mine || submitN > due}
-                    onClick={() => run(`깜지 ${submitN}장을 제출할까요?\n제출한 깜지는 다시 돌려받을 수 없어요.`, "submit", { sheets: submitN }, "깜지를 제출했어요!")}>
+                    onClick={() => { setSubmit(null); run(`깜지 ${submitN}장을 제출할까요?\n제출한 깜지는 다시 돌려받을 수 없어요.`, "submit", { sheets: submitN }, "깜지를 제출했어요!"); }}>
                     제출하기
                   </button>
                 </div>

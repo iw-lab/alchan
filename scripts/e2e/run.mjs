@@ -956,22 +956,25 @@ if (want("kkamji")) {
     await waitFor(async () => (await book()).wallets?.[B.uid] === 2, { msg: "구매 완료" });
     expect((await cash(B.uid)) === 680000 && (await cash(A.uid)) === a0 + 1200000, "장터 금액 이상");
   });
-  await step("kkamji: 낼 깜지 1장 정하기 → 학생 «깜지 제출»(UI)", async () => {
+  await step("kkamji: 깜지벌금 2장 → 학생이 가진 깜지로 제출(UI)", async () => {
     await go(T, "/kkamji"); await T.page.getByTestId("kkamji-gov").getByText("2장").waitFor({ timeout: 10000 * SLOW }); await shot(T, "gov"); await T.page.getByRole("link", { name: "깜지 등록·관리" }).click();
     const row = T.page.getByTestId(`kkamji-row-${B.uid}`);
     await row.waitFor({ timeout: 10000 * SLOW });
-    await row.getByRole("button", { name: "낼 깜지 +" }).click(); await confirmModal(T.page);
-    await row.getByText("낼 깜지 1장").waitFor({ timeout: 8000 * SLOW }); await shot(T, "teacher-due");
+    expect((await row.getByRole("button", { name: "벌금 주기" }).count()) === 0, "등록 탭에 벌금 단추가 섞여 있다");
+    await T.page.getByTestId("kkamji-tab-fine").click();
+    expect((await T.page.getByTestId("kkamji-row-government").count()) === 0 && (await row.getByRole("button", { name: /등록/ }).count()) === 0, "깜지벌금 탭에 정부 줄·등록 단추가 있다");
+    await row.getByRole("textbox").fill("2"); await row.getByRole("button", { name: "벌금 주기" }).click(); await confirmModal(T.page);
+    await row.getByText("낼 깜지 2장").waitFor({ timeout: 8000 * SLOW }); await T.page.getByText(/1명이 모두 2장/).waitFor({ timeout: 8000 * SLOW }); await shot(T, "teacher-due");
     const n0 = (await book()).wallets[B.uid], c0 = await cash(B.uid), { page } = S[1];
     await go(S[1], "/my-items"); await go(S[1], "/kkamji");
-    await page.getByText("1장 남음").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
+    await page.getByText("2장 남음").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
     await page.getByRole("button", { name: "제출하기" }).click(); await confirmModal(page);
     await page.getByText("낼 깜지 없음").waitFor({ timeout: 10000 * SLOW });
-    await waitFor(async () => (await page.locator('[data-testid="header-kkamji"]:visible').innerText()).includes(`${n0 - 1}장`), { msg: "헤더 깜지 수량" });
+    await waitFor(async () => (await page.locator('[data-testid="header-kkamji"]:visible').innerText()).includes(`${n0 - 2}장`), { msg: "헤더 깜지 수량" });
     await go(S[1], "/personal-shop"); await settle(page);
     expect((await page.locator(".market-tabs", { hasText: "깜지코인" }).count()) === 0, "개인 상점에 깜지코인 탭이 남아 있다");
     const b = await book();
-    expect(b.due[B.uid] === 0 && b.wallets[B.uid] === n0 - 1 && (await cash(B.uid)) === c0, "제출 뒤 장부 이상");
+    expect(b.due[B.uid] === 0 && b.wallets[B.uid] === n0 - 2 && (await cash(B.uid)) === c0, "제출 뒤 장부 이상");
   });
   await step("kkamji: 금융 메뉴 · 알찬은행장이 깜지 확인(UI · 대통령과 같은 권한) · 일반 학생은 막힘", async () => {
     const { page } = S[1], old = (await userDoc(B.uid)).appointedJobIds || [];
