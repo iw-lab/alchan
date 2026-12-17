@@ -8,6 +8,7 @@ import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrd
 import { KKAMJI_MANAGER_TITLES } from "../../utils/jobPermissions";
 import { GOV, fetchKkamji, kkamjiAction } from "../../utils/kkamji";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
+import KkamjiMove from "./KkamjiMove";
 
 const won = (n) => `${Number(n || 0).toLocaleString()}${getCurrencyUnit()}`;
 const toInt = (v) => (/^\d+$/.test(String(v).replace(/,/g, "")) ? Number(String(v).replace(/,/g, "")) : 0);
@@ -24,7 +25,7 @@ export default function KkamjiAdmin() {
   const [state, setState] = useState(null);
   const [price, setPrice] = useState("");
   const [sheets, setSheets] = useState({}); // 학생별 입력 장수(비면 1)
-  const [tab, setTab] = useState("mine"); // mine = 깜지 등록 · fine = 깜지벌금
+  const [tab, setTab] = useState("mine"); // mine = 깜지 등록 · fine = 깜지벌금 · move = 보내기/가져오기
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -48,8 +49,8 @@ export default function KkamjiAdmin() {
     setBusy(true);
     try {
       if (ask && !(await confirmDialog(ask))) return;
-      await kkamjiAction(action, data);
-      toast.success(done);
+      const res = await kkamjiAction(action, data);
+      toast.success(typeof done === "function" ? done(res) : done);
       if (data.targetId) setSheets((v) => ({ ...v, [data.targetId]: "" }));
     } catch (e) {
       toast.error(e?.message || "처리하지 못했어요.");
@@ -71,7 +72,7 @@ export default function KkamjiAdmin() {
         <h1 className="text-lg font-extrabold text-slate-900">⛏️ 깜지코인 <span className={state.enabled ? "text-emerald-700" : "text-slate-500"}>· {state.enabled ? "켜짐" : "꺼짐"}</span></h1>
         <p className="mt-1 break-keep text-sm text-slate-600">
           종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
-          {isTeacher ? " 선생님이 임명한 대통령·알찬은행장도 «특별 권한 → 깜지 등록»에서 함께 등록하고 깜지벌금을 줄 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
+          {isTeacher ? " 선생님이 임명한 대통령·알찬은행장도 «특별 권한 → 깜지 등록»에서 함께 등록하고 깜지벌금을 주고 보내기·가져오기를 할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
         </p>
         {isTeacher && <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-sm text-slate-600">국고가 사 주는 1장 값
@@ -92,12 +93,13 @@ export default function KkamjiAdmin() {
 
       {state.enabled && (
         <section className={card}>
-          <div className="flex gap-2" role="tablist" aria-label="깜지 관리">
-            {[["mine", "⛏️ 깜지 등록"], ["fine", `📥 깜지벌금${owing.length ? ` ${owing.length}명` : ""}`]].map(([id, label]) => (
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="깜지 관리">
+            {[["mine", "⛏️ 깜지 등록"], ["fine", `📥 깜지벌금${owing.length ? ` ${owing.length}명` : ""}`], ["move", "📤 보내기/가져오기"]].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`kkamji-tab-${id}`}
                 className={`${tab === id ? primary : plain} flex-1`} onClick={() => setTab(id)}>{label}</button>
             ))}
           </div>
+          {tab === "move" ? <KkamjiMove state={state} pupils={pupils} busy={busy} run={run} /> : <>
           <p className="mt-3 break-keep text-sm text-slate-600" data-testid="kkamji-tab-note">
             {tab === "mine"
               ? "종이 깜지를 걷은 장수를 적고 «등록»을 눌러 주세요."
@@ -127,6 +129,7 @@ export default function KkamjiAdmin() {
               </div>
             );
           })}
+          </>}
         </section>
       )}
     </div>

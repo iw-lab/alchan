@@ -994,6 +994,18 @@ if (want("kkamji")) {
       await shot(S[1], "president");
       await row.getByRole("button", { name: /등록/ }).click();
       await waitFor(async () => ((await book()).wallets?.[A.uid] || 0) === n0 + 1, { msg: "대통령 확인 1장" });
+      // 보내기/가져오기 — 1번에게서 1장 가져와 2번(나)·1번 중 1번에게 되돌려 보낸다
+      const g0 = (await book()).wallets.government || 0;
+      await page.getByTestId("kkamji-tab-move").click();
+      await page.getByTestId(`kkamji-pick-${A.uid}`).getByRole("checkbox").check();
+      await page.getByRole("button", { name: "가져오기", exact: true }).click(); await confirmModal(page);
+      await waitFor(async () => { const b = await book(); return b.wallets[A.uid] === n0 && b.wallets.government === g0 + 1; }, { msg: "깜지 1장 가져오기" });
+      await page.getByText(`정부 깜지 ${g0 + 1}장`).waitFor({ timeout: 8000 * SLOW }); await shot(S[1], "move");
+      const vp = page.viewportSize(); await page.setViewportSize({ width: 360, height: 740 }); await settle(page); await shot(S[1], "move-phone");
+      expect((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, "보내기/가져오기 화면이 폰에서 옆으로 넘친다");
+      await page.setViewportSize(vp);
+      await page.getByRole("button", { name: "보내기", exact: true }).click(); await confirmModal(page);
+      await waitFor(async () => { const b = await book(); return b.wallets[A.uid] === n0 + 1 && b.wallets.government === g0; }, { msg: "깜지 1장 보내기" });
     } finally {
       await fdb.doc(`users/${B.uid}`).update({ appointedJobIds: old }); await job.delete();
     }

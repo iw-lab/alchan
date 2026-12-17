@@ -236,6 +236,28 @@ await db.doc(`users/${P.uid}`).update({ selectedJobIds: [], appointedJobIds: [ba
 const byBank = [await kkErr("mine", { targetId: S.uid, sheets: 1 }), await kkErr("mine", { targetId: S.uid, sheets: -1 }), await kkErr("assign", { targetId: S.uid, sheets: 1 }), await kkErr("assign", { targetId: S.uid, sheets: -1 })];
 const bankLog = (await db.collection("activity_logs").where("userId", "==", S.uid).get()).docs.some((d) => /\(알찬은행장 .+ 확인\)/.test(d.data().description || ""));
 check("깜지: 임명된 알찬은행장은 등록·낼 깜지를 하고 기록에 직함이 남는다", byBank.every((e) => !e) && (await book()).wallets[S.uid] === 10 && bankLog, byBank.join(" | "));
+// 보내기·가져오기(정부 ↔ 학생) — 깜지 총량은 그대로, 가져오기는 0장에서 멈춘다
+const sumW = (x) => Object.values(x.wallets).reduce((t, v) => t + v, 0);
+check("깜지 보내기: 정부 깜지가 모자라면 거절", !!(await kkErr("send", { targetIds: [S.uid], sheets: 1 })));
+await kk("mine", { targetId: "government", sheets: 5 });
+const mv0 = await book(), cashMv = await db.doc(`users/${S.uid}`).get();
+const sent = await kkErr("send", { targetIds: [S.uid, S2.uid], sheets: 2 });
+const mv1 = await book();
+check("깜지 보내기: 두 명에게 2장씩, 총량 그대로", !sent && mv1.wallets[S.uid] === 12 && mv1.wallets[S2.uid] === 4 && mv1.wallets.government === (mv0.wallets.government || 0) - 4 && sumW(mv1) === sumW(mv0), String(sent));
+check("깜지 보내기: 모자라면 한 명에게도 안 간다", !!(await kkErr("send", { targetIds: [S.uid, S2.uid], sheets: 1 })) && sumW(await book()) === sumW(mv1) && (await book()).wallets[S.uid] === 12);
+const took = await kkErr("take", { targetIds: [S2.uid], sheets: 100 });
+const mv2 = await book();
+check("깜지 가져오기: 가진 만큼만 · 정부로 · 총량 그대로", !took && mv2.wallets[S2.uid] === 0 && mv2.wallets.government === mv1.wallets.government + 4 && sumW(mv2) === sumW(mv0), String(took));
+const badMove = [await kkErr("take", { targetIds: [S2.uid], sheets: 1 }), await kkErr("send", { targetIds: [], sheets: 1 }), await kkErr("send", { targetIds: [S.uid, S.uid], sheets: 1 }), await kkErr("send", { targetIds: [S.uid], sheets: "1" }), await kkErr("take", { targetIds: [S.uid], sheets: -3 }), await kkErr("take", { targetIds: ["government"], sheets: 1 }), await kkErr("send", { targetIds: S.uid, sheets: 1 })];
+check("깜지 보내기·가져오기: 빈 지갑·빈 목록·중복·문자열·음수·정부 지정은 거절", badMove.every(Boolean) && JSON.stringify((await book()).wallets) === JSON.stringify(mv2.wallets), badMove.join(" | "));
+await as(S);
+check("깜지 보내기·가져오기: 일반 학생은 거절", !!(await kkErr("take", { targetIds: [S2.uid], sheets: 1 })) && !!(await kkErr("send", { targetIds: [S.uid], sheets: 1 })));
+await as(P);
+check("깜지 보내기·가져오기: 돈은 안 움직인다", (await db.doc(`users/${S.uid}`).get()).data().cash === cashMv.data().cash);
+await kk("take", { targetIds: [S.uid], sheets: 2 });
+await kk("send", { targetIds: [S2.uid], sheets: 2 });
+await kk("mine", { targetId: "government", sheets: -5 });
+check("깜지 보내기·가져오기: 되돌리면 처음 그대로", (await book()).wallets[S.uid] === 10 && (await book()).wallets[S2.uid] === 2 && ((await book()).wallets.government || 0) === (mv0.wallets.government || 0) - 5);
 check("깜지: 알찬은행장도 값·켜고 끄기는 못 한다", !!(await kkErr("settings", { enabled: true, price: 5 })) && (await book()).price === 1_000_000);
 await db.doc(`users/${P.uid}`).update({ appointedJobIds: [] });
 check("깜지: 해임되면 바로 거절", !!(await kkErr("mine", { targetId: S.uid, sheets: 1 })) && (await book()).wallets[S.uid] === 10);
