@@ -71,7 +71,7 @@ import {
 } from "../config/learningApps";
 import globalCacheService from "../services/globalCacheService";
 import useAppointedJobTitle from "../hooks/useAppointedJobTitle";
-import useKkamjiEnabled from "../hooks/useKkamjiEnabled";
+import useKkamji from "../hooks/useKkamji";
 import { fetchUnreadBoardCount, WALL_SEEN_EVENT } from "../pages/personal-board/wallUnread";
 import { toast } from "../utils/toast";
 import { launchLearningApp } from "../services/appLaunch";
@@ -1253,7 +1253,7 @@ export default function AlchanSidebar({
     userDoc?.delegatedPermissions?.moneyTransfer === true || isAppointedPresident;
   const hasDelegatedCouponTransfer =
     userDoc?.delegatedPermissions?.couponTransfer === true || isAppointedPresident;
-  const kkamjiOn = useKkamjiEnabled(userDoc?.classCode);
+  const kkamjiOn = !!useKkamji(userDoc?.classCode)?.enabled;
   const isAppointedTaxChief = useAppointedJobTitle(userDoc, "국세청 직원");
   const hasAnyDelegation =
     hasDelegatedTaskApproval || hasDelegatedMoneyTransfer || hasDelegatedCouponTransfer || isAppointedTaxChief;

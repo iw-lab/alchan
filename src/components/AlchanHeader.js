@@ -17,6 +17,7 @@ import {
   ChevronRight,
   ChevronDown,
   Gift,
+  Hammer,
   Settings,
   LayoutDashboard,
   Send,
@@ -31,6 +32,8 @@ import {
 } from "../utils/achievementSystem";
 import { formatKoreanNumber, getCurrencyUnit } from "../utils/numberFormatter";
 import { toast } from "../utils/toast";
+import { GOV } from "../utils/kkamji";
+import useKkamji from "../hooks/useKkamji";
 
 const HEADER_GLASS = { background: 'rgba(255,255,255,0.86)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(199,210,254,0.6)' };
 
@@ -135,6 +138,7 @@ const AlchanHeader = memo(
       userDoc?.itemValue,
     ]);
 
+    const kkamji = useKkamji(userDoc?.classCode);
     // 최고 배지 — 저장 없이 지금 상태로 계산(여기서 아는 값: 순자산·쿠폰). 근거는 achievementSystem.js.
     const bestAchievement = useMemo(() => {
       if (!user?.uid) return null;
@@ -369,6 +373,23 @@ const AlchanHeader = memo(
       </div>
     );
 
+    // ⛏️ 보유 깜지 — 깜지코인을 켠 학급에서만. 선생님은 정부 깜지. 누르면 깜지코인 화면으로.
+    const isGov = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
+    const kkamjiPill = kkamji?.enabled ? (
+      <button
+        type="button"
+        onClick={() => navigate("/kkamji")}
+        data-testid="header-kkamji"
+        aria-label={`${isGov ? "정부" : "보유"} 깜지 ${kkamji.wallets[isGov ? GOV : user?.uid] || 0}장`}
+        className="flex items-center px-3 h-11 rounded-xl border border-amber-200 bg-amber-50 shrink-0"
+      >
+        <span className="text-left leading-tight whitespace-nowrap">
+          <span className="flex items-center gap-1 text-xs font-semibold text-amber-800"><Hammer size={12} />깜지</span>
+          <span className="block text-sm font-bold text-slate-900 tabular-nums">{kkamji.wallets[isGov ? GOV : user?.uid] || 0}장</span>
+        </span>
+      </button>
+    ) : null;
+
     return (
       <>
         {/* 폰·세로 태블릿 헤더 (1024px 미만)
@@ -390,6 +411,7 @@ const AlchanHeader = memo(
             <div className="hidden md:flex items-center gap-2 shrink-0">
               {cashPill("")}
               {couponPill("")}
+            {kkamjiPill}
             </div>
 
             <button
@@ -414,6 +436,7 @@ const AlchanHeader = memo(
           <div className="md:hidden px-3 pb-2 flex gap-2 min-w-0">
             {cashPill("flex-1")}
             {couponPill("")}
+            {kkamjiPill}
           </div>
         </header>
         {weakPwBar}
@@ -440,6 +463,7 @@ const AlchanHeader = memo(
           <div className="flex items-center gap-2 xl:gap-3 min-w-0">
             {cashPill("")}
             {couponPill("")}
+            {kkamjiPill}
 
             {/* 레벨 & 업적 */}
             <button

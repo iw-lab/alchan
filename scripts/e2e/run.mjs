@@ -908,6 +908,7 @@ if (want("kkamji")) {
   await step("kkamji: 안 켠 학급에는 탭이 없다", async () => {
     await go(S[0], "/personal-shop"); await settle(S[0].page);
     expect((await S[0].page.getByRole("button", { name: /깜지코인/ }).count()) === 0, "꺼진 학급에 깜지코인 탭이 보인다");
+    expect((await S[0].page.getByTestId("header-kkamji").count()) === 0, "꺼진 학급 헤더에 깜지가 보인다");
   });
   await step("kkamji: 선생님 켜기 → 학생1 깜지 4장 채굴(UI)", async () => {
     await go(T, "/admin/kkamji");
@@ -966,6 +967,7 @@ if (want("kkamji")) {
     await page.getByText("1장 남음").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
     await page.getByRole("button", { name: "제출하기" }).click(); await confirmModal(page);
     await page.getByText("낼 깜지 없음").waitFor({ timeout: 10000 * SLOW });
+    await waitFor(async () => (await page.locator('[data-testid="header-kkamji"]:visible').innerText()).includes(`${n0 - 1}장`), { msg: "헤더 깜지 수량" });
     const b = await book();
     expect(b.due[B.uid] === 0 && b.wallets[B.uid] === n0 - 1 && (await cash(B.uid)) === c0, "제출 뒤 장부 이상");
   });

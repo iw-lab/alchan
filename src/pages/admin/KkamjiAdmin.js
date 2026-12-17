@@ -5,7 +5,7 @@ import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { toast } from "../../utils/toast";
 import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
-import { GOV, fetchKkamji, kkamjiAction, KKAMJI_CHANGED } from "../../utils/kkamji";
+import { GOV, fetchKkamji, kkamjiAction } from "../../utils/kkamji";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 
 const won = (n) => `${Number(n || 0).toLocaleString()}${getCurrencyUnit()}`;
@@ -48,7 +48,6 @@ export default function KkamjiAdmin() {
       if (ask && !(await confirmDialog(ask))) return;
       await kkamjiAction(action, data);
       toast.success(done);
-      if (action === "settings") window.dispatchEvent(new Event(KKAMJI_CHANGED));
       if (data.targetId) setSheets((v) => ({ ...v, [data.targetId]: "" }));
     } catch (e) {
       toast.error(e?.message || "처리하지 못했어요.");
@@ -67,7 +66,7 @@ export default function KkamjiAdmin() {
       <section className={card}>
         <h1 className="text-lg font-extrabold text-slate-900">⛏️ 깜지코인 <span className={state.enabled ? "text-emerald-700" : "text-slate-500"}>· {state.enabled ? "켜짐" : "꺼짐"}</span></h1>
         <p className="mt-1 break-keep text-sm text-slate-600">
-          종이 깜지를 걷고 «등록»을 눌러 주세요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»이나 개인 상점에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
+          종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»이나 개인 상점에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
           {isTeacher ? " 선생님이 임명한 대통령도 «특별 권한 → 깜지 등록»에서 함께 등록하고 낼 깜지를 정할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
         </p>
         {isTeacher && <div className="mt-3 flex flex-wrap items-end gap-2">

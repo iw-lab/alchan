@@ -111,7 +111,7 @@ export default function KkamjiMarket({ state, reload }) {
             <div className="text-sm font-bold text-slate-600">⛏️ 내 깜지코인</div>
             <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-mine">{mine}장</div>
             <p className="mt-1 text-sm text-slate-600">
-              종이 깜지를 선생님이나 대통령에게 내면 1장마다 깜지코인 1개가 생겨요(아직 돈은 아니에요).
+              종이 깜지를 선생님이나 대통령에게 내면 1장마다 깜지코인 1개가 생겨요(아직 돈은 아니에요). 종이는 정부가 보관하고, 그 뒤로는 앱 깜지로만 주고받아요.
               그다음 <b>제출하기 · 친구에게 팔기 · 국고에 팔기(1장 {won(state.price)}) · 벌금 내기</b> 중에서 골라요.
               지금까지 캔 깜지 {state.mined[uid] || 0}장
             </p>
