@@ -1,4 +1,4 @@
-// ⛏️ 깜지코인 — 깜지코인 화면(내 깜지 · 국고에 팔기 · 벌금 내기 · 선물 · 장터).
+// ⛏️ 깜지코인 — 깜지코인 화면(내 깜지 · 국고에 팔기 · 낸 벌금 돌려받기 · 선물 · 장터).
 import React, { useMemo, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
@@ -113,7 +113,7 @@ export default function KkamjiMarket({ state, reload }) {
             <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-mine">{mine}장</div>
             <p className="mt-1 text-sm text-slate-600">
               종이 깜지를 선생님·대통령·알찬은행장에게 내면 1장마다 깜지코인 1개가 생겨요(아직 돈은 아니에요). 종이는 정부가 보관해요. 종이로 다시 찾고 싶으면 선생님·대통령·알찬은행장에게 <b>깜지 인출</b>을 부탁해요(찾은 만큼 앱 깜지가 줄어요).
-              그다음 <b>제출하기 · 친구에게 팔기 · 국고에 팔기(1장 {won(state.price)}) · 벌금 내기</b> 중에서 골라요.
+              그다음 <b>제출하기 · 친구에게 팔기 · 국고에 팔기(1장 {won(state.price)}) · 낸 벌금 돌려받기</b> 중에서 골라요.
               지금까지 캔 깜지 {state.mined[uid] || 0}장
             </p>
           </section>
@@ -153,22 +153,23 @@ export default function KkamjiMarket({ state, reload }) {
 
           <section className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-slate-800">🚨 벌금을 깜지로 내기</h3>
-              <button type="button" className={plain} disabled={busy} onClick={loadFines}>내 벌금 보기</button>
+              <h3 className="text-base font-bold text-slate-800">💸 낸 벌금 돌려받기 <span className="text-sm font-semibold text-slate-500">(깜지로 환급)</span></h3>
+              <button type="button" className={plain} disabled={busy} onClick={loadFines}>돌려받을 벌금 보기</button>
             </div>
-            <p className="mt-1 text-sm text-slate-600">이미 빠져나간 벌금을 깜지로 대신 내면 그만큼 현금으로 돌려받아요. 남는 값은 거스름돈으로 줘요. (최근 30일)</p>
-            {fines && fines.length === 0 && <p className="mt-3 text-sm text-slate-500">깜지로 낼 벌금이 없어요.</p>}
+            <p className="mt-1 break-keep text-sm text-slate-600"><b>돈으로 이미 낸 벌금</b>을 깜지로 바꿔 돈을 돌려받아요. 깜지 1장 = {won(state.price)}이라, 깜지를 내면 그만큼 돈이 다시 들어와요. 최근 30일 벌금만 돼요.</p>
+            <p className="mt-1 break-keep text-xs text-slate-500">※ 위의 «깜지벌금»은 선생님이 깜지로 내라고 한 벌이에요. 여기는 그것과 다른, 돈으로 낸 벌금을 되찾는 곳이에요.</p>
+            {fines && fines.length === 0 && <p className="mt-3 text-sm text-slate-500">돌려받을 벌금이 없어요.</p>}
             {fines && fines.map((f) => {
               const p = fineSheets(f.amount, state.price);
               return (
                 <div key={f.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" data-testid="kkamji-fine">
                   <div className="min-w-0 flex-1 text-sm text-slate-700">
-                    <b>{won(f.amount)}</b> · {new Date(f.at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}
+                    낸 벌금 <b>{won(f.amount)}</b> · {new Date(f.at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}
                     <div className="break-keep text-slate-500">{f.reason}</div>
                   </div>
                   <button type="button" className={primary} disabled={busy || p.sheets > mine}
-                    onClick={() => run(`벌금 ${won(f.amount)}을 깜지 ${p.sheets}장으로 낼까요?${p.change ? `\n거스름돈 ${won(p.change)}도 받아요.` : ""}`, "payFine", { fineId: f.id }, "벌금을 깜지로 냈어요!")}>
-                    깜지 {p.sheets}장으로 내기
+                    onClick={() => run(`깜지 ${p.sheets}장을 내고 ${won(p.sheets * state.price)}을 돌려받을까요?\n(벌금 ${won(f.amount)}${p.change ? ` + 거스름돈 ${won(p.change)}` : ""})`, "payFine", { fineId: f.id }, `${won(p.sheets * state.price)}을 돌려받았어요!`)}>
+                    깜지 {p.sheets}장 내고 {won(p.sheets * state.price)} 받기
                   </button>
                 </div>
               );

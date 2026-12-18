@@ -76,7 +76,7 @@ export default function KkamjiAdmin() {
           <Link to="/kkamji" className="inline-flex min-h-[44px] items-center rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white">← 깜지코인으로</Link>
         </div>
         <p className="mt-1 break-keep text-sm text-slate-600">
-          종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»에서 국고에 팔거나, 벌금을 내거나, 친구와 주고받아요.
+          종이 깜지를 걷고 «등록»을 눌러 주세요. 걷은 종이는 정부(선생님)가 보관해요. 1장마다 그 학생에게 깜지코인 1개가 생겨요(돈은 아직 안 나가요). 학생은 «알찬 금융 → 깜지코인»에서 국고에 팔거나, 돈으로 낸 벌금을 깜지로 돌려받거나, 친구와 주고받아요.
           {isTeacher ? " 선생님이 임명한 대통령·알찬은행장도 «특별 권한 → 깜지 등록»에서 함께 등록하고 깜지벌금을 주고 보내기·가져오기·인출을 할 수 있어요(자기 것도 돼요). 우리 반에만 적용돼요." : ` 1장 값은 ${won(state.price)}이고, 값과 켜고 끄기는 선생님이 정해요.`}
         </p>
         {isTeacher && <div className="mt-3 flex flex-wrap items-end gap-2">

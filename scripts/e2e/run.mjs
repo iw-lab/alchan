@@ -970,17 +970,17 @@ if (want("kkamji")) {
     await row.getByText(/가진 깜지 4장/).waitFor({ timeout: 8000 * SLOW });
     await shot(T, "teacher");
   });
-  await step("kkamji: 국고에 1장 팔기 · 벌금 깜지로 내기(UI)", async () => {
+  await step("kkamji: 국고에 1장 팔기 · 낸 벌금 깜지로 돌려받기(UI)", async () => {
     await fdb.collection("activity_logs").add({ userId: A.uid, classCode: st.classCode, type: "벌금 납부", description: "복도에서 뛰기", amount: 0, metadata: { amount: 700000 }, timestamp: new Date() });
     const a0 = await cash(A.uid), t0 = await cash(st.teacherUid);
     await openMarket(S[0]);
     const p = S[0].page;
     await p.getByRole("button", { name: "팔기", exact: true }).click(); await confirmModal(p);
     await waitFor(async () => (await cash(A.uid)) === a0 + 1000000, { msg: "국고 매입 100만" });
-    const fineBtn = p.getByRole("button", { name: "내 벌금 보기" });
+    const fineBtn = p.getByRole("button", { name: "돌려받을 벌금 보기" });
     await waitFor(async () => fineBtn.isEnabled(), { msg: "버튼 풀림" });
     await fineBtn.click();
-    await p.getByRole("button", { name: "깜지 1장으로 내기" }).click(); await confirmModal(p);
+    await p.getByRole("button", { name: /^깜지 1장 내고 .+ 받기$/ }).click(); await confirmModal(p);
     await waitFor(async () => (await cash(A.uid)) === a0 + 2000000, { msg: "벌금 깜지 납부" });
     expect((await cash(st.teacherUid)) === t0 - 2000000, "국고에서 같은 금액이 빠지지 않았다");
     expect((await book()).wallets[A.uid] === 2, "깜지 4 → 2 아님");

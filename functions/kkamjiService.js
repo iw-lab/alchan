@@ -2,7 +2,7 @@
 // ===================================================================================
 // ⛏️ 깜지코인 (2026-12-17) — 깜지를 쓰면 «채굴». 선생님(또는 임명된 대통령·알찬은행장)이 깜지를 확인하면 그 장수만큼 코인이 생긴다.
 //   - 학급마다 따로(kkamji/{classCode}) · 선생님이 켠 학급에서만 돈다(기본 꺼짐).
-//   - 국고가 1장을 정한 값(기본 100만)에 언제나 사 준다 · 벌금을 깜지로 낼 수 있다 · 학생끼리 선물·장터 거래.
+//   - 국고가 1장을 정한 값(기본 100만)에 언제나 사 준다 · 낸 벌금을 깜지로 돌려받을 수 있다(환급) · 학생끼리 선물·장터 거래.
 //   - 장부·현금은 여기서만 쓴다(rules 는 같은 학급 읽기만). 현금은 increment, 학생↔국고는 같은 트랜잭션.
 //   - 원장 = activity_logs 하나(최상위 amount). 다른 원장엔 안 쓴다(두 줄 방지).
 // ===================================================================================
@@ -207,12 +207,12 @@ exports.kkamjiAction = onCall({ region: "asia-northeast3" }, async (request) => 
           const fine = fineSnap.exists ? fineSnap.data() : null;
           const amount = fine ? fineAmountOf(fine) : 0;
           if (!fine || fine.userId !== uid || fine.classCode !== classCode || fine.type !== FINE_TYPE || !amount) throw stop("내 벌금 기록을 찾을 수 없습니다.");
-          if ((fine.timestamp?.toMillis?.() || 0) < Date.now() - FINE_DAYS * 86400e3) throw stop(`${FINE_DAYS}일이 지난 벌금은 깜지로 낼 수 없습니다.`);
-          if (paidSnap.exists) throw stop("이미 깜지로 낸 벌금입니다.");
+          if ((fine.timestamp?.toMillis?.() || 0) < Date.now() - FINE_DAYS * 86400e3) throw stop(`${FINE_DAYS}일이 지난 벌금은 돌려받을 수 없습니다.`);
+          if (paidSnap.exists) throw stop("이미 돌려받은 벌금입니다.");
           const f = M.finePlan(amount, s.price);
           plan.sheets = f.sheets;
-          plan.type = "벌금 깜지 납부";
-          plan.what = `벌금 ${won(amount)}을 깜지 ${f.sheets}장으로 냄${f.change ? ` (거스름돈 ${won(f.change)})` : ""}`;
+          plan.type = "벌금 깜지 환급";
+          plan.what = `깜지 ${f.sheets}장을 내고 낸 벌금 ${won(amount)}을 돌려받음${f.change ? ` (거스름돈 ${won(f.change)})` : ""}`;
           writes.push(() => tx.set(paidRef, { userId: uid, amount, sheets: f.sheets, at: FV.serverTimestamp() }));
         }
         const treasury = await readTreasury();
