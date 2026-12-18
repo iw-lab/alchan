@@ -945,6 +945,18 @@ if (want("back")) {
     await waitFor(async () => (await at(page)) === HOME, { msg: "홈으로" });
     expect((await page.locator('[data-testid="header-back"]').count()) === 0, "홈에 뒤로 버튼이 있다");
   });
+  // 오늘의 할일 → 학급 경제 리포트 단추(선생님만 · 2026-12-18 «자주 쓰게 되니까»)
+  await step("back: 오늘의 할일 «학급 경제 리포트» 단추 = 선생님만 · 누르면 리포트 · 뒤로 = 할일", async () => {
+    await go(T, HOME);
+    const btn = T.page.locator('[data-testid="dashboard-economy-report"]:visible');
+    await btn.waitFor({ timeout: 10000 * SLOW });
+    await btn.click();
+    await waitFor(async () => (await at(T.page)) === "/admin/economy-report", { msg: "리포트로" });
+    await T.page.locator('[data-testid="header-back"]:visible').click();
+    await waitFor(async () => (await at(T.page)) === HOME, { msg: "할일로" });
+    await go(S[0], HOME);
+    expect((await S[0].page.locator('[data-testid="dashboard-economy-report"]').count()) === 0, "학생 화면에 리포트 단추가 있다");
+  });
 }
 
 // ══ 시나리오: ⛏️ 깜지코인 (선생님이 켜기 → 채굴 → 국고 매입·벌금·선물·장터) ═══════════
