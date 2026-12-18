@@ -35,11 +35,12 @@ export default function KkamjiMove({ state, pupils, busy, run }) {
           onClick={() => run("take", { targetIds: ids, sheets: n }, (r) => `${r.count}명에게서 깜지 ${r.total}장을 가져왔어요.`, `${ids.length}명에게서 깜지를 ${n}장씩(가진 만큼만), 모두 ${canTake}장 가져올까요?`)}>가져오기</button>
       </div>
       {ids.length > 0 && n >= 1 && need > gov && <p className="mt-2 text-sm font-bold text-amber-700">보내려면 정부 깜지가 {need - gov}장 더 있어야 해요. «깜지 등록»의 정부 줄에서 넣을 수 있어요.</p>}
-      <div className="mt-3 grid gap-x-4 sm:grid-cols-2">
+      {/* 한 학생 한 칸, 넓은 화면에서 3칸씩(2026-12-18 사용자 «보내기 가져오기도 3줄로») */}
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {pupils.map((s) => (
-          <label key={s.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 border-t border-slate-100 py-2 text-base text-slate-900" data-testid={`kkamji-pick-${s.id}`}>
+          <label key={s.id} className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm text-slate-900 ${picked.includes(s.id) ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-white"}`} data-testid={`kkamji-pick-${s.id}`}>
             <input type="checkbox" className="h-5 w-5 shrink-0" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-            <b className="min-w-0 flex-1">{numberedStudentName(s)}</b>
+            <b className="min-w-0 flex-1 truncate">{numberedStudentName(s)}</b>
             <span className="shrink-0 text-sm text-slate-500">{state.wallets[s.id] || 0}장</span>
           </label>
         ))}

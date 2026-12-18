@@ -378,18 +378,20 @@ const AlchanHeader = memo(
 
     // ⛏️ 보유 깜지 — 깜지코인을 켠 학급에서만. 선생님은 정부 깜지. 누르면 깜지코인 화면으로.
     const isGov = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
+    const kkamjiDue = (!isGov && kkamji?.due?.[user?.uid]) || 0; // 낼 깜지(깜지벌금) — 빨간 숫자
     const kkamjiPill = kkamji?.enabled ? (
       <button
         type="button"
         onClick={() => navigate("/kkamji")}
         data-testid="header-kkamji"
-        aria-label={`${isGov ? "정부" : "보유"} 깜지 ${kkamji.wallets[isGov ? GOV : user?.uid] || 0}장`}
-        className="flex items-center px-3 h-11 rounded-xl border border-amber-200 bg-amber-50 shrink-0"
+        aria-label={`${isGov ? "정부" : "보유"} 깜지 ${kkamji.wallets[isGov ? GOV : user?.uid] || 0}장${kkamjiDue ? ` · 깜지벌금 ${kkamjiDue}장` : ""}`}
+        className={`relative flex items-center px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-amber-200 bg-amber-50"}`}
       >
         <span className="text-left leading-tight whitespace-nowrap">
           <span className="flex items-center gap-1 text-xs font-semibold text-amber-800"><Hammer size={12} />깜지</span>
           <span className="block text-sm font-bold text-slate-900 tabular-nums">{kkamji.wallets[isGov ? GOV : user?.uid] || 0}장</span>
         </span>
+        {kkamjiDue > 0 && <span data-testid="header-kkamji-due" aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center tabular-nums">{kkamjiDue}</span>}
       </button>
     ) : null;
 

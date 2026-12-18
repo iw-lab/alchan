@@ -1013,12 +1013,21 @@ if (want("kkamji")) {
     await T.page.getByTestId("kkamji-tab-fine").click();
     expect((await T.page.getByTestId("kkamji-row-government").count()) === 0 && (await row.getByRole("button", { name: /등록/ }).count()) === 0, "깜지벌금 탭에 정부 줄·등록 단추가 있다");
     await row.getByRole("textbox").fill("2"); await row.getByRole("button", { name: "벌금 주기" }).click(); await confirmModal(T.page);
-    await row.getByText("낼 깜지 2장").waitFor({ timeout: 8000 * SLOW }); await T.page.getByText(/1명이 모두 2장/).waitFor({ timeout: 8000 * SLOW }); await shot(T, "teacher-due");
+    await row.getByText("낼 2 ·").waitFor({ timeout: 8000 * SLOW }); await T.page.getByText(/1명이 모두 2장/).waitFor({ timeout: 8000 * SLOW }); await shot(T, "teacher-due");
     const n0 = (await book()).wallets[B.uid], c0 = await cash(B.uid), { page } = S[1];
-    await go(S[1], "/my-items"); await go(S[1], "/kkamji");
-    await page.getByText("2장 남음").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
+    // 다른 화면에서도 빨간 알림 · 헤더 빨간 숫자
+    await go(S[1], "/my-items");
+    await waitFor(async () => (await page.getByTestId("kkamji-due-banner").count()) === 1, { msg: "깜지벌금 알림" });
+    expect((await page.getByTestId("kkamji-due-banner").innerText()).includes("깜지벌금 2장"), "알림 문구");
+    expect((await page.locator('[data-testid="header-kkamji-due"]:visible').innerText()).trim() === "2", "헤더 빨간 숫자");
+    await shot(S[1], "student-due-banner");
+    await page.getByRole("link", { name: "깜지 내러 가기" }).click();
+    await page.getByText("2장 내야 해요").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
+    expect((await page.getByTestId("kkamji-due-banner").count()) === 0, "깜지코인 화면에 알림이 겹쳐 뜬다");
     await page.getByRole("button", { name: "제출하기" }).click(); await confirmModal(page);
     await page.getByText("낼 깜지 없음").waitFor({ timeout: 10000 * SLOW });
+    await go(S[1], "/my-items"); await settle(page);
+    expect((await page.getByTestId("kkamji-due-banner").count()) === 0 && (await page.getByTestId("header-kkamji-due").count()) === 0, "다 냈는데 알림이 남아 있다");
     await waitFor(async () => (await page.locator('[data-testid="header-kkamji"]:visible').innerText()).includes(`${n0 - 2}장`), { msg: "헤더 깜지 수량" });
     await go(S[1], "/personal-shop"); await settle(page);
     expect((await page.locator(".market-tabs", { hasText: "깜지코인" }).count()) === 0, "개인 상점에 깜지코인 탭이 남아 있다");

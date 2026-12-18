@@ -55,6 +55,7 @@ import { getStreakInfo, DailyRewardBanner } from "./DailyReward";
 import EconomicEventBanner from "./EconomicEventBanner";
 import AutoPriceNotice from "./AutoPriceNotice";
 import PolicyChangeNotice from "./PolicyChangeNotice";
+import KkamjiDueBanner from "./KkamjiDueBanner";
 import { EconomicEventProvider } from "../hooks/useActiveEconomicEvent";
 const EconomicEventPopup = lazyWithRetry(() => import("./EconomicEventPopup"));
 const NewBillPopup = lazyWithRetry(() => import("./NewBillPopup"));
@@ -538,6 +539,8 @@ export default function AlchanLayout() {
           {/* 알림 배너 5종 — 본문과 같은 폭에서 멈춘다(index.css .app-banner) */}
           {!isImmersiveMusicRoom && (
             <div className="app-banner">
+              {/* 📥 깜지벌금 — 낼 깜지가 남은 학생에게, 다 낼 때까지 */}
+              <KkamjiDueBanner />
               {/* 경제 이벤트 */}
               <EconomicEventBanner />
               {/* 📢 자동 물가 기본 켜짐 — 선생님에게 한 번 안내 */}

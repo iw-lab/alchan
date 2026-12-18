@@ -118,8 +118,8 @@ export default function KkamjiMarket({ state, reload }) {
             </p>
           </section>
 
-          <section className={card} data-testid="kkamji-submit">
-            <h3 className="text-base font-bold text-slate-800">📥 깜지 제출 <span className="text-indigo-700">· {due > 0 ? `${due}장 남음` : "낼 깜지 없음"}</span></h3>
+          <section className={due > 0 ? "rounded-2xl border-2 border-red-300 bg-red-50 p-4" : card} data-testid="kkamji-submit">
+            <h3 className={`font-bold ${due > 0 ? "text-lg text-red-900" : "text-base text-slate-800"}`}>📥 {due > 0 ? "깜지벌금" : "깜지 제출"} <span className={due > 0 ? "text-red-700" : "text-indigo-700"}>· {due > 0 ? `${due}장 내야 해요` : "낼 깜지 없음"}</span></h3>
             {due > 0 && (
               <>
                 <p className="mt-1 break-keep text-sm text-slate-600">
