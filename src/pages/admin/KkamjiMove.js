@@ -1,6 +1,6 @@
 // 📤 깜지 보내기/가져오기 — 정부 깜지 ↔ 학생(여러 명 한 번에). 선생님·임명된 대통령·알찬은행장. 서버 kkamjiService send·take.
 import React, { useState } from "react";
-import { numberedStudentName } from "../../utils/studentOrder";
+import PupilTag from "../../components/PupilTag";
 import { GOV } from "../../utils/kkamji";
 
 const primary = "min-h-[44px] flex-1 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white disabled:opacity-50";
@@ -40,7 +40,7 @@ export default function KkamjiMove({ state, pupils, busy, run }) {
         {pupils.map((s) => (
           <label key={s.id} className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm text-slate-900 ${picked.includes(s.id) ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-white"}`} data-testid={`kkamji-pick-${s.id}`}>
             <input type="checkbox" className="h-5 w-5 shrink-0" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-            <b className="min-w-0 flex-1 truncate">{numberedStudentName(s)}</b>
+            <span className="min-w-0 flex-1"><PupilTag member={s} /></span>
             <span className="shrink-0 text-sm text-slate-500">{state.wallets[s.id] || 0}장</span>
           </label>
         ))}

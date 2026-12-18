@@ -5,7 +5,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { toast } from "../../utils/toast";
-import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
+import { sortByStudentNumber } from "../../utils/studentOrder";
+import PupilTag from "../../components/PupilTag";
 import { KKAMJI_MANAGER_TITLES } from "../../utils/jobPermissions";
 import { GOV, fetchKkamji, kkamjiAction } from "../../utils/kkamji";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
@@ -112,25 +113,8 @@ export default function KkamjiAdmin() {
               : `장수를 적고 «벌금 주기»를 누르면 그 학생의 «깜지 제출»란에 떠요. 학생이 앱 깜지로 내면 저절로 줄어요. ${owing.length ? `지금 ${owing.length}명이 모두 ${owing.reduce((t, x) => t + state.due[x.id], 0)}장을 내야 해요.` : "지금은 낼 학생이 없어요."}`}
           </p>
           {students.length === 1 && <p className="mt-3 text-sm text-slate-500">학생이 없어요.</p>}
-          {tab === "mine" ? students.map((st) => {
-            const n = toInt(sheets[st.id] || "1");
-            const have = state.wallets[st.id] || 0;
-            const ok = n >= 1 && n <= 100;
-            return (
-              <div key={st.id} className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2" data-testid={`kkamji-row-${st.id}`}>
-                <div className="min-w-0 flex-1 text-sm text-slate-700" style={{ minWidth: 120 }}>
-                  <b className="text-base text-slate-900">{st.id === GOV ? "🏛️ 정부" : numberedStudentName(st)}</b>
-                  <div className="text-slate-500">가진 깜지 {have}장 · 캔 깜지 {state.mined[st.id] || 0}장</div>
-                  {isTeacher && state.selfMined[st.id] > 0 && <div className="font-bold text-amber-700">이 중 {state.selfMined[st.id]}장은 본인이 직접 등록</div>}
-                  {(state.due[st.id] || 0) > 0 && <div className="font-bold text-indigo-700">낼 깜지 {state.due[st.id]}장</div>}
-                </div>
-                <input className={field} style={{ width: 64 }} inputMode="numeric" placeholder="1" aria-label={`${st.name} 깜지 장수`} value={sheets[st.id] || ""} onChange={(e) => setSheets({ ...sheets, [st.id]: e.target.value })} />
-                <button type="button" className={primary} disabled={busy || !ok} onClick={() => run("mine", { targetId: st.id, sheets: n }, `${st.name} — 깜지 ${n}장 등록!`)}>⛏️ 등록</button>
-                <button type="button" className={plain} disabled={busy || !ok || n > have || n > (state.mined[st.id] || 0)} onClick={() => run("mine", { targetId: st.id, sheets: -n }, "확인을 취소했어요.", `${st.name}의 깜지 ${n}장을 취소할까요?`)}>취소</button>
-              </div>
-            );
-          }) : (
-            // 깜지벌금·깜지 인출 = 한 학생 한 칸, 넓은 화면에서 3칸씩(2026-12-18 사용자 «한눈에 보이도록»)
+          {(
+            // 깜지 등록·깜지벌금·깜지 인출 = 한 학생 한 칸, 넓은 화면에서 3칸씩(2026-12-18 사용자 «한눈에 보이도록»)
             <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {(tab === "fine" ? pupils : students).map((st) => {
                 const n = toInt(sheets[st.id] || "1");
@@ -140,13 +124,18 @@ export default function KkamjiAdmin() {
                 const hot = tab === "fine" && owe > 0;
                 return (
                   <div key={st.id} className={`rounded-xl border p-2 ${hot ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`} data-testid={`kkamji-row-${st.id}`}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <b className="min-w-0 truncate text-sm text-slate-900">{st.id === GOV ? "🏛️ 정부" : numberedStudentName(st)}</b>
-                      <span className={`shrink-0 text-xs font-bold tabular-nums ${hot ? "text-red-700" : "text-slate-500"}`}>{tab === "fine" ? `낼 ${owe} · 가진 ${have}` : `가진 ${have}장`}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <PupilTag member={st} gov={st.id === GOV} />
+                      <span className={`shrink-0 text-xs font-bold tabular-nums ${hot ? "text-red-700" : "text-slate-500"}`}>{tab === "fine" ? `낼 ${owe} · 가진 ${have}` : tab === "mine" ? `가진 ${have} · 캔 ${state.mined[st.id] || 0}` : `가진 ${have}장`}</span>
                     </div>
+                    {tab === "mine" && isTeacher && state.selfMined[st.id] > 0 && <div className="text-xs font-bold text-amber-700">이 중 {state.selfMined[st.id]}장은 본인이 직접 등록</div>}
+                    {tab === "mine" && owe > 0 && <div className="text-xs font-bold text-indigo-700">낼 깜지 {owe}장</div>}
                     <div className="mt-1.5 flex gap-1.5">
                       <input className={`${field} min-w-0`} style={{ width: 52, paddingLeft: 8, paddingRight: 8 }} inputMode="numeric" placeholder="1" aria-label={`${st.name} 깜지 장수`} value={sheets[st.id] || ""} onChange={(e) => setSheets({ ...sheets, [st.id]: e.target.value })} />
-                      {tab === "fine" ? <>
+                      {tab === "mine" ? <>
+                        <button type="button" className={`${primary} flex-1 whitespace-nowrap`} style={{ paddingLeft: 6, paddingRight: 6 }} disabled={busy || !ok} onClick={() => run("mine", { targetId: st.id, sheets: n }, `${st.name} — 깜지 ${n}장 등록!`)}>⛏️ 등록</button>
+                        <button type="button" className={`${plain} flex-1 whitespace-nowrap`} style={{ paddingLeft: 6, paddingRight: 6 }} disabled={busy || !ok || n > have || n > (state.mined[st.id] || 0)} onClick={() => run("mine", { targetId: st.id, sheets: -n }, "확인을 취소했어요.", `${st.name}의 깜지 ${n}장을 취소할까요?`)}>취소</button>
+                      </> : tab === "fine" ? <>
                         <button type="button" className={`${primary} flex-1 whitespace-nowrap`} style={{ paddingLeft: 6, paddingRight: 6 }} disabled={busy || !ok} onClick={() => run("assign", { targetId: st.id, sheets: n }, `${st.name} — 깜지벌금 ${n}장을 줬어요.`, `${st.name}에게 깜지벌금 ${n}장을 줄까요?`)}>벌금 주기</button>
                         <button type="button" className={`${plain} flex-1 whitespace-nowrap`} style={{ paddingLeft: 6, paddingRight: 6 }} aria-label={`${st.name} 깜지벌금 줄이기`} disabled={busy || !ok || n > owe} onClick={() => run("assign", { targetId: st.id, sheets: -n }, "깜지벌금을 줄였어요.", `${st.name}의 깜지벌금을 ${n}장 줄일까요?`)}>줄이기</button>
                       </> : <>

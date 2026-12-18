@@ -967,7 +967,16 @@ if (want("kkamji")) {
     await row.getByRole("textbox").fill("4");
     await row.getByRole("button", { name: /등록/ }).click();
     await waitFor(async () => (await book()).wallets?.[A.uid] === 4, { msg: "채굴 4장" });
-    await row.getByText(/가진 깜지 4장/).waitFor({ timeout: 8000 * SLOW });
+    await row.getByText(/가진 4 · 캔 4/).waitFor({ timeout: 8000 * SLOW });
+    // 등록 탭도 3칸 카드 + 번호는 크게·진한 색 동그라미(2026-12-18 «모든 탭 번호 크게 잘 보이는 색깔로»)
+    const badge = await row.getByTestId("pupil-number").evaluate((e) => { const c = getComputedStyle(e); return { fs: parseFloat(c.fontSize), bg: c.backgroundColor }; });
+    expect(badge.fs >= 18 && badge.bg !== "rgba(0, 0, 0, 0)", `번호 배지가 작거나 색이 없다 ${JSON.stringify(badge)}`);
+    expect((await row.evaluate((e) => getComputedStyle(e.parentElement).display)) === "grid", "등록 탭이 칸(grid) 배치가 아니다");
+    for (const t of ["fine", "move", "cash"]) {
+      await T.page.getByTestId(`kkamji-tab-${t}`).click();
+      await T.page.getByTestId("pupil-number").first().waitFor({ timeout: 8000 * SLOW });
+    }
+    await T.page.getByTestId("kkamji-tab-mine").click();
     await shot(T, "teacher");
   });
   await step("kkamji: 국고에 1장 팔기 · 낸 벌금 깜지로 돌려받기(UI)", async () => {
