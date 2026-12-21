@@ -27,3 +27,8 @@ E2E_SLOW=6 node scripts/e2e/run.mjs      # 컴퓨터가 바쁠 때(부하 100+) 
 - 실패한 단계는 모든 세션의 화면을 `$E2E_OUT/FAIL-<단계>-<역할>.png` 로 남긴다.
 - 학급코드 없는 학생 로그인(`studentLogin`)은 운영 identitytoolkit 에 비밀번호를 묻기 때문에 여기선 재지 않는다.
 - `_cf-probe.mjs`·`_rules-probe.mjs` = CF·규칙 단건 확인용(에뮬레이터 계정으로 로그인해 한 번 부른다).
+
+## 8080 이 이미 쓰이고 있을 때
+다른 일이 8080 을 잡고 있으면 Firestore 에뮬레이터만 다른 포트로 띄운다(개발 모드 전용 · 배포본 무관):
+`firebase.json` 을 복사해 `emulators.firestore.port` 를 8085 로 바꾼 파일을 `--config` 로 주고,
+`VITE_FS_EMU_PORT=8085 npx vite …` · 스크립트는 `FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node scripts/e2e/…`.

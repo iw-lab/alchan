@@ -1001,6 +1001,7 @@ export default function AlchanLayout() {
           <MobileNav
             onOpenMenu={toggleSidebar}
             isTeacher={Boolean(userDoc?.isAdmin || userDoc?.isSuperAdmin || userDoc?.isTeacher)}
+            isAdmin={Boolean(userDoc?.isAdmin || userDoc?.isSuperAdmin)}
           />
         )}
 

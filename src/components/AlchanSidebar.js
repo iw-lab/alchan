@@ -2,6 +2,7 @@
 // 알찬 UI 사이드바 컴포넌트 - 새로운 슬레이트 기반 디자인
 
 import { getCurrencyUnit } from "../utils/numberFormatter";
+import { orderTeacherItems } from "../utils/teacherMenuOrder";
 import React, { useState, useEffect, useCallback, useMemo, memo } from "react";
 import AvatarHeaderWidget from "./AvatarHeaderWidget";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -1299,9 +1300,31 @@ export default function AlchanSidebar({
   );
 
   // 카테고리별 메뉴 렌더링
-  const renderMenuSection = (categoryKey) => {
+  // 🧑‍🏫 선생님 메뉴 — 접지 않는 맨 위 묶음. 홈 + 관리 화면을 실사용 순서로.
+  const renderTeacherSection = () => {
+    const home = ALCHAN_MENU_ITEMS.find((i) => i.id === "todayTasks");
+    const kids = orderTeacherItems(
+      allMenuItems.filter((c) => c.parentId === "adminCategory" && shouldShowItem(c)),
+    );
+    return (
+      <MenuSection key="teacher" title="선생님 메뉴">
+        {[home, ...kids].map((item) => (
+          <MenuItem
+            key={item.id}
+            icon={item.icon}
+            label={item.id === "todayTasks" ? "오늘의 할일" : item.label}
+            active={isActive(item.path)}
+            onClick={() => handleItemClick(item)}
+          />
+        ))}
+      </MenuSection>
+    );
+  };
+
+  const renderMenuSection = (categoryKey, skipIds = []) => {
     const items = ALCHAN_MENU_ITEMS.filter((item) => {
       if (item.category !== categoryKey) return false;
+      if (skipIds.includes(item.id)) return false;
       return shouldShowItem(item);
     });
 
@@ -1468,7 +1491,11 @@ export default function AlchanSidebar({
         <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-2">
           {ALCHAN_MENU_ITEMS.filter(
             (item) => !item.parentId,
-          ).map((item) => {
+          )
+            // 선생님은 관리 묶음을 홈 바로 다음에(펼친 메뉴의 «선생님 메뉴»와 같은 순서)
+            .sort((a, b) => (isAdmin ? (b.id === "adminCategory") - (a.id === "adminCategory") : 0) || 0)
+            .sort((a, b) => (isAdmin ? (b.id === "todayTasks") - (a.id === "todayTasks") : 0))
+            .map((item) => {
             if (!shouldShowItem(item)) return null;
             // 보이는 하위가 하나도 없는 묶음은 펼친 메뉴에서도 안 나온다 — 여기서도 같은 규칙.
             if (item.isCategory && !allMenuItems.some((c) => c.parentId === item.id && shouldShowItem(c))) return null;
@@ -1585,6 +1612,21 @@ export default function AlchanSidebar({
 
         {/* 네비게이션 메뉴 - PC는 자연 높이(스크롤 없음), 모바일만 overflow (aside에 적용됨) */}
         <nav className="flex-1 py-3 px-4 space-y-1">
+          {isAdmin ? (
+            <>
+              {renderTeacherSection()}
+              {/* 아래는 학생과 같은 화면 — 시장·법원·음악 신청을 들여다볼 때만 쓴다 */}
+              <div className="mx-2 mt-3 mb-1 pt-3" style={{ borderTop: '1px solid #c7d2fe' }} data-testid="teacher-student-divider">
+                <p className="px-2 text-xs font-bold text-slate-500">학생 화면 둘러보기</p>
+              </div>
+              {renderMenuSection("main", ["todayTasks"])}
+              {renderMenuSection("play")}
+              {renderMenuSection("economy")}
+              {renderMenuSection("society")}
+              {renderMenuSection("community")}
+              {renderMenuSection("superadmin")}
+            </>
+          ) : (<>
           {renderMenuSection("main")}
           {renderMenuSection("play")}
           {renderMenuSection("economy")}
@@ -1593,6 +1635,7 @@ export default function AlchanSidebar({
           {renderMenuSection("delegation")}
           {renderMenuSection("admin")}
           {renderMenuSection("superadmin")}
+          </>)}
         </nav>
 
         {/* 하단 사용자 프로필 */}

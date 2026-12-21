@@ -238,7 +238,7 @@ async function forge(sess, docPath, data, inc = {}) {
   const write = { update: { name: `${FS_DB}/documents/${docPath}`, fields }, updateMask: { fieldPaths: mask }, currentDocument: { exists: true } };
   const incs = Object.entries(inc);
   if (incs.length) write.updateTransforms = incs.map(([k, n]) => ({ fieldPath: k, increment: restVal(n) }));
-  const r = await fetch(`http://127.0.0.1:8080/v1/${FS_DB}/documents:commit`, {
+  const r = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/${FS_DB}/documents:commit`, {
     method: "POST", headers: { authorization: `Bearer ${tk}`, "content-type": "application/json" }, body: JSON.stringify({ writes: [write] }),
   });
   if (r.ok) return "ALLOWED";

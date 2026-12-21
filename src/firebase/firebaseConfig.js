@@ -54,7 +54,8 @@ logger.log("[firebase.js] Firebase 앱 초기화 완료");
 if (process.env.NODE_ENV === "development") {
   logger.log("[firebase.js] 로컬 개발 환경: 에뮬레이터에 연결합니다...");
   try {
-    connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    // 8080 을 다른 일이 쓰고 있으면 VITE_FS_EMU_PORT=8085 npx vite … 로 바꿔 띄운다(개발 모드 전용).
+    connectFirestoreEmulator(db, "127.0.0.1", Number(import.meta.env?.VITE_FS_EMU_PORT) || 8080);
     connectAuthEmulator(auth, "http://127.0.0.1:9099");
     connectFunctionsEmulator(functions, "127.0.0.1", 5001);
     logger.log("[firebase.js] 로컬 에뮬레이터 연결 성공.");

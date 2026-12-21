@@ -3,7 +3,7 @@
 
 import React, { useCallback, memo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, Wallet, Landmark, Store, Menu } from "lucide-react";
+import { Home, Wallet, Landmark, Store, Menu, CheckCircle, Banknote, Users } from "lucide-react";
 import { useMenuLocks } from "../contexts/MenuLocksContext";
 
 // 탭 구성은 실사용 순서다(2026-11 최근 30일: 파킹통장·아이템·송금이 상위, 게시판 글은 30일 5건).
@@ -15,7 +15,17 @@ const tabs = [
   { id: "shop", icon: Store, label: "상점", path: "/item-shop", menuId: "itemStore" },
 ];
 
-const MobileNav = memo(function MobileNav({ onOpenMenu, isTeacher = false }) {
+// 🧑‍🏫 선생님 탭(2026-12-21) — 선생님은 자산·은행·상점을 거의 안 연다. 최근 60일 선생님이 한 일은
+//    할일 승인 1,097건 · 돈 보내기/가져오기 508건이 압도적이라 그 둘을 한 번에 닿게 한다.
+//    학생 목록은 비밀번호·계정 일로 수시로 연다. 나머지 관리 화면은 «메뉴» 맨 위에 있다.
+const teacherTabs = [
+  { id: "home", icon: Home, label: "홈", path: "/dashboard/tasks" },
+  { id: "approvals", icon: CheckCircle, label: "할일 승인", path: "/admin/approvals" },
+  { id: "money", icon: Banknote, label: "돈 보내기", path: "/admin/money-transfer" },
+  { id: "students", icon: Users, label: "학생 목록", path: "/admin/students" },
+];
+
+const MobileNav = memo(function MobileNav({ onOpenMenu, isTeacher = false, isAdmin = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { lockedItemIds } = useMenuLocks();
@@ -28,7 +38,7 @@ const MobileNav = memo(function MobileNav({ onOpenMenu, isTeacher = false }) {
   );
 
   // 선생님이 잠근 메뉴는 탭에서도 뺀다(눌러도 홈으로 튕기기만 한다).
-  const shown = tabs.filter(
+  const shown = isAdmin ? teacherTabs : tabs.filter(
     (t) => isTeacher || !t.menuId || !lockedItemIds.includes(t.menuId),
   );
 

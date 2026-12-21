@@ -10,7 +10,7 @@ import React, {
  lazy,
  Suspense,
 } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import pageCss from "./Dashboard.css?inline";
 import { usePageCss } from "../../hooks/usePageCss";
 import { useAuth } from "../../contexts/AuthContext";
@@ -40,6 +40,7 @@ import JobList from "../../components/JobList";
 import TodayTip from "../../components/TodayTip";
 import EconQuizCard from "../../components/EconQuizCard";
 import TeacherStartGuide from "../../components/TeacherStartGuide";
+import TeacherQuickActions from "../../components/TeacherQuickActions";
 import CommonTaskList from "../../components/CommonTaskList";
 import { promptDialog } from "../../utils/promptDialog";
 import { useBackClose } from "../../hooks/useBackClose";
@@ -78,7 +79,6 @@ import {
  Pencil,
  Check,
  X,
- BarChart3,
 } from "lucide-react";
 
 import { logger } from "../../utils/logger";
@@ -2604,16 +2604,8 @@ function Dashboard({ adminTabMode }) {
  </div>
  </div>
  {isAdmin?.() && viewMode === "list" && !adminModalOpen && (
- <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
- {/* 선생님이 자주 여는 화면이라 맨 앞에(2026-12-18 사용자 요청) */}
- <Link
- to="/admin/economy-report"
- data-testid="dashboard-economy-report"
- className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-100 px-2 py-2 text-sm font-bold text-indigo-800 ring-1 ring-indigo-300 hover:bg-indigo-200 sm:px-3"
- >
- <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
- 학급 경제 리포트
- </Link>
+ <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
+ {/* 학급 경제 리포트 단추는 아래 «선생님 바로가기» 칸으로 옮겼다(2026-12-21) */}
  <ActionButton
  variant="primary"
  icon={Settings}
@@ -2661,6 +2653,7 @@ function Dashboard({ adminTabMode }) {
  {viewMode === "list" && !adminModalOpen && !adminTabMode && (
  <>
  {/* 🧭 교사 = 시작 도우미 · 💡 학생 = 오늘의 제안 (둘 다 읽기 0) */}
+ {isAdmin?.() && <TeacherQuickActions />}
  {isAdmin?.() ? (
  <TeacherStartGuide
  classCode={userDoc?.classCode}
