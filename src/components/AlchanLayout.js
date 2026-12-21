@@ -320,6 +320,11 @@ export default function AlchanLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(isCompactViewport);
+  // 📱 폰에서는 홈이 아닌 화면의 알림 띠를 한 줄(«알림 보기»)로 접는다 — 띠 3~4개가 화면 절반을 덮어 본문이 안 보였다.
+  //    누르면 그 화면에서만 펼쳐지고, 다른 화면으로 가면 다시 접힌다. 접는 일은 CSS(640px 이하)가 한다.
+  const [bannerOpenPath, setBannerOpenPath] = useState(null);
+  const bannerFolded =
+    location.pathname !== "/dashboard/tasks" && bannerOpenPath !== location.pathname;
   const [showDailyRewardPopup, setShowDailyRewardPopup] = useState(false);
   // 아래 게이트 체크가 읽은 출석 정보. 배너에 넘겨 같은 문서를 두 번 읽지 않는다.
   const [dailyStreakInfo, setDailyStreakInfo] = useState(null);
@@ -538,7 +543,10 @@ export default function AlchanLayout() {
 
           {/* 알림 배너 5종 — 본문과 같은 폭에서 멈춘다(index.css .app-banner) */}
           {!isImmersiveMusicRoom && (
-            <div className="app-banner">
+            <div
+              className={`app-banner${bannerFolded ? " app-banner--folded" : ""}`}
+              data-opened={bannerOpenPath === location.pathname ? "1" : undefined}
+            >
               {/* 📥 깜지벌금 — 낼 깜지가 남은 학생에게, 다 낼 때까지 */}
               <KkamjiDueBanner />
               {/* 경제 이벤트 */}
@@ -554,6 +562,16 @@ export default function AlchanLayout() {
                 <FinancialRestrictionBanner />
               </Suspense>
             </div>
+          )}
+          {!isImmersiveMusicRoom && bannerFolded && (
+            <button
+              type="button"
+              className="app-banner-toggle"
+              data-testid="banner-unfold"
+              onClick={() => setBannerOpenPath(location.pathname)}
+            >
+              🔔 알림 보기
+            </button>
           )}
 
           {/* 콘텐츠 영역 - 🔥 Suspense로 lazy loading 지원 */}
@@ -991,9 +1009,9 @@ export default function AlchanLayout() {
 
         {/* 오프라인 알림 */}
         {!isOnline && (
-          <div className="fixed top-0 left-0 right-0 bg-amber-700 text-white text-center py-2 text-sm font-medium z-50 flex items-center justify-center gap-2">
+          <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-[76px] lg:bottom-4 max-w-[calc(100vw-24px)] rounded-full px-4 py-2 bg-amber-700 text-white text-sm font-medium z-50 flex items-center justify-center gap-2 shadow-lg pointer-events-none whitespace-nowrap">
             <WifiOff size={16} />
-            오프라인 상태입니다. 일부 기능이 제한될 수 있습니다.
+            오프라인이에요 · 일부 기능이 안 될 수 있어요
           </div>
         )}
 

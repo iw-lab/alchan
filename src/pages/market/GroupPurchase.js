@@ -671,8 +671,8 @@ export default function GroupPurchase() {
                     {/* 남은 금액 */}
                     {!isCompleted && remaining > 0 && (
                       <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
-                        <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                        <span className="text-xs text-amber-600">
+                        <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
+                        <span className="text-xs text-amber-800">
                           목표까지{" "}
                           <strong>
                             {formatKoreanNumber(remaining)}

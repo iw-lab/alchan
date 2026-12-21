@@ -874,12 +874,12 @@ const StudentManager = () => {
               </div>
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
                 미리보기:{" "}
-                <span className="text-indigo-400 font-mono">
+                <span className="text-indigo-700 font-mono">
                   {bulkPrefix.trim().toLowerCase()}
                   {String(bulkStartNum).padStart(2, "0")}
                 </span>{" "}
                 ~{" "}
-                <span className="text-indigo-400 font-mono">
+                <span className="text-indigo-700 font-mono">
                   {bulkPrefix.trim().toLowerCase()}
                   {String(bulkStartNum + bulkCount - 1).padStart(2, "0")}
                 </span>{" "}

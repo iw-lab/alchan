@@ -239,7 +239,8 @@ const MusicRequest = ({ user }) => {
                     <small
                       style={{
                         background: "rgba(99,102,241,0.2)",
-                        color: "#a5b4fc",
+                        color: "#3730a3",
+                        whiteSpace: "nowrap",
                         padding: "2px 8px",
                         borderRadius: "6px",
                         marginLeft: "8px",

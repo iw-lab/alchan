@@ -8,6 +8,7 @@
 //   share    본문이 화면 폭의 80% 미만(태블릿 세로 이하) / 본문 한 칸이 1480px 초과(큰 모니터)
 //   hcut     헤더 안 요소가 헤더 밖으로 나감
 //   edge     본문 글자가 화면(본문) 가장자리에 8px 안으로 붙음 — 화면마다 여백이 다르면 여기서 걸린다
+//   fold     폰에서 홈이 아닌 화면인데 알림 띠가 펼쳐진 채 본문 위를 60px 넘게 덮음(«알림 보기» 로 펼친 것은 제외)
 //   contrast 글자와 배경 대비가 3:1(굵은·큰 글자 2.5:1) 미만 — 안 읽히는 글자
 //   small    손가락으로 누르는 크기 32px 미만(터치 화면)   — 경고
 //   tiny     11.5px 미만 글자                                — 경고
@@ -43,7 +44,8 @@ async function dismiss(p) {
   }
 }
 const probe = ({ touch, scoped }) => {
-  const W = innerWidth, H = innerHeight, out = { cut: [], vtext: [], covered: [], icon: [], share: [], hcut: [], contrast: [], edge: [], vcut: [], small: [], tiny: [], hscroll: [] };
+  const W = innerWidth, H = innerHeight, out = { cut: [], vtext: [], covered: [], icon: [], share: [], hcut: [], contrast: [], edge: [], vcut: [], small: [], tiny: [], hscroll: [], fold: [] };
+  { const bn = document.querySelector("main > .app-banner"); if (W <= 640 && !scoped && bn && location.pathname !== "/dashboard/tasks" && !bn.dataset.opened && bn.getBoundingClientRect().height > 60) out.fold.push(`알림 띠 ${Math.round(bn.getBoundingClientRect().height)}px`); }
   const sc = (() => { const m = document.querySelector("main"); for (let p = m; p; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 4) return p; } return document.scrollingElement; })();
   const vis = (el) => { for (let p = el; p && p !== document.documentElement; p = p.parentElement) { const s = getComputedStyle(p); if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.05) return false; } const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
   const desc = (el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(/\s+/).filter(Boolean).slice(0, 2).join(".")}「${(el.innerText || el.placeholder || el.getAttribute("aria-label") || "").trim().slice(0, 16).replace(/\n/g, "/")}」`;
@@ -143,7 +145,7 @@ await b.close();
 // 사이드바 모양이 같은 화면 크기·역할 안에서 흔들리면 그 화면 CSS 가 샌 것
 for (const g of new Set(rows.map((x) => x.who + x.vp))) { const rs = rows.filter((x) => x.who + x.vp === g && x.sig); const cnt = {}; rs.forEach((x) => (cnt[x.sig] = (cnt[x.sig] || 0) + 1)); const base = Object.entries(cnt).sort((a, z) => z[1] - a[1])[0]?.[0]; rs.forEach((x) => { x.leak = x.sig === base ? [] : [`${x.sig} ≠ ${base}`]; x.n.leak = x.leak.length; }); }
 writeFileSync(`${OUT}/layout.json`, JSON.stringify(rows, null, 1));
-const HARD = ["cut", "vtext", "covered", "icon", "leak", "share", "hcut", "edge", "contrast", "vcut"], SOFT = ["small", "tiny"];
+const HARD = ["cut", "vtext", "covered", "icon", "leak", "share", "hcut", "edge", "contrast", "vcut", "fold"], SOFT = ["small", "tiny"];
 const sum = (k, f = () => true) => rows.filter(f).reduce((a, x) => a + (x.n?.[k] || 0), 0);
 console.log("화면", rows.length, "· 실패", rows.filter((x) => x.fatal).length, "· 스크립트 오류", rows.filter((x) => x.errs?.length).length);
 console.log("크기".padEnd(8), [...HARD, ...SOFT].map((k) => k.padStart(8)).join(""));

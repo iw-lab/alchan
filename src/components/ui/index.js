@@ -161,6 +161,8 @@ export const Input = forwardRef(
           `}
             style={{
               border: error ? "1px solid #ef4444" : "1px solid #e2e8f0",
+              // 전역 `input[type="text"]` 규칙이 pl-10 보다 세서(type 을 준 칸만) 글자가 아이콘 밑으로 들어갔다
+              ...(Icon ? { paddingLeft: "2.5rem" } : null),
             }}
             {...props}
           />

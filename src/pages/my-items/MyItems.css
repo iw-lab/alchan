@@ -80,7 +80,7 @@
 
 .items-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -579,7 +579,7 @@
 }
 
 .sell-button {
-  background: linear-gradient(135deg, var(--success), #00cc70);
+  background: linear-gradient(135deg, #047857, #059669);
   color: var(--bg-primary);
 }
 

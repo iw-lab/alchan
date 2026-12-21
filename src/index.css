@@ -42,6 +42,16 @@ main > .app-banner > * { margin-left: 0 !important; margin-right: 0 !important; 
 @media (min-width: 1024px) {
   main > .app-banner { width: 100%; max-width: 1440px; margin-inline: auto; }
 }
+/* 📱 폰: 홈이 아닌 화면에서는 알림 띠를 접고 «알림 보기» 한 줄만 둔다(띠가 하나도 없으면 그 줄도 없다) */
+main > .app-banner-toggle { display: none; }
+@media (max-width: 640px) {
+  main > .app-banner--folded { display: none; }
+  main > .app-banner--folded:not(:empty) + .app-banner-toggle {
+    display: flex; align-items: center; justify-content: center; align-self: stretch;
+    min-height: 40px; margin: 8px var(--page-gutter) 0; border-radius: 12px;
+    border: 1px solid #e2e8f0; background: #fff; color: #334155; font-weight: 700; font-size: 0.875rem;
+  }
+}
 /* 칸 폭에 맞춰 줄어드는 큰 금액 — 좁은 칸에서 «987,654,321알/찬» 으로 꺾이지 않는다 */
 .fit-box { container-type: inline-size; min-width: 0; }
 .fit-money { font-size: 1.5rem; font-size: clamp(1.125rem, 11cqi, 2.25rem); line-height: 1.25; white-space: nowrap; }

@@ -164,7 +164,7 @@
 
 .law-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -253,7 +253,7 @@
 
 .law-status.approved {
   background: rgba(16, 185, 129, 0.3);
-  color: #059669;
+  color: #065f46;
   border: 1px solid rgba(16, 185, 129, 0.5);
 }
 
@@ -300,7 +300,7 @@
 
 .law-status.final-approved {
   background: rgba(16, 185, 129, 0.3);
-  color: #059669;
+  color: #065f46;
   border: 1px solid #059669;
   box-shadow: 0 0 5px rgba(16, 185, 129, 0.3);
 }
@@ -499,7 +499,7 @@
 
 .admin-content {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr));
   gap: 20px;
 }
 

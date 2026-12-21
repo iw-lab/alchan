@@ -936,7 +936,7 @@ const AdminItemPage = ({
                 </span>
               </label>
 
-              <div style={{ display: 'flex', gap: '12px' }}>
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 {isEditing && (
                   <button
                     type="button"

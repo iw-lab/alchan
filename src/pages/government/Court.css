@@ -140,7 +140,7 @@
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -240,7 +240,7 @@
 
 .status-on_trial {
   background-color: var(--court-trial-color);
-  color: #1e293b;
+  color: #ffffff;
 }
 
 .status-dismissed {
@@ -369,7 +369,7 @@
 
 .dismiss-button {
   background-color: rgba(217, 119, 6, 0.1);
-  color: var(--court-warning-color) !important;
+  color: #92400e !important;
   border-color: var(--court-warning-color) !important;
 }
 
@@ -381,7 +381,7 @@
 
 .delete-button {
   background-color: rgba(220, 38, 38, 0.1);
-  color: var(--court-danger-color) !important;
+  color: #991b1b !important;
   border-color: var(--court-danger-color) !important;
 }
 
@@ -701,7 +701,7 @@
 /* --- 재판 결과 탭 스타일 --- */
 .trial-results-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 25px;
 }
 

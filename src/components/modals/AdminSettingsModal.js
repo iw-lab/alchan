@@ -2460,7 +2460,7 @@ const AdminSettingsModal = ({
                   </div>
                 )}
                 {Array.isArray(commonTasks) && commonTasks.length > 0 ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: '8px' }}>
                     {commonTasks.map((task) => (
                       <div key={task.id} style={{ padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                         {inlineEditingTaskId === task.id ? (
@@ -2598,7 +2598,7 @@ const AdminSettingsModal = ({
                   <p className="text-sm" style={{ color: "#64748b" }}>&ldquo;{jobFilter}&rdquo; 와 맞는 직업·할일이 없습니다.</p>
                 </div>
                 ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: '12px' }}>
                   {filteredJobs.map((job) => {
                   // 검색 중에는 맞은 카드를 바로 펼쳐 준다 — 찾으려던 할일이 접힌 채로
                   // 나오면 검색이 아무 소용이 없다.
@@ -2606,7 +2606,7 @@ const AdminSettingsModal = ({
                   return (
                     <div key={job.id} style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid rgba(99, 102, 241, 0.2)', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)', overflow: 'hidden' }}>
                       {/* 직업 헤더 */}
-                      <div style={{ padding: '10px 16px', background: 'rgba(99, 102, 241, 0.06)', borderBottom: isOpen ? '1px solid rgba(99, 102, 241, 0.15)' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ padding: '10px 16px', background: 'rgba(99, 102, 241, 0.06)', borderBottom: isOpen ? '1px solid rgba(99, 102, 241, 0.15)' : 'none', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', justifyContent: 'space-between' }}>
                         <button
                           type="button"
                           onClick={() => toggleJobExpanded(job.id)}
@@ -2616,7 +2616,7 @@ const AdminSettingsModal = ({
                           <span style={{ fontSize: '11.5px', color: '#818cf8', flexShrink: 0 }}>{isOpen ? '▼' : '▶'}</span>
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>💼 {job.title}</span>
                         </button>
-                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginLeft: 'auto', flexShrink: 0 }}>
                           <span style={{ fontSize: '11.5px', color: '#64748b' }}>할일 {Array.isArray(job.tasks) ? job.tasks.length : 0}개</span>
                           <button
                             onClick={() => { handleJobEdit(job); }}
@@ -2821,7 +2821,7 @@ const AdminSettingsModal = ({
                     onClick={handlePaySalariesToAll}
                     disabled={isPayingSalary || studentsLoading}
                     className="px-4 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
-                    style={{ background: "#10b981", color: "#ffffff" }}
+                    style={{ background: "#047857", color: "#ffffff" }}
                   >
                     {isPayingSalary ? "지급 중..." : "💰 전체 학생 주급 지급"}
                   </button>
