@@ -4,8 +4,10 @@
 (개발 모드 `vite` 는 `src/firebase/firebaseConfig.js` 가 에뮬레이터에 붙인다.)
 
 ```bash
-# 1) 에뮬레이터 — JDK 21+ 필요. NODE_OPTIONS 는 Functions 에뮬레이터 결함 우회(파일 주석 참고)
+# 1) 에뮬레이터 — JDK 21+ 필요. NODE_OPTIONS 는 Functions 에뮬레이터 결함 우회(파일 주석 참고).
+#    FUNCTIONS_DISCOVERY_TIMEOUT = 함수 읽기 제한 10초 → 120초(부하 100+ 에서 «Failed to load function definition» 이면 함수가 하나도 안 뜬다)
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 \
+FUNCTIONS_DISCOVERY_TIMEOUT=120 \
 NODE_OPTIONS="--require $PWD/scripts/e2e/emulator-admin-bind-patch.cjs" \
   firebase emulators:start --only auth,firestore,functions --project inconomysu-class
 # 2) 규칙 업로드 + 앱 관리자 계정
