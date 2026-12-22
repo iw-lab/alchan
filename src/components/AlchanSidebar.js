@@ -1465,7 +1465,7 @@ export default function AlchanSidebar({
         </div>
 
         {/* 아바타 위젯 (사이드바 로고 바로 아래) */}
-        <AvatarHeaderWidget size={96} />
+        <AvatarHeaderWidget size={120} />
 
         {/* 네비게이션 메뉴 - PC는 자연 높이(스크롤 없음), 모바일만 overflow (aside에 적용됨) */}
         <nav className="flex-1 py-3 px-4 space-y-1">

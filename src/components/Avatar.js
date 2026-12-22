@@ -43,11 +43,12 @@ export function outfitVariantUrl(baseUrl) {
  * @param {object} config - 레거시 SVG config (이제 사용 안 함, 무시됨)
  * @param {number} size - 픽셀 크기
  * @param {boolean} showBorder - 둥근 모서리 여부
+ * @param {boolean} wide - 가로로 꽉 찬 무대. 배경은 부모 폭 전체를 채우고 캐릭터는 size 정사각형으로 가운데 선다
  * @param {function} onClick
  * @param {object} shopOverlays - { baseUrl?, bgUrl?, slots: {hair, hat, glasses, outfit, effect}, presetUrl? }
  *                                각 slot 값은 { url, anchorOverride?, scale? }
  */
-export default function Avatar({ size = 100, showBorder = true, onClick, shopOverlays, defaultBackground = false }) {
+export default function Avatar({ size = 100, showBorder = true, onClick, shopOverlays, defaultBackground = false, wide = false }) {
   const rawBaseUrl = shopOverlays?.baseUrl || DEFAULT_BASE_URL;
   const slots = shopOverlays?.slots || {};
   // outfit 입을 때 자동으로 _outfit 변종 시도 (없으면 onError로 원본 fallback)
@@ -65,7 +66,7 @@ export default function Avatar({ size = 100, showBorder = true, onClick, shopOve
 
   // 컨테이너 스타일
   const containerStyle = {
-    width: size,
+    width: wide ? "100%" : size,
     height: size,
     position: "relative",
     cursor: onClick ? "pointer" : "default",
@@ -75,6 +76,23 @@ export default function Avatar({ size = 100, showBorder = true, onClick, shopOve
   };
 
   // 프리셋 활성화 시 다른 모든 레이어 무시 (단일 PNG 표시)
+  if (presetUrl && wide) {
+    // 정사각 그림을 가로 칸에 cover 로 넣으면 머리·발이 잘린다 → 뒤는 흐리게 채우고 앞에 통째로 세운다
+    return (
+      <div onClick={onClick} style={containerStyle}>
+        <img
+          src={presetUrl}
+          alt=""
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(10px)", transform: "scale(1.15)", pointerEvents: "none" }}
+        />
+        <img
+          src={presetUrl}
+          alt="avatar"
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
+        />
+      </div>
+    );
+  }
   if (presetUrl) {
     return (
       <div
@@ -128,24 +146,8 @@ export default function Avatar({ size = 100, showBorder = true, onClick, shopOve
     );
   };
 
-  return (
-    <div onClick={onClick} style={containerStyle}>
-      {/* 배경 PNG (가장 뒤) */}
-      {bgUrl && (
-        <img
-          src={bgUrl}
-          alt="background"
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            zIndex: 0,
-            pointerEvents: "none",
-          }}
-        />
-      )}
+  const layers = (
+    <>
       {/* outfit 착용 시: 옷이 안 덮는 목·어깨 갭(특히 칼라가 넓게 열린 옷)으로
           배경이 비치지 않도록 전신 base를 한 겹 깔아 캐릭터 몸으로 갭을 메움.
           위에 머리 base(z=10)와 outfit(z=20)이 덮으므로 갭만 채워진다. */}
@@ -195,6 +197,34 @@ export default function Avatar({ size = 100, showBorder = true, onClick, shopOve
       {renderSlotImage("glasses", slots.glasses)}
       {renderSlotImage("hat", slots.hat)}
       {renderSlotImage("effect", slots.effect)}
+    </>
+  );
+
+  return (
+    <div onClick={onClick} style={containerStyle}>
+      {/* 배경 PNG (가장 뒤) */}
+      {bgUrl && (
+        <img
+          src={bgUrl}
+          alt="background"
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            zIndex: 0,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+      {/* 무대 폭일 때만 캐릭터 겹을 가운데 정사각형에 모은다. transform·zIndex 를 주면 새 쌓임 맥락이 생겨
+          효과(mix-blend-mode)가 배경과 섞이지 않으므로 left 계산으로만 가운데 둔다. */}
+      {wide ? (
+        <div data-testid="avatar-figure" style={{ position: "absolute", top: 0, left: `calc(50% - ${size / 2}px)`, width: size, height: size }}>
+          {layers}
+        </div>
+      ) : layers}
     </div>
   );
 }

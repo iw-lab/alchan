@@ -9,7 +9,7 @@ import { X, Eye } from "lucide-react";
 
 const STORAGE_KEY = "avatarWidgetHidden";
 
-export default function AvatarHeaderWidget({ size = 140 }) {
+export default function AvatarHeaderWidget({ size = 120 }) {
   const { userDoc } = useAuth() || {};
   const navigate = useNavigate();
   const [hidden, setHidden] = useState(() => {
@@ -45,9 +45,9 @@ export default function AvatarHeaderWidget({ size = 140 }) {
     );
   }
 
-  // 사이드바와 자연스럽게 어울리는 디자인 (둥근 박스 X, 사이드바 흐름의 일부)
+  // 메뉴 단추와 같은 좌우 선(px-4)에 맞춘 가로 무대 — 배경이 폭을 다 채워 양옆이 비지 않는다
   return (
-    <div className="px-4 pt-2 pb-1 relative group">
+    <div className="px-4 pt-3 relative group">
       <div
         onClick={() => navigate("/avatar-shop")}
         onKeyDown={(e) => {
@@ -59,11 +59,10 @@ export default function AvatarHeaderWidget({ size = 140 }) {
         role="button"
         tabIndex={0}
         aria-label="내 아바타 - 아바타 상점으로 이동"
-        className="flex items-center justify-center cursor-pointer transition-transform hover:scale-[1.02]"
+        className="rounded-xl overflow-hidden cursor-pointer ring-1 ring-slate-200 hover:ring-2 hover:ring-indigo-400 transition-shadow"
         title="내 아바타 - 클릭하여 꾸미기"
-        style={{ minHeight: size }}
       >
-        <Avatar shopOverlays={overlays} size={size} showBorder={false} defaultBackground />
+        <Avatar shopOverlays={overlays} size={size} showBorder={false} defaultBackground wide />
       </div>
       <button
         onClick={() => setHidden(true)}
@@ -71,7 +70,7 @@ export default function AvatarHeaderWidget({ size = 140 }) {
         aria-label="아바타 위젯 숨기기"
         /* 터치 기기(hover 없음)엔 상시 노출, 마우스가 있는 기기만 hover 시 노출.
            기존 md: 기준은 화면 폭만 봐서 아이패드 가로(≥768px·터치)에선 버튼이 영영 안 보였다. */
-        className="absolute top-1 right-2 w-9 h-9 !min-w-0 !min-h-0 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity flex items-center justify-center"
+        className="absolute top-4 right-5 w-9 h-9 !min-w-0 !min-h-0 rounded-full bg-white/90 hover:bg-white text-slate-600 hover:text-slate-800 shadow-sm opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity flex items-center justify-center"
       >
         <X className="w-4 h-4" />
       </button>
