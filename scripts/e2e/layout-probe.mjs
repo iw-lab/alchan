@@ -1,4 +1,4 @@
-// scripts/e2e/layout-probe.mjs — 폰·태블릿·PC 6개 화면 크기에서 «보이는 배치» 를 잰다(에뮬레이터 전용).
+// scripts/e2e/layout-probe.mjs — 폰·태블릿·PC·전자칠판 7개 화면 크기에서 «보이는 배치» 를 잰다(에뮬레이터 전용).
 // 재는 것(모두 사람 눈에 보이는 결함):
 //   cut      누르는 것(버튼·입력·탭)이 화면/부모 상자에 잘려 25% 이상 안 보임 (overflow:hidden 에 먹힌 것 포함)
 //   vtext    글자가 낱말 중간에서 꺾임 — «입/금», «12만알/찬» (짧은 글 ≤ 14자)
@@ -29,7 +29,7 @@ const T = (await admin.firestore().collection("users").where("isAdmin", "==", tr
 const code = T.classCode;
 const STUDENT = ["/dashboard/tasks", "/my-assets", "/my-profile", "/coupon-goal", "/learning-sites", "/item-shop", "/my-items", "/personal-shop", "/group-purchase", "/avatar-shop", "/banking", "/stock-trading", "/auction", "/real-estate", "/kkamji", "/national-tax", "/national-assembly", "/court", "/police", "/organization-chart", "/learning-board", "/personal-board", "/learning-board/music-request", "/plaza"];
 const TEACHER = ["/dashboard/tasks", "/my-assets", "/admin/guide", "/admin/app-settings", "/admin/approvals", "/admin/job-approvals", "/admin/permissions", "/admin/students", "/admin/money-transfer", "/admin/coupon-transfer", "/admin/tax-settlement", "/admin/kkamji", "/admin/activity-log", "/admin/learning-apps", "/admin/economic-events", "/admin/economy-report", "/item-shop", "/banking", "/stock-trading", "/court"];
-const VPS = [{ n: "phone", w: 390, h: 844, t: 1 }, { n: "phoneS", w: 360, h: 640, t: 1 }, { n: "tabP", w: 820, h: 1180, t: 1 }, { n: "tabL", w: 1180, h: 820, t: 1 }, { n: "pc", w: 1440, h: 900, t: 0 }, { n: "pcW", w: 1920, h: 1080, t: 0 }];
+const VPS = [{ n: "phone", w: 390, h: 844, t: 1 }, { n: "phoneS", w: 360, h: 640, t: 1 }, { n: "tabP", w: 820, h: 1180, t: 1 }, { n: "tabL", w: 1180, h: 820, t: 1 }, { n: "pc", w: 1440, h: 900, t: 0 }, { n: "pcW", w: 1920, h: 1080, t: 0 }, { n: "board", w: 1920, h: 1080, t: 1 }];
 const vpf = arg("vp"), rolef = arg("role"), onlyf = arg("only");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 본문(main)이 서고, 불러오는 중 글자가 없고, 글자 수가 두 번 연속 같을 때까지 — 덜 뜬 화면을 재면 결함이 0 으로 보인다
@@ -84,7 +84,7 @@ const probe = ({ touch, scoped }) => {
   for (let n; (n = tw.nextNode()); ) {
     const raw = n.nodeValue, t = raw.trim(); if (t.length < 2) continue; const el = n.parentElement; if (!el || hid(el) || /^(SCRIPT|STYLE|OPTION|TEXTAREA)$/.test(el.tagName) || !vis(el)) continue;
     const fs = parseFloat(getComputedStyle(el).fontSize); if (fs < 11.5) out.tiny.push(`${fs}px「${t.slice(0, 14)}」`);
-    { const cr = contrast(el); if (cr && cr.r < (fs >= 18.5 || (fs >= 14 && +getComputedStyle(el).fontWeight >= 700) ? 2.5 : 3)) out.contrast.push(`${cr.r.toFixed(1)}「${t.slice(0, 14)}」${cr.fg}/${cr.bg} ${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(/\s+/).slice(0, 2).join(".")}`); }
+    { const cr = /[\p{L}\p{N}]/u.test(t) ? contrast(el) : null; /* 그림 문자(🎁)는 제 색으로 그려진다 — 글자색으로 재면 오탐 */ if (cr && cr.r < (fs >= 18.5 || (fs >= 14 && +getComputedStyle(el).fontWeight >= 700) ? 2.5 : 3)) out.contrast.push(`${cr.r.toFixed(1)}「${t.slice(0, 14)}」${cr.fg}/${cr.bg} ${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(/\s+/).slice(0, 2).join(".")}`); }
     if (wrap && wrap.contains(el) && !(getComputedStyle(el).position === "fixed")) { const er = document.createRange(); er.selectNodeContents(n); const q0 = er.getBoundingClientRect(), eb = getComputedStyle(el).overflowX === "visible" ? q0 : el.getBoundingClientRect(), q = { left: Math.max(q0.left, eb.left), right: Math.min(q0.right, eb.right), width: q0.width }; if (q.width > 1 && !clipX(el).scroller && q.right > wr.left && q.left < wr.right) { const gl = q.left - wr.left, gr = wr.right - q.right; edges.push([gl, `L${Math.round(gl)}「${t.slice(0, 12)}」`]); if (gr < 8) out.edge.push(`R${Math.round(gr)}「${t.slice(0, 12)}」`); if (gl < 8) out.edge.push(`L${Math.round(gl)}「${t.slice(0, 12)}」`); } }
     if (t.length > 14 || !/[가-힣0-9]/.test(t)) continue;
     const st = raw.indexOf(t), rg = document.createRange(); let prev = null;
@@ -128,7 +128,7 @@ async function openAll(p, who, vp, r, errs) {
   }
 }
 async function run({ who, vp }) {
-  const ctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, isMobile: !!vp.t, hasTouch: !!vp.t, deviceScaleFactor: 1, locale: "ko-KR", storageState: states[who] });
+  const ctx = await b.newContext({ viewport: { width: vp.w, height: vp.h }, isMobile: !!vp.t && vp.w < 1600, hasTouch: !!vp.t, deviceScaleFactor: 1, locale: "ko-KR", storageState: states[who] });
   await ctx.route(/recaptcha|content-firebaseappcheck|firebaseappcheck\.googleapis/, (r) => r.abort());
   await ctx.addInitScript(() => { try { localStorage.setItem("alchan_welcome_never_show", "true"); } catch { /* 저장소 막힘 */ } const s = document.createElement("style"); s.textContent = ".firebase-emulator-warning{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(s)); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));

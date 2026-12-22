@@ -1,33 +1,55 @@
 // scripts/ops/usage-review.mjs — 실사용 집계(읽기 전용). 최근 N일 activity_logs 를 종류·학급·날짜로 센다.
 //   node scripts/ops/usage-review.mjs [--days 30] [--json]
 // 쓰기 없음. 필드 마스크로 type·userId·classCode·timestamp 만 받는다(이름·금액은 안 읽는다).
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { firestoreBase, authHeaders } from "./_firestore-rest.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const DAYS = Number(arg("--days", 30));
 const H = await authHeaders();
-const since = new Date(Date.now() - DAYS * 86400e3).toISOString();
-const rows = [];
-let cursor = null;
-for (;;) {
-  const q = {
-    from: [{ collectionId: "activity_logs" }],
-    where: { fieldFilter: { field: { fieldPath: "timestamp" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: since } } },
-    orderBy: [{ field: { fieldPath: "timestamp" }, direction: "ASCENDING" }],
-    select: { fields: ["type", "userId", "classCode", "timestamp"].map((fieldPath) => ({ fieldPath })) },
-    limit: 5000,
-    ...(cursor ? { startAt: { values: [{ timestampValue: cursor }], before: false } } : {}),
-  };
-  const j = await fetch(`${firestoreBase()}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: q }) }).then((r) => r.json());
-  if (!Array.isArray(j)) throw new Error("질의 실패: " + JSON.stringify(j).slice(0, 200));
-  const docs = j.filter((x) => x.document);
-  for (const d of docs) {
-    const f = d.document.fields || {};
-    rows.push({ type: f.type?.stringValue || "?", uid: f.userId?.stringValue || "?", cls: f.classCode?.stringValue || "?", ts: f.timestamp?.timestampValue });
+// 💰 [읽기 절감 2026-12-22] 한 번 돌릴 때마다 30일치(≈1.1만 문서)를 전부 다시 읽어, 이 도구 혼자 하루 무료 한도의 1/5 을 썼다.
+//   지난 날의 기록은 바뀌지 않으므로 날짜별로 로컬에 두고 «오늘» 만 새로 읽는다. 다시 다 읽기 = --no-cache.
+const CACHE = process.env.USAGE_REVIEW_CACHE || join(homedir(), ".claude/state/usage/alchan-days");
+const NO_CACHE = process.argv.includes("--no-cache");
+const KST = 9 * 3600e3, DAY = 86400e3;
+const today = Math.floor((Date.now() + KST) / DAY);
+const hash = (v) => createHash("sha256").update(v).digest("hex").slice(0, 12); // 학생 아이디 원문은 디스크에 안 남긴다
+let docsRead = 0;
+async function fetchDay(n) {
+  const from = new Date(n * DAY - KST).toISOString(), to = new Date((n + 1) * DAY - KST).toISOString(), got = [];
+  for (let offset = 0; ; offset += 5000) {
+    const cond = (op, v) => ({ fieldFilter: { field: { fieldPath: "timestamp" }, op, value: { timestampValue: v } } });
+    const q = {
+      from: [{ collectionId: "activity_logs" }],
+      where: { compositeFilter: { op: "AND", filters: [cond("GREATER_THAN_OR_EQUAL", from), cond("LESS_THAN", to)] } },
+      orderBy: [{ field: { fieldPath: "timestamp" }, direction: "ASCENDING" }],
+      select: { fields: ["type", "userId", "classCode", "timestamp"].map((fieldPath) => ({ fieldPath })) },
+      limit: 5000, offset,
+    };
+    const j = await fetch(`${firestoreBase()}:runQuery`, { method: "POST", headers: H, body: JSON.stringify({ structuredQuery: q }) }).then((r) => r.json());
+    if (!Array.isArray(j)) throw new Error("질의 실패: " + JSON.stringify(j).slice(0, 200));
+    const docs = j.filter((x) => x.document);
+    docsRead += docs.length;
+    for (const d of docs) {
+      const f = d.document.fields || {};
+      got.push({ type: f.type?.stringValue || "?", uid: hash(f.userId?.stringValue || "?"), cls: f.classCode?.stringValue || "?", ts: f.timestamp?.timestampValue });
+    }
+    if (docs.length < 5000) return got;
   }
-  if (docs.length < 5000) break;
-  cursor = rows[rows.length - 1].ts;
 }
+async function loadDay(n) {
+  const file = join(CACHE, new Date(n * DAY).toISOString().slice(0, 10) + ".json");
+  if (!NO_CACHE && n < today && existsSync(file)) { try { return JSON.parse(readFileSync(file, "utf8")); } catch { /* 깨진 파일 = 다시 읽는다 */ } }
+  const got = await fetchDay(n);
+  if (n < today) { mkdirSync(CACHE, { recursive: true, mode: 0o700 }); writeFileSync(file + ".tmp", JSON.stringify(got), { mode: 0o600 }); renameSync(file + ".tmp", file); }
+  return got;
+}
+const wanted = Array.from({ length: DAYS }, (_, i) => today - DAYS + 1 + i), rows = [];
+for (let i = 0; i < wanted.length; i += 6) for (const d of await Promise.all(wanted.slice(i, i + 6).map(loadDay))) rows.push(...d);
+if (!process.argv.includes("--metrics") && !process.argv.includes("--json")) console.log(`(새로 읽은 문서 ${docsRead}건)`);
 const kst = (ts) => new Date(new Date(ts).getTime() + 9 * 3600e3);
 const by = (fn) => rows.reduce((m, r) => { const k = fn(r); m[k] = (m[k] || 0) + 1; return m; }, {});
 const uniq = (fn, sel) => { const m = {}; for (const r of rows) (m[fn(r)] ||= new Set()).add(sel(r)); return Object.fromEntries(Object.entries(m).map(([k, s]) => [k, s.size])); };
