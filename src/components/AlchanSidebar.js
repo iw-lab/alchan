@@ -10,6 +10,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useMenuLocks } from "../contexts/MenuLocksContext";
 import { isCompactViewport } from "../utils/viewport";
 import { getIsIdle } from "../utils/idleManager";
+import { startBackgroundPoll } from "../utils/backgroundPoll";
 import { db as firebaseDb } from "../firebase";
 import {
   collection as fbCollection,
@@ -51,7 +52,6 @@ import {
   Globe,
   MessageSquare,
   Activity,
-  Star,
   Compass,
   Briefcase,
   ReceiptText,
@@ -76,13 +76,6 @@ import useKkamji from "../hooks/useKkamji";
 import { fetchUnreadBoardCount, WALL_SEEN_EVENT } from "../pages/personal-board/wallUnread";
 import { toast } from "../utils/toast";
 import { launchLearningApp } from "../services/appLaunch";
-import {
-  loadFavorites,
-  toggleFavorite,
-  recordUse,
-  pinnedSections,
-  FAV_MAX,
-} from "../services/learningAppFavorites";
 
 // ============================================
 // 앱 아이콘 컴포넌트 (export하여 다른 곳에서도 사용)
@@ -565,7 +558,6 @@ export const ALCHAN_MENU_ITEMS = [
 // 카테고리 라벨
 const CATEGORY_LABELS = {
   main: "메인",
-  play: "게임",
   economy: "경제",
   society: "사회",
   community: "커뮤니티",
@@ -598,7 +590,7 @@ const MenuItem = memo(({ icon: Icon, label, active, hasSubmenu, onClick, badgeCo
         background: 'var(--accent-light)',
         color: 'var(--accent)',
         fontWeight: 700,
-        border: '1px solid var(--border-accent)',
+        border: '1px solid transparent',
       } : {
         color: 'var(--text-secondary)',
         border: '1px solid transparent',
@@ -630,7 +622,7 @@ const MenuItem = memo(({ icon: Icon, label, active, hasSubmenu, onClick, badgeCo
 // ============================================
 // 서브메뉴 아이템 컴포넌트
 // ============================================
-const SubMenuItem = memo(({ icon: Icon, label, active, onClick, badgeCount = 0, starred = null, onStar }) => (
+const SubMenuItem = memo(({ icon: Icon, label, active, onClick, badgeCount = 0 }) => (
   <div className="w-full flex items-center">
   <button
     onClick={onClick}
@@ -654,24 +646,6 @@ const SubMenuItem = memo(({ icon: Icon, label, active, onClick, badgeCount = 0, 
       </span>
     )}
   </button>
-    {/* ⭐ 별은 **본문 순서를 바꾸지 않는다** — 맨 위 「내 즐겨찾기」 묶음에만 얹는다.
-        손가락 표적은 44px 이상(교실 태블릿). 클릭이 위로 새면 앱이 열려 버리므로 stopPropagation. */}
-    {starred !== null && (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onStar?.(); }}
-        className="shrink-0 w-11 h-11 -ml-1 flex items-center justify-center rounded-lg"
-        aria-pressed={starred}
-        aria-label={starred ? `${label} 즐겨찾기 해제` : `${label} 즐겨찾기 추가`}
-        title={starred ? "즐겨찾기 해제" : "즐겨찾기에 추가"}
-      >
-        <Star
-          className="w-4 h-4"
-          style={{ color: starred ? "#f59e0b" : "var(--text-secondary)", opacity: starred ? 1 : 0.35 }}
-          fill={starred ? "#f59e0b" : "none"}
-        />
-      </button>
-    )}
   </div>
 ));
 
@@ -697,7 +671,7 @@ const CategoryItem = ({
         style={hasActiveChild ? {
           background: 'var(--accent-bg)',
           color: 'var(--accent)',
-          border: '1px solid var(--border-accent)',
+          border: '1px solid transparent',
         } : {
           color: 'var(--text-secondary)',
           border: '1px solid transparent',
@@ -748,15 +722,6 @@ export default function AlchanSidebar({
   const navigate = useNavigate();
   const { userDoc, logout } = useAuth();
 
-  // ⭐ 학습 사이트 즐겨찾기 — 학생 ID로 키를 나눠 이 기기에 저장한다(학교 태블릿은 주인이 바뀐다).
-  //    `useTick` 은 「자주 쓴 것」을 다시 계산시키는 용도 — 앱을 열면 횟수가 늘어난다.
-  const favUid = userDoc?.id || "";
-  const [favApps, setFavApps] = useState([]);
-  const [useTick, setUseTick] = useState(0);
-  useEffect(() => { setFavApps(loadFavorites(favUid)); }, [favUid]);
-  const onToggleFav = useCallback((appId) => {
-    setFavApps(toggleFavorite(favUid, appId));
-  }, [favUid]);
 
   const [expandedCategories, setExpandedCategories] = useState({});
   const [isMobile, setIsMobile] = useState(isCompactViewport);
@@ -809,8 +774,6 @@ export default function AlchanSidebar({
       //       그 뒤의 `window.open` 은 Chrome 이 차단한다(2026-08-22 실측 — 6초 지연에서
       //       실제로 막혔다). 다리 함수는 **첫 줄에서 동기로** 탭을 연다.
       if (item.externalUrl) {
-        recordUse(favUid, item.id);          // 「자주 쓴 것」의 근거 — 열기 전에 남긴다(탭 전환 뒤엔 못 남긴다)
-        setUseTick((t) => t + 1);
         void launchLearningApp(item);
         if (isMobile) onClose?.();
         return;
@@ -820,7 +783,7 @@ export default function AlchanSidebar({
         if (isMobile) onClose?.();
       }
     },
-    [navigate, isMobile, onClose, favUid],
+    [navigate, isMobile, onClose],
   );
 
   const handleLogout = useCallback(async () => {
@@ -1006,29 +969,8 @@ export default function AlchanSidebar({
       }
     };
     fetchWall();
-    let intervalId = null;
-    const start = () => {
-      if (intervalId) return;
-      intervalId = setInterval(() => {
-        if (!getIsIdle()) fetchWall();
-      }, 15 * 60 * 1000);
-    };
-    const stop = () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
-    };
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        fetchWall();
-        start();
-      } else {
-        stop();
-      }
-    };
-    if (document.visibilityState === "visible") start();
-    document.addEventListener("visibilitychange", handleVisibility);
+    // 💰 탭으로 돌아올 때마다 반 전체 판을 다시 읽던 것 → 5분에 한 번까지만(2026-12-22)
+    const stop = startBackgroundPoll(fetchWall, 15 * 60 * 1000, { resumeGapMs: 5 * 60 * 1000 });
     const onSeen = (e) => {
       if (e?.detail?.wasUnread) setUnreadWallCount((c) => Math.max(0, c - 1));
     };
@@ -1036,7 +978,6 @@ export default function AlchanSidebar({
     return () => {
       cancelled = true;
       stop();
-      document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener(WALL_SEEN_EVENT, onSeen);
     };
   }, [isAdmin, userDoc?.classCode]);
@@ -1130,7 +1071,8 @@ export default function AlchanSidebar({
               return `• [${typeLabel}]${amtText} — ${data.description || ""}`;
             });
             const more = logs.length > 8 ? `\n\n외 ${logs.length - 8}건` : "";
-            toast.error(
+            // 돈 소식이지 오류가 아니다 — error 는 저절로 안 닫혀 머리줄의 송금 버튼을 계속 덮었다(2026-12-22).
+            toast.info(
               `💰 확인하지 않은 거래 내역 ${logs.length}건이 있어요.\n\n` +
                 lines.join("\n") +
                 more +
@@ -1144,37 +1086,12 @@ export default function AlchanSidebar({
     };
 
     fetchUnread();
-    // 15분 폴링 + visibility-aware + 'assets:viewed' 커스텀 이벤트로 즉시 반영
-    let intervalId = null;
-    const start = () => {
-      if (intervalId) return;
-      intervalId = setInterval(() => {
-        if (!getIsIdle()) fetchUnread();
-      }, 15 * 60 * 1000);
-    };
-    const stop = () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
-    };
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        fetchUnread();
-        start();
-      } else {
-        stop();
-      }
-    };
+    // 15분 폴링 + 'assets:viewed' 이벤트로 즉시 반영. 탭 복귀 재조회는 5분에 한 번까지만 —
+    // 💰 전에는 다른 앱에 갔다 올 때마다 최대 30건을 다시 읽었다(2026-12-22).
+    const stop = startBackgroundPoll(fetchUnread, 15 * 60 * 1000, { resumeGapMs: 5 * 60 * 1000 });
     const handleAssetsViewed = () => {
       setUnreadTxCount(0);
     };
-    if (typeof document === "undefined" || document.visibilityState === "visible") {
-      start();
-    }
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", handleVisibility);
-    }
     if (typeof window !== "undefined") {
       window.addEventListener("assets:viewed", handleAssetsViewed);
     }
@@ -1182,9 +1099,6 @@ export default function AlchanSidebar({
     return () => {
       cancelled = true;
       stop();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", handleVisibility);
-      }
       if (typeof window !== "undefined") {
         window.removeEventListener("assets:viewed", handleAssetsViewed);
       }
@@ -1341,47 +1255,6 @@ export default function AlchanSidebar({
 
             if (childItems.length === 0) return null;
 
-            // 🧑‍🏫 학습 사이트는 **제작자(선생님)별로 묶어서** 보여준다(2026-08-27).
-            //    선생님들이 자기가 만든 사이트를 알찬광장에 올릴 수 있게 되면서, 목록이
-            //    한 줄로 쭉 늘어서면 누가 만든 건지 알 수 없어진다.
-            //    ⚠️ 제작자가 **한 명뿐이면 묶지 않는다.** 묶음이 하나뿐인 머리글은
-            //       정보를 주지 않으면서 세로 공간만 먹는다(오늘 화면은 그대로 유지된다).
-            //    ⚠️ 이 화면은 이미 max-h 상한에 한 번 잘려 본 적이 있다(2026-07-25).
-            //       머리글이 늘어도 잘리지 않도록 상한은 3000px 로 넉넉하다.
-            if (item.id === LEARNING_SITES_CATEGORY_ID) {
-              const owners = [...new Set(childItems.map((c) => c.owner || DEFAULT_APP_OWNER))];
-              if (owners.length > 1) {
-                // 기본 묶음을 맨 위로, 나머지는 가나다순. 제작자별 순서가 매번 바뀌면
-                // "아까 거기 있었는데" 가 된다 — 순서는 결정적이어야 한다.
-                owners.sort((a, b) => {
-                  if (a === DEFAULT_APP_OWNER) return -1;
-                  if (b === DEFAULT_APP_OWNER) return 1;
-                  return a.localeCompare(b, "ko");
-                });
-                childItems = owners.flatMap((owner) => [
-                  { id: `owner-${owner}`, label: owner, isSubGroup: true },
-                  ...childItems.filter((c) => (c.owner || DEFAULT_APP_OWNER) === owner),
-                ]);
-              }
-
-              // ⭐ 맨 위에 «내 즐겨찾기»와 «자주 쓴 것»을 **복사해서** 얹는다.
-              //    아래 본문은 그대로 둔다 — 누른 것이 통째로 위로 올라가면 선생님의
-              //    「위에서 세 번째」가 매일 달라진다(그래서 자동 정렬이 아니라 별이다).
-              //    빈 묶음은 머리글도 그리지 않는다. `pinKey` 로 키 충돌을 피한다.
-              void useTick; // 앱을 열 때마다 이 목록을 다시 센다
-              const pinned = pinnedSections(favUid, childItems.filter((c) => c.externalUrl));
-              const head = [];
-              if (pinned.favorites.length > 0) {
-                head.push({ id: "grp-fav", label: "★ 내 즐겨찾기", isSubGroup: true });
-                head.push(...pinned.favorites.map((a) => ({ ...a, pinKey: `fav-${a.id}` })));
-              }
-              if (pinned.frequent.length > 0) {
-                head.push({ id: "grp-frequent", label: "⏱ 자주 쓴 것", isSubGroup: true });
-                head.push(...pinned.frequent.map((a) => ({ ...a, pinKey: `freq-${a.id}` })));
-              }
-              if (head.length > 0) childItems = [...head, ...childItems];
-            }
-
             return (
               <CategoryItem
                 key={item.id}
@@ -1428,24 +1301,11 @@ export default function AlchanSidebar({
                   // 일반 메뉴 아이템
                   return (
                     <SubMenuItem
-                      key={child.pinKey || child.id}
+                      key={child.id}
                       icon={child.icon}
                       label={child.label}
                       active={isActive(child.path)}
                       onClick={() => handleItemClick(child)}
-                      starred={
-                        child.externalUrl
-                          ? favApps.includes(child.id)
-                          : null
-                      }
-                      onStar={() => {
-                        // 상한을 넘기면 조용히 무시되는 대신 이유를 말해 준다
-                        if (!favApps.includes(child.id) && favApps.length >= FAV_MAX) {
-                          toast.info(`즐겨찾기는 ${FAV_MAX}개까지예요. 하나를 먼저 빼 주세요.`);
-                          return;
-                        }
-                        onToggleFav(child.id);
-                      }}
                       badgeCount={
                         child.id === "organizationChart" && isPresident
                           ? pendingGovLawCount
@@ -1479,7 +1339,7 @@ export default function AlchanSidebar({
   // PC 접힌 상태
   if (isCollapsed && !isMobile) {
     return (
-      <aside className="hidden lg:flex flex-col w-20 h-screen sticky top-0 left-0 z-50 transition-all duration-300" style={{ background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderRight: '1px solid rgba(199,210,254,0.5)', boxShadow: '0 8px 32px -8px rgba(79, 70, 229, 0.08)' }}>
+      <aside className="hidden lg:flex flex-col w-20 h-screen sticky top-0 left-0 z-50 transition-all duration-300" style={{ background: '#fff', borderRight: '1px solid var(--border-primary)' }}>
         {/* 로고 */}
         <div className="h-16 min-h-16 flex items-center justify-center" style={{ borderBottom: '1px solid var(--border-primary)' }}>
           <div className="p-1.5 rounded-lg" style={{ border: '1px solid var(--border-primary)' }}>
@@ -1516,7 +1376,7 @@ export default function AlchanSidebar({
                 aria-label={item.label}
                 className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center transition-all duration-200"
                 style={active ? {
-                  background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                  background: '#4f46e5',
                   color: 'white',
                   boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)',
                 } : {
@@ -1533,7 +1393,7 @@ export default function AlchanSidebar({
 
         {/* 사용자 아바타 */}
         <div className="p-4" style={{ borderTop: '1px solid var(--border-primary)' }}>
-          <div className="w-10 h-10 mx-auto rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
+          <div className="w-10 h-10 mx-auto rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-md">
             {userName.charAt(0)}
           </div>
         </div>
@@ -1567,30 +1427,19 @@ export default function AlchanSidebar({
         // 닫힌 서랍 안 버튼에 키보드·스크린리더가 들어가지 않게 한다.
         inert={isMobile && !isOpen}
         style={{
-          // 서랍(폰·태블릿)은 불투명 — 유리 효과면 뒤 글자가 비쳐 메뉴가 안 읽힌다.
-          background: isMobile
-            ? '#f8f9ff'
-            : 'linear-gradient(180deg, rgba(255,255,255,0.8) 0%, rgba(238,242,255,0.75) 50%, rgba(245,243,255,0.75) 100%)',
-          ...(isMobile ? {} : {
-            backdropFilter: 'blur(24px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          }),
-          borderRight: '2px solid #a5b4fc',
-          boxShadow: '4px 0 24px rgba(99, 102, 241, 0.12)',
+          background: '#fff',
+          borderRight: '1px solid var(--border-primary)',
         }}
       >
         {/* 로고 영역 */}
-        <div className="h-[72px] min-h-[72px] mx-3 mt-3 mb-1 flex items-center relative rounded-2xl overflow-hidden" style={{ background: 'linear-gradient(135deg, #4338ca, #7c3aed)', border: 'none', boxShadow: '0 4px 16px rgba(67, 56, 202, 0.35)' }}>
+        <div className="h-16 min-h-16 flex items-center relative" style={{ borderBottom: '1px solid var(--border-primary)' }}>
           <div className="flex items-center gap-3.5 px-4 w-full relative z-10">
-            <div className="p-1.5 rounded-xl" style={{ background: 'rgba(255,255,255,0.2)', boxShadow: 'none', border: 'none' }}>
-              <AppIcon style={{ width: "36px", height: "36px" }} />
+            <div className="p-1 rounded-xl bg-indigo-600">
+              <AppIcon style={{ width: "32px", height: "32px" }} />
             </div>
             <div className="flex flex-col justify-center">
-              <span className="text-[22px] font-black leading-tight font-jua" style={{ color: '#ffffff' }}>
+              <span className="text-[22px] font-black leading-tight font-jua text-slate-900">
                 알찬
-              </span>
-              <span className="text-xs font-bold tracking-[0.2em] leading-tight mt-0.5" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                ALCHAN
               </span>
             </div>
           </div>
@@ -1600,7 +1449,7 @@ export default function AlchanSidebar({
               onClick={onClose}
               aria-label="메뉴 닫기"
               className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full border-0 cursor-pointer flex items-center justify-center"
-              style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}
+              style={{ background: 'var(--bg-hover)', color: 'var(--text-secondary)' }}
             >
               <X size={20} />
             </button>
@@ -1608,7 +1457,7 @@ export default function AlchanSidebar({
         </div>
 
         {/* 아바타 위젯 (사이드바 로고 바로 아래) */}
-        <AvatarHeaderWidget size={isMobile ? 112 : 150} />
+        <AvatarHeaderWidget size={96} />
 
         {/* 네비게이션 메뉴 - PC는 자연 높이(스크롤 없음), 모바일만 overflow (aside에 적용됨) */}
         <nav className="flex-1 py-3 px-4 space-y-1">
@@ -1620,7 +1469,6 @@ export default function AlchanSidebar({
                 <p className="px-2 text-xs font-bold text-slate-500">학생 화면 둘러보기</p>
               </div>
               {renderMenuSection("main", ["todayTasks"])}
-              {renderMenuSection("play")}
               {renderMenuSection("economy")}
               {renderMenuSection("society")}
               {renderMenuSection("community")}
@@ -1628,7 +1476,6 @@ export default function AlchanSidebar({
             </>
           ) : (<>
           {renderMenuSection("main")}
-          {renderMenuSection("play")}
           {renderMenuSection("economy")}
           {renderMenuSection("society")}
           {renderMenuSection("community")}
@@ -1643,9 +1490,9 @@ export default function AlchanSidebar({
           <div
             onClick={handleLogout}
             className="flex items-center gap-3 p-3 rounded-xl transition-all cursor-pointer group"
-            style={{ background: 'linear-gradient(135deg, #e0e7ff, #ddd6fe)', boxShadow: '0 2px 8px rgba(99, 102, 241, 0.12)', border: '1px solid #a5b4fc' }}
+            style={{ background: '#e0e7ff', boxShadow: '0 2px 8px rgba(99, 102, 241, 0.12)', border: '1px solid #a5b4fc' }}
           >
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
+            <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-md">
               {userName.charAt(0)}
             </div>
             <div className="flex-1 min-w-0">

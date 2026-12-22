@@ -8,14 +8,13 @@
 //   · 목록의 출처는 사이드바와 같다(레지스트리 → 폴백). 교사의 메뉴 잠금(useMenuLocks)도 같은 규칙으로 적용한다 —
 //     갤러리가 잠금을 우회하면 안 된다. 교사(관리자)는 잠겨도 보인다(사이드바와 같다).
 //   · 앱 열기는 사이드바와 같은 `launchLearningApp` — **클릭 핸들러 안에서 동기로** 부른다(await 로 기다리면
-//     사용자 제스처를 잃어 팝업이 막힌다 — appLaunch.js 주석). 열기 전에 `recordUse` 로 사용 기록을 남긴다.
+//     사용자 제스처를 잃어 팝업이 막힌다 — appLaunch.js 주석).
 //   · 썸네일이 없거나 깨져도 카드는 깨지지 않는다(아이콘 타일로 대체).
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useMenuLocks } from "../../contexts/MenuLocksContext";
 import { getLearningAppItems, loadLearningAppItems, LEARNING_APPS_CHANGED } from "../../services/learningAppRegistry";
 import { launchLearningApp } from "../../services/appLaunch";
-import { recordUse } from "../../services/learningAppFavorites";
 import { galleryInfoFor } from "../../config/learningGallery";
 
 function Thumb({ app, info }) {
@@ -68,7 +67,6 @@ export default function LearningSitesGallery() {
   const { userDoc } = useAuth();
   const { lockedItemIds } = useMenuLocks();
   const isAdmin = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
-  const uid = userDoc?.id || "";
 
   const [items, setItems] = useState(() => getLearningAppItems());
   useEffect(() => {
@@ -86,9 +84,8 @@ export default function LearningSitesGallery() {
   );
 
   const onOpen = useCallback((app) => {
-    recordUse(uid, app.id);         // 열기 전에 남긴다(탭이 넘어가면 못 남긴다)
     void launchLearningApp(app);    // ⚠️ await 금지 — 사용자 제스처 안에서 동기로 탭을 연다
-  }, [uid]);
+  }, []);
 
   return (
     <div className="max-w-5xl mx-auto px-3 md:px-6 py-4 md:py-6">

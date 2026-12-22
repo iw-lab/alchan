@@ -81,7 +81,7 @@ const cls = {
  : "text-emerald-600 bg-emerald-50 border border-emerald-200"
  }`,
  grid: "grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 xl:gap-5 w-full items-start",
- card: "bg-white shadow-[0_2px_12px_rgba(99,102,241,0.08)] rounded-2xl p-4 lg:p-5 xl:p-6 border border-[#e0e7ff] min-w-0",
+ card: "bg-white shadow-sm rounded-2xl p-4 lg:p-5 xl:p-6 border border-slate-200 min-w-0",
  cardHeader: "flex items-center gap-3 mb-4 pb-3 border-b border-slate-900/10",
  cardTitle:
  "text-lg sm:text-xl font-bold text-slate-800 tracking-tight",
@@ -110,7 +110,7 @@ const cls = {
  input:
  "w-full py-3.5 px-4 bg-slate-50 border-2 border-slate-200 rounded-xl mb-4 text-base text-slate-800 transition-colors duration-200 focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100",
  modalOverlay:
- "fixed inset-0 bg-black/40 flex items-center justify-center z-[1000] backdrop-blur-[4px] p-4",
+ "fixed inset-0 bg-black/40 flex items-center justify-center z-[1000] p-4",
  modalContent:
  "bg-white p-5 sm:p-8 rounded-2xl w-full max-w-[450px] max-h-[calc(100dvh-2rem)] overflow-y-auto relative shadow-2xl border border-slate-200 text-slate-700",
  modalTitle:
@@ -876,7 +876,7 @@ const ParkingAccountSection = ({
  const [amount, setAmount] = useState("");
 
  return (
- <div data-parking="true" className="parking-wrap bg-gradient-to-br from-indigo-100 to-blue-100 shadow-[0_4px_16px_rgba(99,102,241,0.15)] rounded-2xl p-4 lg:p-5 xl:p-6 border border-indigo-300 min-w-0">
+ <div data-parking="true" className="parking-wrap bg-white shadow-sm rounded-2xl p-4 lg:p-5 xl:p-6 border border-slate-200 min-w-0">
  <div className="flex items-center gap-3 mb-4 pb-3 border-b border-slate-900/10">
  <Wallet size={28} className="parking-icon" />
  <h2 className="text-xl font-bold parking-title">
@@ -1897,6 +1897,7 @@ const ParkingAccount = ({
  return (
  <div className={cls.container}>
  {/* 탭 메뉴 */}
+ {isAdmin && isAdmin() && (
  <div className="flex gap-1 sm:gap-2.5 mb-6 border-b-2 border-slate-200 relative overflow-x-auto whitespace-nowrap">
  <button
  onClick={() => onViewChange && onViewChange("parking")}
@@ -1904,8 +1905,6 @@ const ParkingAccount = ({
  >
  나의 금융 현황
  </button>
- {isAdmin && isAdmin() && (
- <>
   {/* 🗑️ [2026-07-25] '파킹 복구(비활성)' 탭 제거 — 2026-06-22에 봉인된 기능이라 눌러도
       비활성 안내만 떴다(죽은 UI). 비멱등 머니프린터 코드가 번들에 남아 있는 것도 위험해
       버튼과 핸들러를 함께 삭제한다. 복구가 필요하면 git history(ParkingAccount.js)를 참조. */}
@@ -1924,15 +1923,14 @@ const ParkingAccount = ({
  >
  유저 상품 조회
  </button>
- </>
- )}
  </div>
+ )}
 
  {message && <div className={cls.message(messageType)}>{message}</div>}
 
  {/* 유저 상품 조회 화면 */}
  {activeView === "userProducts" && isAdmin && isAdmin() && (
- <div className="bg-white rounded-2xl p-6 shadow-[0_2px_12px_rgba(99,102,241,0.08)] border border-[#e0e7ff]">
+ <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
  <h2 className="text-2xl font-bold mb-4 text-slate-800">
  유저별 가입 상품 조회 및 관리
  </h2>
@@ -2058,7 +2056,6 @@ const ParkingAccount = ({
  <ProductSection
  title="예금"
  icon={ICON_MAP.deposits}
- sectionStyle={{ background: 'linear-gradient(to bottom right, #d1fae5, #ccfbf1)', border: '1px solid #6ee7b7', boxShadow: '0 4px 16px rgba(16,185,129,0.12)' }}
  subscribedProducts={userDeposits}
  availableProducts={depositProducts}
  onSubscribe={(p) => handleOpenModal(p, "deposits")}
@@ -2070,7 +2067,6 @@ const ParkingAccount = ({
  <ProductSection
  title="적금"
  icon={ICON_MAP.savings}
- sectionStyle={{ background: 'linear-gradient(to bottom right, #ede9fe, #f3e8ff)', border: '1px solid #c4b5fd', boxShadow: '0 4px 16px rgba(139,92,246,0.12)' }}
  subscribedProducts={userSavings}
  availableProducts={installmentProducts}
  onSubscribe={(p) => handleOpenModal(p, "savings")}
@@ -2082,7 +2078,6 @@ const ParkingAccount = ({
  <ProductSection
  title="대출"
  icon={ICON_MAP.loans}
- sectionStyle={{ background: 'linear-gradient(to bottom right, #fee2e2, #ffe4e6)', border: '1px solid #fca5a5', boxShadow: '0 4px 16px rgba(239,68,68,0.12)' }}
  subscribedProducts={userLoans}
  availableProducts={loanProducts}
  onSubscribe={(p) => {

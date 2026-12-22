@@ -531,7 +531,7 @@ const StudentRequest = () => {
                         minWidth: "24px",
                         height: "24px",
                         borderRadius: "50%",
-                        background: "#6366f1",
+                        background: "#4f46e5",
                         color: "#fff",
                         fontSize: "0.8rem",
                         fontWeight: 700,

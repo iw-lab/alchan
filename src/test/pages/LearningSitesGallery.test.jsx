@@ -20,7 +20,7 @@ import { DEFAULT_LEARNING_APPS as NOW, RETIRED_LEARNING_APPS } from "../../confi
 const DEFAULT_LEARNING_APPS = [...NOW, ...RETIRED_LEARNING_APPS];
 import { LEARNING_GALLERY } from "../../config/learningGallery";
 
-// test/setup.js 가 localStorage 를 «아무것도 저장 안 하는 vi.fn()» 으로 바꿔 둔다 — 즐겨찾기·사용 기록은 진짜 저장소가 있어야 시험할 수 있다.
+// test/setup.js 가 localStorage 를 «아무것도 저장 안 하는 vi.fn()» 으로 바꿔 둔다 — 진짜 저장소가 있어야 시험할 수 있다.
 const mem = new Map();
 const fakeStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); }, clear: () => mem.clear() };
 beforeEach(() => { Object.defineProperty(globalThis, "localStorage", { value: fakeStorage, configurable: true, writable: true }); mem.clear(); });
@@ -67,13 +67,12 @@ describe("LearningSitesGallery", () => {
     expect(screen.getByRole("button", { name: "물꼬(모래 물길 농장) 열기" })).toBeTruthy();
   });
 
-  it("카드를 누르면 사용 기록을 남기고 같은 열기 함수(launchLearningApp)를 부른다", () => {
+  it("카드를 누르면 같은 열기 함수(launchLearningApp)를 부른다", () => {
     render(<LearningSitesGallery />);
     fireEvent.click(screen.getByRole("button", { name: "물꼬(모래 물길 농장) 열기" }));
     expect(launch).toHaveBeenCalledTimes(1);
     expect(launch.mock.calls[0][0].id).toBe("siteMulkko");
     expect(launch.mock.calls[0][0].externalUrl).toBe("https://mulkko-a7z.pages.dev/");
-    expect(JSON.parse(localStorage.getItem("alchan:appUse:stu1")).siteMulkko.n).toBe(1);
   });
 
   it("썸네일이 깨지면 카드는 아이콘 타일로 바뀌고 앱은 그대로 열린다", () => {

@@ -375,8 +375,8 @@ export default function GroupPurchase() {
       {/* 헤더 */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500/20 to-indigo-500/20 border border-purple-500/30 flex items-center justify-center">
-            <Users className="w-5 h-5 text-purple-400" />
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-500/30 flex items-center justify-center">
+            <Users className="w-5 h-5 text-indigo-600" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">함께구매</h1>
@@ -387,7 +387,7 @@ export default function GroupPurchase() {
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
-          className="flex shrink-0 items-center gap-1.5 px-3.5 min-h-[44px] whitespace-nowrap rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-sm font-bold transition-all hover:scale-105 shadow-lg shadow-purple-500/20"
+          className="flex shrink-0 items-center gap-1.5 px-3.5 min-h-[44px] whitespace-nowrap rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-all hover:scale-105 shadow-lg shadow-indigo-500/20"
         >
           <Plus className="w-4 h-4" />새 함께구매
         </button>
@@ -405,7 +405,7 @@ export default function GroupPurchase() {
             onClick={() => setFilter(key)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
               filter === key
-                ? "bg-purple-500/20 text-purple-600 border border-purple-500/30"
+                ? "bg-indigo-500/20 text-indigo-600 border border-indigo-500/30"
                 : "bg-slate-100 text-slate-500 border border-transparent hover:bg-slate-200"
             }`}
           >
@@ -446,8 +446,8 @@ export default function GroupPurchase() {
                 key={campaign.id}
                 className={`rounded-2xl border transition-all ${
                   isCompleted
-                    ? "bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-300"
-                    : "bg-white border-slate-200 hover:border-purple-500/30"
+                    ? "bg-emerald-50 border-emerald-300"
+                    : "bg-white border-slate-200 hover:border-indigo-500/30"
                 }`}
               >
                 {/* 메인 카드 */}
@@ -458,7 +458,7 @@ export default function GroupPurchase() {
                       className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 ${
                         isCompleted
                           ? "bg-emerald-500/20"
-                          : "bg-purple-500/10 border border-purple-500/20"
+                          : "bg-indigo-500/10 border border-indigo-500/20"
                       }`}
                     >
                       {campaign.itemIcon}
@@ -500,8 +500,8 @@ export default function GroupPurchase() {
                         <div
                           className={`absolute inset-y-0 left-0 rounded-full transition-all duration-500 ${
                             isCompleted
-                              ? "bg-gradient-to-r from-emerald-500 to-teal-400"
-                              : "bg-gradient-to-r from-purple-500 to-indigo-500"
+                              ? "bg-emerald-600"
+                              : "bg-indigo-600"
                           }`}
                           style={{ width: `${progress}%` }}
                         />
@@ -527,7 +527,7 @@ export default function GroupPurchase() {
 
                       {/* 내 기여 */}
                       {myAmount > 0 && (
-                        <div className="mt-1.5 text-xs text-purple-600">
+                        <div className="mt-1.5 text-xs text-indigo-600">
                           내 기여: {formatKoreanNumber(myAmount)}
                           {currencyUnit}
                         </div>
@@ -542,7 +542,7 @@ export default function GroupPurchase() {
                             setContributeModal(campaign);
                             setContributeAmount("");
                           }}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white text-xs font-bold transition-all"
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all"
                         >
                           <HandCoins className="w-3.5 h-3.5" />
                           참여
@@ -656,7 +656,7 @@ export default function GroupPurchase() {
                                     </span>
                                   </div>
                                   <span
-                                    className={`text-sm font-bold ${isWinner ? "text-amber-600" : "text-purple-600"}`}
+                                    className={`text-sm font-bold ${isWinner ? "text-amber-600" : "text-indigo-600"}`}
                                   >
                                     {formatKoreanNumber(c.amount)}
                                     {currencyUnit}
@@ -704,17 +704,17 @@ export default function GroupPurchase() {
       {/* ========== 새 캠페인 생성 모달 ========== */}
       {showCreateModal && (
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
           onClick={() => setShowCreateModal(false)}
         >
           <div
-            className="w-full max-w-md bg-white border border-purple-500/30 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-indigo-500/30 rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* 모달 헤더 */}
-            <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-purple-600/20 to-indigo-600/20 border-b border-purple-500/20">
+            <div className="flex items-center justify-between px-5 py-4 bg-indigo-50 border-b border-indigo-500/20">
               <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                <Plus className="w-5 h-5 text-purple-400" />새 함께구매
+                <Plus className="w-5 h-5 text-indigo-600" />새 함께구매
               </h2>
               <button
                 onClick={() => setShowCreateModal(false)}
@@ -733,7 +733,7 @@ export default function GroupPurchase() {
                 <select
                   value={newCampaign.selectedItemId}
                   onChange={(e) => handleSelectStoreItem(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm focus:border-purple-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-slate-800"
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm focus:border-indigo-500/50 focus:outline-none [&>option]:bg-white [&>option]:text-slate-800"
                 >
                   <option value="">-- 아이템을 선택하세요 --</option>
                   {(items || [])
@@ -750,7 +750,7 @@ export default function GroupPurchase() {
 
               {/* 선택된 아이템 미리보기 */}
               {newCampaign.selectedItemId && (
-                <div className="flex items-center gap-3 bg-purple-500/10 border border-purple-500/20 rounded-xl p-3">
+                <div className="flex items-center gap-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-3">
                   <span className="text-2xl">{newCampaign.itemIcon}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-slate-800">
@@ -761,7 +761,7 @@ export default function GroupPurchase() {
                         {newCampaign.itemDescription}
                       </p>
                     )}
-                    <p className="text-xs text-purple-600 font-bold mt-0.5">
+                    <p className="text-xs text-indigo-600 font-bold mt-0.5">
                       목표: {formatKoreanNumber(newCampaign.targetPrice)}
                       {currencyUnit}
                     </p>
@@ -793,7 +793,7 @@ export default function GroupPurchase() {
                   !newCampaign.targetPrice ||
                   parseInt(newCampaign.targetPrice) <= 0
                 }
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:from-gray-600 disabled:to-gray-700 disabled:cursor-not-allowed text-white font-bold text-sm transition-all"
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-bold text-sm transition-all"
               >
                 함께구매 시작하기
               </button>
@@ -805,16 +805,16 @@ export default function GroupPurchase() {
       {/* ========== 모금 참여 모달 ========== */}
       {contributeModal && (
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
           onClick={() => setContributeModal(null)}
         >
           <div
-            className="w-full max-w-sm bg-white border border-purple-500/30 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-sm bg-white border border-indigo-500/30 rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 bg-gradient-to-r from-purple-600/20 to-indigo-600/20 border-b border-purple-500/20">
+            <div className="px-5 py-4 bg-indigo-50 border-b border-indigo-500/20">
               <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                <HandCoins className="w-5 h-5 text-purple-400" />
+                <HandCoins className="w-5 h-5 text-indigo-600" />
                 모금 참여
               </h2>
             </div>
@@ -853,7 +853,7 @@ export default function GroupPurchase() {
                   type="number"
                   value={contributeAmount}
                   onChange={(e) => setContributeAmount(e.target.value)}
-                  className="w-full px-3 py-3 pr-14 rounded-xl bg-white border border-slate-200 text-slate-800 text-lg font-bold focus:border-purple-500/50 focus:outline-none text-center"
+                  className="w-full px-3 py-3 pr-14 rounded-xl bg-white border border-slate-200 text-slate-800 text-lg font-bold focus:border-indigo-500/50 focus:outline-none text-center"
                   placeholder="0"
                   min="1"
                   max={Math.min(
@@ -873,7 +873,7 @@ export default function GroupPurchase() {
                   <button
                     key={amt}
                     onClick={() => setContributeAmount(String(amt))}
-                    className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-purple-500/20 text-slate-600 text-xs font-medium transition-all"
+                    className="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-500/20 text-slate-600 text-xs font-medium transition-all"
                   >
                     {formatKoreanNumber(amt)}
                   </button>
@@ -910,7 +910,7 @@ export default function GroupPurchase() {
                     parseInt(contributeAmount) <= 0 ||
                     parseInt(contributeAmount) > (userDoc?.cash || 0)
                   }
-                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:from-gray-600 disabled:to-gray-700 disabled:cursor-not-allowed text-white font-bold text-sm transition-all"
+                  className="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-white font-bold text-sm transition-all"
                 >
                   {isContributing ? "처리 중..." : "참여하기"}
                 </button>

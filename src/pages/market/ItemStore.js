@@ -469,7 +469,6 @@ const ItemStore = () => {
             ) : shopItems.length > 0 ? (
               <div className="shop-content">
                 <div className="content-card-section">
-                  <h3 className="section-title">판매 아이템</h3>
                   <div className="items-grid">
                     {shopItems.map((item) => (
                       <div

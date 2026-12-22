@@ -481,10 +481,9 @@ const Banking = () => {
  <div>
  {/* 페이지 헤더 */}
  <PageHeader
- title="통합 금융 관리"
- subtitle="예금, 적금, 대출 상품을 관리하세요"
+ title="은행"
+ subtitle="파킹통장 · 예금 · 적금 · 대출"
  icon={Landmark}
- className="banking-header-custom"
  />
 
  {/* 메시지 표시 */}

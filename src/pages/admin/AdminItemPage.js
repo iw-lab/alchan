@@ -37,7 +37,7 @@ const styles = {
   header: {
     padding: '20px 24px',
     marginBottom: '0',
-    background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+    background: '#f8fafc',
     borderBottom: '1px solid #eef2f7',
     display: 'flex',
     alignItems: 'center',
@@ -48,7 +48,7 @@ const styles = {
     height: '40px',
     flexShrink: 0,
     borderRadius: '12px',
-    background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+    background: '#4f46e5',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -147,7 +147,7 @@ const styles = {
     gap: '6px'
   },
   primaryButton: {
-    background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+    background: '#4f46e5',
     color: 'white',
     boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)'
   },
@@ -442,7 +442,7 @@ const AdminItemPage = ({
       {/* 🏷️ 전체 물가 조정 — 아이템을 하나씩 고치지 않고 학급 경제의 물가 수준을 움직인다 */}
       <div style={{ ...styles.card, marginBottom: "20px" }}>
         <div style={styles.header}>
-          <div style={{ ...styles.headerIcon, background: "linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)" }}>
+          <div style={{ ...styles.headerIcon, background: "#f59e0b" }}>
             <TrendingUp size={22} strokeWidth={2.2} />
           </div>
           <div>
@@ -533,7 +533,7 @@ const AdminItemPage = ({
             <div style={{
               margin: '0 0 20px 0',
               padding: '14px 20px',
-              background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+              background: '#ecfdf5',
               border: '1px solid #86efac',
               borderRadius: '12px',
               color: '#047857',

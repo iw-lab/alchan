@@ -119,10 +119,10 @@ export default function EconomicEventBanner() {
     <div
       className={`relative flex items-start gap-3 px-4 py-3 rounded-xl mx-1 mb-2 ${
         isPositive
-          ? "bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-300"
-          : "bg-gradient-to-r from-red-50 to-rose-50 border border-red-300"
+          ? "bg-emerald-50 border border-emerald-300"
+          : "bg-red-50 border border-red-300"
       }`}
-      style={{ backdropFilter: 'blur(8px)' }}
+      style={{ }}
     >
       {/* 애니메이션 배경 */}
       {/* 배경 장식 (미세) */}

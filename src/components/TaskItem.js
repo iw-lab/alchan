@@ -7,7 +7,6 @@ import { Clock } from "lucide-react";
 import { logger } from "../utils/logger";
 const TaskItem = memo(function TaskItem({
   task,
-  onEarnCoupon,
   onRequestApproval,
   isJobTask,
   isAdmin,
@@ -63,8 +62,6 @@ const TaskItem = memo(function TaskItem({
     try {
       if (typeof onRequestApproval === "function") {
         serverReward = await onRequestApproval(taskId || task.id, jobId, isJobTask, cardType);
-      } else if (typeof onEarnCoupon === "function") {
-        serverReward = await onEarnCoupon(taskId || task.id, jobId, isJobTask, cardType);
       }
     } catch (err) {
       logger.error("[TaskItem] 보상 요청 실패:", err);
@@ -431,7 +428,7 @@ const cardInnerStyle = {
 };
 
 const cardFrontStyle = {
-  background: "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
+  background: "#4f46e5",
   boxShadow: "0 8px 24px rgba(99, 102, 241, 0.25)",
   border: "none",
 };

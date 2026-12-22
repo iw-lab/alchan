@@ -36,21 +36,37 @@
   }
 }
 /* 알림 배너(경제 이벤트·자동 물가·투표·재정 제한)도 본문과 같은 폭·같은 여백에 선다 */
-main > .app-banner { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--page-gutter); }
-main > .app-banner > :first-child { margin-top: 8px; }
-main > .app-banner > * { margin-left: 0 !important; margin-right: 0 !important; margin-bottom: 0 !important; }
+main > .app-banner { display: flex; flex-direction: column; gap: 0; padding: 0 var(--page-gutter); }
+main > .app-banner.app-banner > * { margin: 0; }
+/* 띠마다 색 상자를 쌓지 않는다 — 흰 카드 하나에 한 줄씩, 색은 아이콘과 글자에만 */
+main > .app-banner.app-banner > .app-notice {
+  background: #fff; border: 1px solid var(--border-primary); border-top-width: 0;
+  border-radius: 0; min-height: 52px; padding-block: 5px;
+}
+main > .app-banner.app-banner > .app-notice:first-child { margin-top: 12px; border-top-width: 1px; border-start-start-radius: 14px; border-start-end-radius: 14px; }
+main > .app-banner.app-banner > .app-notice:last-child { border-end-start-radius: 14px; border-end-end-radius: 14px; }
+main > .app-banner.app-banner > :not(.app-notice) { margin: 12px 0 0; }
+main > .app-banner.app-banner > :not(.app-notice) + .app-notice { margin-top: 8px; border-top-width: 1px; border-start-start-radius: 14px; border-start-end-radius: 14px; }
 @media (min-width: 1024px) {
   main > .app-banner { width: 100%; max-width: 1440px; margin-inline: auto; }
 }
-/* 📱 폰: 홈이 아닌 화면에서는 알림 띠를 접고 «알림 보기» 한 줄만 둔다(띠가 하나도 없으면 그 줄도 없다) */
+/* 홈이 아닌 화면에서는(기기 상관없이) 알림을 접고 «알림 보기» 한 줄만 둔다(알림이 없으면 그 줄도 없다) */
 main > .app-banner-toggle { display: none; }
-@media (max-width: 640px) {
-  main > .app-banner--folded { display: none; }
-  main > .app-banner--folded:not(:empty) + .app-banner-toggle {
-    display: flex; align-items: center; justify-content: center; align-self: stretch;
-    min-height: 40px; margin: 8px var(--page-gutter) 0; border-radius: 12px;
-    border: 1px solid #e2e8f0; background: #fff; color: #334155; font-weight: 700; font-size: 0.875rem;
-  }
+main > .app-banner.app-banner--folded { display: none; }
+main > .app-banner--folded:not(:empty) + .app-banner-toggle {
+  display: flex; align-items: center; justify-content: center; align-self: flex-end;
+  min-height: 36px; margin: 8px var(--page-gutter) -4px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--border-primary); background: #fff; color: #334155; font-weight: 600; font-size: 0.875rem;
+}
+@media (min-width: 1440px) {
+  main > .app-banner--folded:not(:empty) + .app-banner-toggle { margin-right: max(var(--page-gutter), calc((100% - 1440px) / 2 + var(--page-gutter))); }
+}
+/* 화면 제목은 어디서나 같은 크기 — 화면마다 18·24·29px 로 제각각이었다 */
+main .assembly-title.assembly-title, main .page-title.page-title, main .market-header.market-header h1,
+main h1.court-header.court-header, main h1.police-header.police-header { font-size: 1.375rem; font-weight: 700; color: var(--text-primary); }
+/* 🖥️ 전자칠판(큰 화면 + 손가락): 교실 뒤에서도 읽히게 글자·단추·여백을 함께 키운다(rem 기준이라 배치 비율은 그대로) */
+@media (min-width: 1600px) and (any-pointer: coarse) {
+  :root { --root-font: 20px; }
 }
 /* 칸 폭에 맞춰 줄어드는 큰 금액 — 좁은 칸에서 «987,654,321알/찬» 으로 꺾이지 않는다 */
 .fit-box { container-type: inline-size; min-width: 0; }
@@ -66,126 +82,40 @@ main > .app-banner-toggle { display: none; }
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-.animate-spin-slow { animation: spin-slow 2s linear infinite; }
 
 /* ============================================
    Reusable Component Classes (Modern)
    ============================================ */
 @layer components {
-  .cyber-section-card {
-    @apply bg-white rounded-2xl p-6 mb-6 border border-slate-200 shadow-sm;
-  }
-
-  .cyber-section-title {
-    @apply text-indigo-600 text-lg font-bold mb-4 flex items-center gap-2;
-  }
-
-  .cyber-modal-overlay {
-    @apply fixed inset-0 bg-black/40 flex items-center justify-center z-[2000] p-5;
-  }
-
-  .cyber-modal-content {
-    @apply bg-white rounded-2xl p-6 max-w-[400px] w-full border border-slate-200 shadow-xl;
-  }
-
-  .cyber-settings-btn {
-    @apply flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer transition-all duration-200 hover:border-indigo-300;
-  }
-
-  .cyber-modal-input {
-    @apply w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm mb-3 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none;
-  }
-
-  .cyber-btn-primary {
-    @apply flex-1 p-3 bg-indigo-500 hover:bg-indigo-600 border-none rounded-xl text-white text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
-  }
-
-  .cyber-btn-cancel {
-    @apply flex-1 p-3 bg-slate-100 border-none rounded-xl text-slate-700 text-sm cursor-pointer hover:bg-slate-200 transition-colors;
-  }
-
-  .cyber-info-card {
-    @apply p-4 bg-slate-50 rounded-xl border border-slate-200;
-  }
 
   /* ============================================
      Glassmorphism 유틸리티 - 라이트 + soft gradient
      ============================================ */
-  .glass-card {
-    background: rgba(255, 255, 255, 0.65);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.8) inset,
-      0 8px 32px -8px rgba(79, 70, 229, 0.12),
-      0 2px 8px -2px rgba(15, 23, 42, 0.05);
-  }
-
+  /* 2026-12-22: 반투명 흐림(backdrop-filter)을 뺐다 — 전자칠판·오래된 태블릿에서 스크롤할 때마다 화면 전체를 다시 흐렸다. */
+  .glass-card,
   .glass-card-strong {
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(24px) saturate(200%);
-    -webkit-backdrop-filter: blur(24px) saturate(200%);
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.9) inset,
-      0 12px 40px -12px rgba(79, 70, 229, 0.16),
-      0 4px 12px -4px rgba(15, 23, 42, 0.06);
-  }
-
-  .glass-panel {
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.75) 0%,
-      rgba(238, 242, 255, 0.65) 100%
-    );
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgba(199, 210, 254, 0.5);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.9) inset,
-      0 20px 50px -20px rgba(79, 70, 229, 0.15);
-  }
-
-  .gradient-primary {
-    background-image: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
-  }
-
-  .gradient-primary-soft {
-    background-image: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.08) 50%, rgba(217, 70, 239, 0.06) 100%);
+    background: #fff;
+    border: 1px solid var(--border-primary);
+    box-shadow: var(--shadow-card);
   }
 
   .gradient-text {
-    background-image: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #c026d3 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
+    color: var(--text-primary);
   }
 
   .btn-gradient {
     @apply inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-200;
-    background-image: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
-    background-size: 200% 200%;
-    background-position: 0% 0%;
+    background-color: #4f46e5;
     color: #fff;
-    box-shadow:
-      0 4px 16px -4px rgba(99, 102, 241, 0.5),
-      0 2px 6px -2px rgba(139, 92, 246, 0.4);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   }
   .btn-gradient:hover {
-    background-position: 100% 100%;
-    box-shadow:
-      0 6px 20px -4px rgba(99, 102, 241, 0.55),
-      0 3px 10px -2px rgba(139, 92, 246, 0.45);
-    transform: translateY(-1px);
+    background-color: #4338ca;
   }
 
   .btn-glass {
     @apply inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all duration-200;
     background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(12px) saturate(180%);
-    -webkit-backdrop-filter: blur(12px) saturate(180%);
     color: #4338ca;
     border: 1px solid rgba(199, 210, 254, 0.6);
     box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.06);
@@ -219,8 +149,8 @@ main > .app-banner-toggle { display: none; }
   --text-highlight: #4f46e5;
 
   /* Accent */
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
   --accent-light: rgba(99, 102, 241, 0.1);
   --accent-bg: rgba(99, 102, 241, 0.1);
 
@@ -288,14 +218,8 @@ body {
   font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Soft gradient mesh background — glassmorphism 베이스 */
-  background-color: #f5f7ff !important;
-  background-image:
-    radial-gradient(at 10% 0%, rgba(129, 140, 248, 0.18) 0px, transparent 55%),
-    radial-gradient(at 85% 15%, rgba(236, 72, 153, 0.12) 0px, transparent 50%),
-    radial-gradient(at 95% 90%, rgba(45, 212, 191, 0.14) 0px, transparent 55%),
-    radial-gradient(at 15% 95%, rgba(250, 204, 21, 0.10) 0px, transparent 50%);
-  background-attachment: fixed;
+  /* 단색 바탕 — 고정(fixed) 그라데이션은 스크롤할 때마다 전체를 다시 칠한다(전자칠판에서 특히 느림) */
+  background-color: #f5f6fa !important;
   color: var(--text-primary) !important;
   line-height: 1.6;
   letter-spacing: -0.01em;
@@ -326,16 +250,13 @@ code {
 button,
 a,
 input[type="button"],
-input[type="submit"],
-.clickable {
+input[type="submit"] {
   min-height: 44px;
   min-width: 44px;
 }
 
 @media (max-width: 768px) {
-  .btn-sm,
-  button.small,
-  .small-button {
+  button.small {
     min-height: 36px;
     min-width: 36px;
   }
@@ -400,54 +321,27 @@ select:focus {
 
 /* Card containers */
 .card,
-.panel,
-.section-container {
+.panel {
   padding: 1rem;
 }
 
 @media (min-width: 768px) {
-  .card, .panel, .section-container {
+  .card, .panel {
     padding: 1.5rem;
   }
 }
 
 @media (min-width: 1024px) {
-  .card, .panel, .section-container {
+  .card, .panel {
     padding: 2rem;
   }
 }
 
 /* Grid */
-.responsive-grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 640px) {
-  .responsive-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
-@media (min-width: 1024px) {
-  .responsive-grid { grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
-}
-
-@media (min-width: 1280px) {
-  .responsive-grid { grid-template-columns: repeat(4, 1fr); }
-}
 
 /* Mobile scroll */
 @media (max-width: 768px) {
   body { touch-action: manipulation; }
-
-  .scroll-container {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .scroll-container::-webkit-scrollbar { display: none; }
 }
 
 /* ============================================
@@ -492,26 +386,10 @@ button, a, input, select, textarea {
 }
 
 /* Hover lift */
-.hover-lift {
-  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
-}
-
-.hover-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card-hover);
-}
 
 /* Gradient background */
-.gradient-bg {
-  background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
-}
 
 /* Font classes */
-.font-display {
-  font-family: 'Noto Sans KR', sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -537,7 +415,6 @@ button, a, input, select, textarea {
 
 .animate-fadeIn { animation: fadeIn 0.3s ease-out; }
 .animate-slideUp { animation: slideUp 0.4s ease-out; }
-.animate-pulse-soft { animation: pulse-soft 2s ease-in-out infinite; }
 
 /* ============================================
    Scroll fix
@@ -547,21 +424,13 @@ button, a, input, select, textarea {
   overflow-x: hidden;
 }
 
-.government-container,
 .national-assembly-container,
-.banking-container,
 .court-container,
 .police-container,
 .auction-container,
 .stock-exchange-container,
-.real-estate-container,
 .item-store-container,
-.my-items-container,
-.item-market-container,
-.dashboard-container,
-.my-assets-container,
-.coupon-goal-container,
-.learning-board-container {
+.item-market-container {
   overflow: visible !important;
   min-height: auto !important;
 }
@@ -586,14 +455,12 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Tab buttons */
-.gov-tab-button,
 .assembly-tab,
 button[class*="tab"] {
   color: var(--text-secondary) !important;
   font-weight: 600 !important;
 }
 
-.gov-tab-button.active,
 .assembly-tab.active,
 button[class*="tab"].active {
   color: #ffffff !important;
@@ -644,13 +511,12 @@ label, .form-label {
 }
 
 /* Descriptions */
-.description, .subtitle, .info-text,
-[class*="description"], [class*="subtitle"] {
+.description, .subtitle, [class*="description"], [class*="subtitle"] {
   color: var(--text-secondary) !important;
 }
 
 /* Titles */
-.law-title, .post-title {
+.law-title {
   color: var(--text-primary) !important;
   font-weight: 700 !important;
 }
@@ -668,18 +534,12 @@ label, .form-label {
 }
 
 /* Navigation */
-.nav-item, .menu-item,
 [class*="nav-"], [class*="menu-"] {
   color: var(--text-primary) !important;
 }
 
-.nav-item.active, .menu-item.active {
-  color: var(--accent) !important;
-}
-
 /* Header text */
-.government-header, .assembly-title, .page-title,
-[class*="header"] h1, [class*="header"] h2 {
+.assembly-title, .page-title, [class*="header"] h1, [class*="header"] h2 {
   color: var(--text-primary) !important;
   font-weight: 700 !important;
 }
@@ -702,7 +562,7 @@ label, .form-label {
 }
 
 /* Settings/admin labels */
-.setting-label, .admin-label {
+.admin-label {
   color: var(--text-primary) !important;
   font-weight: 600 !important;
 }
@@ -727,11 +587,6 @@ label, .form-label {
 .store-item-card .my-item-description-compact,
 .shop-item-card .item-description {
   color: var(--text-secondary) !important;
-}
-
-.store-item-card .timer-text,
-.shop-item-card .timer-text {
-  color: var(--text-muted) !important;
 }
 
 .quantity-badge {
@@ -764,7 +619,7 @@ label, .form-label {
    Admin Settings Modal - Theme-aware
    ============================================ */
 .admin-settings-modal {
-  background-color: rgba(0, 0, 0, 0.4) !important;
+  background-color: transparent;
 }
 
 .admin-settings-content {
@@ -827,55 +682,10 @@ label, .form-label {
 }
 
 /* List items */
-.admin-job-item, .admin-task-item, .code-item {
-  background: var(--bg-secondary) !important;
-  border: 1px solid var(--border-primary) !important;
-}
-
-.admin-job-item:hover, .admin-task-item:hover, .code-item:hover {
-  border-color: var(--border-accent) !important;
-  box-shadow: var(--shadow-sm) !important;
-}
 
 /* Table */
-.members-table-container {
-  border-color: var(--border-primary) !important;
-}
-
-.members-table th {
-  background: var(--accent-bg) !important;
-  color: var(--accent) !important;
-  border-bottom-color: var(--border-primary) !important;
-}
-
-.members-table td {
-  background: var(--bg-card) !important;
-  color: var(--text-primary) !important;
-  border-bottom-color: var(--border-secondary) !important;
-}
-
-.members-table tbody tr:hover {
-  background: var(--bg-hover) !important;
-}
 
 /* User card */
-.user-card {
-  background: var(--bg-card) !important;
-  border: 1px solid var(--border-primary) !important;
-}
-
-.user-card:hover {
-  border-color: var(--border-accent) !important;
-  box-shadow: var(--shadow-md) !important;
-}
-
-.user-card-header {
-  border-bottom-color: var(--border-primary) !important;
-}
-
-.user-card-name {
-  color: var(--text-primary) !important;
-}
 
 /* Modal */
 .modal-overlay {
@@ -902,10 +712,6 @@ label, .form-label {
 }
 
 /* Salary */
-.salary-management {
-  background: var(--bg-card) !important;
-  border-color: var(--border-primary) !important;
-}
 
 .salary-info h4 {
   color: var(--accent) !important;
@@ -915,38 +721,7 @@ label, .form-label {
   color: var(--text-secondary) !important;
 }
 
-.current-salary-settings {
-  background: var(--bg-card) !important;
-  border-color: var(--border-primary) !important;
-}
-
-.settings-display {
-  background: var(--bg-secondary) !important;
-}
-
-.salary-calculation-example {
-  background: var(--accent-bg) !important;
-  border-left-color: var(--accent) !important;
-}
-
-.auto-payment-info {
-  background: var(--warning-bg) !important;
-  border-left-color: var(--warning) !important;
-}
-
 /* Class info header */
-.class-info-header {
-  background: var(--accent-bg) !important;
-  border: 1px solid var(--border-accent) !important;
-}
-
-.current-class-info {
-  color: var(--text-primary) !important;
-}
-
-.current-class-info strong {
-  color: var(--accent) !important;
-}
 
 /* Job selection list */
 .job-selection-list {
@@ -1014,10 +789,6 @@ label, .form-label {
   color: var(--text-primary) !important;
 }
 
-.form-help {
-  color: var(--text-muted) !important;
-}
-
 /* Error */
 .error-message {
   background: var(--danger-bg) !important;
@@ -1026,7 +797,7 @@ label, .form-label {
 }
 
 /* Empty state */
-.no-items-message, .no-codes-message, .no-members-message {
+.no-items-message {
   background: var(--bg-secondary) !important;
   color: var(--text-muted) !important;
 }
@@ -1062,51 +833,8 @@ label, .form-label {
 }
 
 /* Save button */
-.admin-save-button {
-  background: var(--accent) !important;
-  color: white !important;
-  border: none !important;
-  padding: 10px 24px !important;
-  border-radius: 10px !important;
-  font-weight: 700 !important;
-  font-size: 0.95rem !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
-  box-shadow: var(--shadow-sm) !important;
-}
-
-.admin-save-button:hover {
-  background: var(--accent-hover) !important;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md) !important;
-}
-
-.admin-save-button:disabled {
-  background: var(--text-muted) !important;
-  color: var(--bg-primary) !important;
-  box-shadow: none !important;
-  cursor: not-allowed !important;
-  transform: none !important;
-}
 
 /* Close button */
-.admin-close-button {
-  background: var(--bg-hover) !important;
-  color: var(--text-primary) !important;
-  border: 1px solid var(--border-primary) !important;
-  padding: 10px 24px !important;
-  border-radius: 10px !important;
-  font-weight: 600 !important;
-  font-size: 0.95rem !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
-}
-
-.admin-close-button:hover {
-  background: var(--accent-light) !important;
-  border-color: var(--border-accent) !important;
-  color: var(--accent) !important;
-}
 
 /* Admin footer */
 .admin-settings-footer {
@@ -1122,18 +850,6 @@ label, .form-label {
 }
 
 /* Salary form */
-.admin-settings-content .salary-settings-form label,
-.admin-settings-content .salary-settings-form span {
-  color: var(--text-primary) !important;
-}
-
-.admin-settings-content .salary-settings-form input {
-  background: var(--bg-input) !important;
-  border: 1px solid var(--border-primary) !important;
-  color: var(--text-primary) !important;
-  border-radius: 8px;
-  padding: 8px 12px;
-}
 
 /* Sub-tab buttons */
 .admin-settings-content .sub-tab-button {
@@ -1158,9 +874,7 @@ label, .form-label {
    Performance
    ============================================ */
 @media (pointer: coarse) {
-  .backdrop-blur-heavy {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+  . {
   }
 }
 
@@ -1183,22 +897,10 @@ label, .form-label {
 body { color: var(--text-primary) !important; }
 
 /* 그라디언트 카드 위 텍스트는 흰색 강제 */
-.gradient-card-light,
-.gradient-card-light * {
-  color: #ffffff !important;
-}
-.gradient-card-light .gradient-card-btn {
-  color: #667eea !important;
-  background-color: rgba(255,255,255,0.95) !important;
-}
 p, span, div, li, td, th, label, h1, h2, h3, h4, h5, h6, a { color: inherit; }
 
 /* 이름/잔액 등 핵심 정보 진하게 */
-.user-name, .user-balance, .admin-name, .admin-label,
-[class*="user-name"], [class*="user-info"],
-[class*="member-name"], [class*="student-name"],
-[class*="balance"], [class*="cash"],
-.current-class-info, .current-class-info strong {
+.user-name, .user-balance, .admin-name, .admin-label, [class*="user-name"], [class*="user-info"], [class*="member-name"], [class*="student-name"], [class*="balance"], [class*="cash"] {
   color: var(--text-primary) !important;
   font-weight: 600 !important;
 }
@@ -1215,7 +917,6 @@ p, span, div, li, td, th, label, h1, h2, h3, h4, h5, h6, a { color: inherit; }
  * 패턴(card-header, card-footer, card-body, card-title, card-icon, card-info,
  * card-content, card-image, card-actions)과 card 내부에 위치한 -info/-header를
  * 제외한다. */
-.section-container,
 .content-card-section,
 .admin-panel,
 .shop-item-card,
@@ -1241,7 +942,7 @@ p, span, div, li, td, th, label, h1, h2, h3, h4, h5, h6, a { color: inherit; }
 [class*="job-item"],
 [class*="admin-job-item"],
 [class*="admin-task-item"] {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+  background: #fff !important;
   border: 1.5px solid #cbd5e1 !important;
   border-radius: 12px !important;
   box-shadow: 0 1px 3px rgba(0,0,0,0.04) !important;
@@ -1297,24 +998,7 @@ p, span, div, li, td, th, label, h1, h2, h3, h4, h5, h6 {
 }
 
 /* 진한 배경 요소 텍스트 흰색 유지 */
-.buy-button, .admin-action-button, .admin-save-button,
-/* ⚠️ .admin-settings-button 제외(2026-07-25): 경찰서(Police.css)에선 밝은 배경(--bg-input) 버튼이라
-   여기서 흰색을 !important로 박으면 흰 글자+흰 배경이 되어 라벨이 사라진다(실측 대비 1.03:1).
-   진한 배경 변형(Dashboard.css)은 자체 규칙에서 color:white를 선언하므로 !important 없이도 유지된다. */
-.header-button, .green-button, .add-job-task-button,
-.bg-indigo-500, .bg-indigo-600, .bg-indigo-700,
-.bg-violet-500, .bg-violet-600,
-.bg-emerald-500, .bg-emerald-600,
-.bg-rose-500, .bg-rose-600,
-.bg-red-500, .bg-red-600,
-.bg-green-500, .bg-green-600,
-.bg-blue-500, .bg-blue-600, .bg-blue-700,
-.bg-purple-500, .bg-purple-600,
-.bg-amber-500, .bg-amber-600,
-/* 짙은 그라데이션 단추만 — «from-indigo-» 처럼 부분일치로 잡으면 옅은 from-indigo-100 카드의 글자까지 하얘진다(2026-11-25) */
-.from-indigo-500, .from-indigo-600, .from-emerald-500, .from-emerald-600,
-.from-purple-500, .from-purple-600, .from-teal-500, .from-blue-500,
-.from-green-500, .from-rose-500, .from-rose-600, .from-red-500 {
+.bg-indigo-500, .bg-indigo-600, .bg-indigo-700, .bg-violet-500, .bg-violet-600, .bg-emerald-500, .bg-emerald-600, .bg-rose-500, .bg-rose-600, .bg-red-500, .bg-red-600, .bg-green-500, .bg-green-600, .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-purple-500, .bg-purple-600, .bg-amber-500, .bg-amber-600, .from-indigo-600 {
   color: white !important;
 }
 
@@ -1354,17 +1038,14 @@ table th {
 
 /* 네온/사이버 글로우 텍스트 섀도우 제거 */
 [style*="text-shadow"],
-.neon-text,
-.neon-text-purple {
+.neon-text {
   text-shadow: none !important;
 }
 
 /* 네온 글로우 box-shadow 제거 */
 [style*="0 0 15px"],
 [style*="0 0 10px"],
-[style*="0 0 20px"],
-.cyber-pulse,
-.animate-neon-pulse {
+[style*="0 0 20px"] {
   animation: none !important;
 }
 
@@ -1388,7 +1069,6 @@ footer, [class*="footer"] {
    ============================================ */
 [data-parking] {
   color: #1e293b !important;
-  background: linear-gradient(to bottom right, #eef2ff, #eff6ff) !important;
 }
 [data-parking] .parking-title { color: #1e293b !important; }
 [data-parking] .parking-icon { color: #6366f1 !important; }

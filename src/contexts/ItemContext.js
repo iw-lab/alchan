@@ -125,6 +125,8 @@ export const ItemProvider = ({ children }) => {
       return;
     }
     const force = opts && opts.force === true;
+    // fresh=false: 화면 캐시는 버리되 서버는 학급 스냅샷으로 답한다(버전 신호로 다시 받을 때).
+    const fresh = force && opts.fresh !== false;
 
     setDataLoading(true);
     try {
@@ -133,7 +135,7 @@ export const ItemProvider = ({ children }) => {
         27 * 60 * 1000,
         async () => {
           // fresh=false(내가 방금 바꾼 게 아님)면 서버가 학급 스냅샷 1문서로 답한다 — 품목 전부를 다시 읽지 않는다.
-          const result = await getItemContextData({ fresh: force });
+          const result = await getItemContextData({ fresh });
           if (!result.data.success) {
             // 실패 응답은 throw → 캐시에 기록되지 않음(다음 요청 재시도)
             throw new Error(
@@ -209,7 +211,9 @@ export const ItemProvider = ({ children }) => {
     const forceRefetch = () => {
       lastForcedAt = Date.now();
       invalidateFetchCache(`itemCtx:${currentUserClassCode}:${userId}`);
-      fetchDataRef.current({ force: true });
+      // 💰 [읽기 절감 2026-12-22] 버전이 오르면 서버 스냅샷은 이미 무효라, fresh 없이도 새 가격이 온다 —
+      //    학급에서 한 번만 다시 만들고 나머지는 그 1문서를 읽는다(전에는 켜 둔 학생 전원이 전 품목을 읽었다).
+      fetchDataRef.current({ force: true, fresh: false });
     };
     // 관리자가 아이템을 연달아 수정하면 bump도 연발 → 탭당 재조회를 60초에 1회로
     // 병합(leading 즉시 + trailing 1회). CF 1회 = 서버 40~100문서 읽기라, 스로틀
@@ -305,7 +309,7 @@ export const ItemProvider = ({ children }) => {
     if (prev === null) return; // 첫 관측 = 기준점만 잡는다(마운트 조회가 이미 최신본을 가져온다)
     logger.log("[ItemContext] inventoryVersion 변경 감지 → 아이템 재조회");
     invalidateFetchCache(`itemCtx:${currentUserClassCode}:${userId}`);
-    fetchDataRef.current({ force: true });
+    fetchDataRef.current({ force: true, fresh: false }); // 바뀐 건 내 가방(늘 새로 읽음) — 상점 목록은 스냅샷이면 된다
   }, [userDoc?.inventoryVersion, userId, currentUserClassCode]);
 
   // Public refresh function

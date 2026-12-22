@@ -24,10 +24,17 @@ import { logger } from "../../utils/logger";
 
 // 학급 직업 목록(한 번 읽기) — useAppointedJobTitle 이 캐시(jobs_{classCode})가 없을 때 쓴다.
 //   화면·훅이 firebase/firestore 를 직접 부르지 않게 여기로 옮겼다(2026-11-18 CI 부채 천장 +1 해소).
-export async function fetchClassJobs(classCode) {
-  if (!classCode) return [];
-  const snap = await getDocs(query(collection(db, "jobs"), where("classCode", "==", classCode)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+//   사이드바의 권한 확인 여러 개가 동시에 부른다 — 진행 중인 같은 조회는 함께 쓴다(끝나면 버린다 = 캐시 아님).
+const jobsInflight = new Map();
+export function fetchClassJobs(classCode) {
+  if (!classCode) return Promise.resolve([]);
+  const running = jobsInflight.get(classCode);
+  if (running) return running.then((list) => list.map((j) => ({ ...j })));
+  const p = getDocs(query(collection(db, "jobs"), where("classCode", "==", classCode)))
+    .then((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+    .finally(() => jobsInflight.delete(classCode));
+  jobsInflight.set(classCode, p);
+  return p;
 }
 
 const COLLECTION = "jobApplications";

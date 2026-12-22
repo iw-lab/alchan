@@ -40,7 +40,6 @@ function renderTaskItem(overrides = {}) {
       jobId="job_9"
       isAdmin={true}
       isJobTask={true}
-      onEarnCoupon={vi.fn()}
       onRequestApproval={vi.fn()}
       onEditTask={onEditTask}
       onDeleteTask={onDeleteTask}

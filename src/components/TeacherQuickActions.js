@@ -8,25 +8,25 @@ import { Link } from "react-router-dom";
 import { CheckCircle, Briefcase, Banknote, Target, Users, BarChart3 } from "lucide-react";
 
 export const TEACHER_QUICK_ACTIONS = [
-  { to: "/admin/approvals", label: "할일 승인", icon: CheckCircle, tone: "bg-indigo-50 text-indigo-800 ring-indigo-200" },
-  { to: "/admin/money-transfer", label: "돈 보내기/가져오기", icon: Banknote, tone: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
-  { to: "/admin/coupon-transfer", label: "쿠폰 보내기/가져오기", icon: Target, tone: "bg-amber-50 text-amber-900 ring-amber-200" },
-  { to: "/admin/job-approvals", label: "직업 승인", icon: Briefcase, tone: "bg-sky-50 text-sky-800 ring-sky-200" },
-  { to: "/admin/students", label: "학생 목록", icon: Users, tone: "bg-slate-50 text-slate-800 ring-slate-200" },
-  { to: "/admin/economy-report", label: "학급 경제 리포트", icon: BarChart3, tone: "bg-violet-50 text-violet-800 ring-violet-200", testId: "dashboard-economy-report" },
+  { to: "/admin/approvals", label: "할일 승인", icon: CheckCircle },
+  { to: "/admin/money-transfer", label: "돈 보내기/가져오기", icon: Banknote },
+  { to: "/admin/coupon-transfer", label: "쿠폰 보내기/가져오기", icon: Target },
+  { to: "/admin/job-approvals", label: "직업 승인", icon: Briefcase },
+  { to: "/admin/students", label: "학생 목록", icon: Users },
+  { to: "/admin/economy-report", label: "학급 경제 리포트", icon: BarChart3, testId: "dashboard-economy-report" },
 ];
 
 const TeacherQuickActions = memo(function TeacherQuickActions() {
   return (
     <nav aria-label="선생님 바로가기" data-testid="teacher-quick-actions" className="mb-4 grid grid-cols-3 gap-2 lg:grid-cols-6">
-      {TEACHER_QUICK_ACTIONS.map(({ to, label, icon: Icon, tone, testId }) => (
+      {TEACHER_QUICK_ACTIONS.map(({ to, label, icon: Icon, testId }) => (
         <Link
           key={to}
           to={to}
           data-testid={testId}
-          className={`flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center text-[13px] font-bold leading-tight ring-1 transition-colors hover:brightness-95 ${tone}`}
+          className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white px-1 py-2 text-center text-sm font-bold leading-tight text-slate-900 transition-colors hover:border-indigo-300 hover:bg-indigo-50"
         >
-          <Icon className="h-6 w-6 shrink-0" aria-hidden="true" />
+          <Icon className="h-6 w-6 shrink-0 text-indigo-600" aria-hidden="true" />
           <span className="break-keep">{label}</span>
         </Link>
       ))}

@@ -558,23 +558,23 @@ export default function MyAssets() {
         {/* 보유 현금 - 메인 강조 카드 (glass) */}
         <div className="glass-card-strong rounded-3xl p-5 sm:p-[30px] mb-4">
           <div className="mb-2.5">
-            <span className="text-lg font-bold" aria-hidden="true">💰 </span><span className="text-lg font-bold gradient-text">보유 현금</span>
+            <span className="text-base font-semibold text-slate-600">보유 현금</span>
           </div>
           <div className="fit-box mb-4">
             <div
-              className="fit-money-xl font-extrabold tracking-tight text-right"
+              className="fit-money-xl font-extrabold tracking-tight"
               style={{ color: displayCash < 0 ? "#dc2626" : "#0f172a" }}
             >
               {formatKoreanCurrency(displayCash)}
             </div>
           </div>
-          <div className="flex justify-end">
+          <div className="flex">
             <button
               onClick={() => setShowTransferModal(true)}
               className="btn-gradient px-7 py-3.5 text-base"
               disabled={assetsLoading || authLoading}
             >
-              💸 송금하기
+              송금하기
             </button>
           </div>
         </div>
@@ -583,44 +583,44 @@ export default function MyAssets() {
             (기존엔 내역 아래라 스크롤해야 보였다. 2026-07-25 리뷰 C7) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {/* 총 순자산 */}
-          <div className="glass-card rounded-2xl p-4 border-l-4 col-span-2 sm:col-span-1 fit-box" style={{ borderLeftColor: "#ec4899" }}>
+          <div className="glass-card rounded-2xl p-4 col-span-2 sm:col-span-1 fit-box">
             <div className="mb-1">
-              <span className="text-sm font-semibold text-pink-600">📊 총 순자산</span>
+              <span className="text-sm font-semibold text-slate-600">총 순자산</span>
             </div>
             <div
-              className="fit-money-md font-extrabold tracking-tight text-right"
+              className="fit-money-md font-extrabold tracking-tight"
               style={{ color: Number(totalNetAssets) < 0 ? "#dc2626" : "#0f172a" }}
             >
               {formatKoreanCurrency(Number(totalNetAssets))}
             </div>
-            <p className="mt-1 text-[11.5px] text-slate-500 leading-tight">
+            <p className="mt-1 text-xs text-slate-500 leading-tight">
               현금+쿠폰+파킹+예적금+부동산-대출
             </p>
           </div>
 
           {/* 파킹통장 */}
-          <div className="glass-card rounded-2xl p-4 border-l-4 fit-box" style={{ borderLeftColor: "#06b6d4" }}>
+          <div className="glass-card rounded-2xl p-4 fit-box">
             <div className="mb-1">
-              <span className="text-sm font-semibold text-cyan-600">🅿️ 파킹통장</span>
+              <span className="text-sm font-semibold text-slate-600">파킹통장</span>
             </div>
-            <div className="fit-money-md font-extrabold tracking-tight text-right text-slate-900">
+            <div className="fit-money-md font-extrabold tracking-tight text-slate-900">
               {formatKoreanCurrency(Number(parkingBalance))}
             </div>
-            <p className="mt-1 text-[11.5px] text-slate-500 text-right">
+            <p className="mt-1 text-xs text-slate-500">
               입출금 및 상품 가입
             </p>
           </div>
 
           {/* 보유 쿠폰 */}
-          <div className="glass-card rounded-2xl p-4 border-l-4 fit-box" style={{ borderLeftColor: "#f59e0b" }}>
+          <div className="glass-card rounded-2xl p-4 fit-box">
             <div className="mb-1">
-              <span className="text-sm font-semibold text-amber-600">🎟️ 보유 쿠폰</span>
+              <span className="text-sm font-semibold text-slate-600">보유 쿠폰</span>
             </div>
-            <div className="fit-money-md font-extrabold tracking-tight text-right text-slate-900">
+            <div className="fit-money-md font-extrabold tracking-tight text-slate-900">
               {displayCoupons.toLocaleString()}
               <span className="text-base font-semibold text-slate-600"> 개</span>
             </div>
-            <p className="mt-1 text-[11.5px] text-slate-500 text-right">
+            <p className="mt-1 text-xs text-slate-500">
               1쿠폰 = {Number(couponValue).toLocaleString()}{getCurrencyUnit()}
             </p>
           </div>

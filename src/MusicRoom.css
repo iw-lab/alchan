@@ -167,10 +167,6 @@
     max-height: calc(100vh - 28px);
 }
 
-.share-info-panel {
-    display: none;
-}
-
 .playlist-panel {
     background: var(--bg-card) !important;
     border-radius: 12px;
@@ -184,14 +180,6 @@
     border: 1px solid #e0e7ff;
 }
 
-.share-info-panel h4 {
-    margin-top: 0;
-    margin-bottom: 0.8rem;
-    text-align: center;
-    color: var(--text-primary);
-    font-size: 1rem;
-}
-
 .playlist-panel h3 {
     margin-top: 0;
     margin-bottom: 0.9rem;
@@ -202,40 +190,6 @@
     letter-spacing: 0.5px;
     padding-bottom: 0.6rem;
     border-bottom: 2px solid #e0e7ff;
-}
-
-.qr-code-container-room {
-    text-align: center;
-    margin-bottom: 0.8rem;
-    background: #fff;
-    /* QR code needs white background */
-    padding: 10px;
-    border-radius: 8px;
-}
-
-.qr-code-container-room svg {
-    width: 120px !important;
-    height: 120px !important;
-}
-
-.room-link-title {
-    margin: 10px 0 0.3rem 0;
-    font-weight: bold;
-    font-size: 0.75rem;
-    color: #64748b;
-    text-align: center;
-}
-
-.room-link-box {
-    background-color: #f8faff;
-    padding: 0.6rem;
-    border-radius: 6px;
-    font-size: 0.72rem;
-    text-align: center;
-    word-break: break-all;
-    font-family: monospace;
-    color: var(--accent);
-    border: 1px solid var(--border-accent);
 }
 
 .playlist {

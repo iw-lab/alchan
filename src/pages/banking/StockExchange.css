@@ -153,8 +153,6 @@
 
 .asset-card {
   background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-radius: 18px;
   padding: var(--spacing-md);
   display: flex;
@@ -168,9 +166,9 @@
 }
 
 .asset-card:nth-child(1) { border-left-color: #6366f1; }
-.asset-card:nth-child(2) { border-left-color: #34d399; background: linear-gradient(145deg, #ecfdf5, #d1fae5); border-color: #a7f3d0; }
-.asset-card:nth-child(3) { border-left-color: #f87171; background: linear-gradient(145deg, #fef3f2, #fce7e6); border-color: #fecaca; }
-.asset-card:nth-child(4) { border-left-color: #fbbf24; background: linear-gradient(145deg, #fffbeb, #fef3c7); border-color: #fde68a; }
+.asset-card:nth-child(2) { border-left-color: #34d399; background: #ecfdf5; border-color: #a7f3d0; }
+.asset-card:nth-child(3) { border-left-color: #f87171; background: #fef3f2; border-color: #fecaca; }
+.asset-card:nth-child(4) { border-left-color: #fbbf24; background: #fffbeb; border-color: #fde68a; }
 
 .asset-card:hover {
   transform: translateY(-3px);
@@ -235,11 +233,6 @@
 /* 폰에서는 장식 그림이 금액 글자를 덮었다(9자리 금액) — 금액에 자리를 준다 */
 @media (max-width: 560px) { .asset-card-icon { display: none; } }
 
-.asset-card-icon.green {
-  background: rgba(16, 185, 129, 0.15);
-  color: var(--success-green);
-}
-
 .asset-card-icon.blue {
   background: rgba(99, 102, 241, 0.15);
   color: var(--primary-cyan);
@@ -273,7 +266,6 @@
   -webkit-tap-highlight-color: transparent;
   line-height: 1.5;
   white-space: nowrap;
-  backdrop-filter: blur(4px);
 }
 
 .btn:disabled {
@@ -400,7 +392,7 @@
 }
 
 .market-tabs .tab-button.active {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: #4f46e5;
   color: white;
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
 }
@@ -425,7 +417,7 @@
 }
 
 .stock-card {
-  background: linear-gradient(145deg, #f8faff 0%, #f0f4ff 100%);
+  background: #f8faff;
   border-radius: 14px;
   padding: var(--spacing-md);
   box-shadow: 0 2px 10px rgba(99, 102, 241, 0.08);
@@ -440,14 +432,14 @@
   overflow: hidden;
 }
 
-.stock-card:nth-child(8n+1) { background: linear-gradient(145deg, #f0f4ff 0%, #e8eeff 100%); }
-.stock-card:nth-child(8n+2) { background: linear-gradient(145deg, #fef3f2 0%, #fce7e6 100%); }
-.stock-card:nth-child(8n+3) { background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%); }
-.stock-card:nth-child(8n+4) { background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); }
-.stock-card:nth-child(8n+5) { background: linear-gradient(145deg, #fdf4ff 0%, #fae8ff 100%); }
-.stock-card:nth-child(8n+6) { background: linear-gradient(145deg, #f0fdfa 0%, #ccfbf1 100%); }
-.stock-card:nth-child(8n+7) { background: linear-gradient(145deg, #fff7ed 0%, #fed7aa 100%); }
-.stock-card:nth-child(8n+8) { background: linear-gradient(145deg, #fef2f2 0%, #fecaca 100%); }
+.stock-card:nth-child(8n+1) { background: #f0f4ff; }
+.stock-card:nth-child(8n+2) { background: #fef3f2; }
+.stock-card:nth-child(8n+3) { background: #ecfdf5; }
+.stock-card:nth-child(8n+4) { background: #fffbeb; }
+.stock-card:nth-child(8n+5) { background: #fdf4ff; }
+.stock-card:nth-child(8n+6) { background: #f0fdfa; }
+.stock-card:nth-child(8n+7) { background: #fff7ed; }
+.stock-card:nth-child(8n+8) { background: #fef2f2; }
 
 .stock-card:hover {
   box-shadow: 0 8px 24px rgba(99, 102, 241, 0.18);
@@ -525,16 +517,6 @@
 .stock-badge.auto {
   background: rgba(16, 185, 129, 0.15);
   color: var(--success-green);
-}
-
-.stock-badge.manual {
-  background: rgba(217, 119, 6, 0.15);
-  color: var(--warning-yellow);
-}
-
-.stock-badge.relist {
-  background: rgba(124, 58, 237, 0.15);
-  color: var(--accent-pink);
 }
 
 .stock-price-section {
@@ -675,29 +657,6 @@
   margin-bottom: var(--spacing-md);
 }
 
-.portfolio-summary-badge {
-  background: #f8faff;
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-color);
-}
-
-.total-profit {
-  font-size: 1.1rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
-
-.total-profit.profit {
-  color: var(--success-green);
-}
-
-.total-profit.loss {
-  color: var(--danger-red);
-}
-
 .portfolio-cards {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -705,7 +664,7 @@
 }
 
 .portfolio-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+  background: #ffffff;
   border-radius: var(--radius-xl);
   padding: var(--spacing-md);
   box-shadow: var(--shadow-card);
@@ -743,7 +702,7 @@
 
 .portfolio-card.profit {
   border-left-color: var(--success-green);
-  background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+  background: #dcfce7;
 }
 
 .portfolio-card.profit::before {
@@ -755,7 +714,7 @@
 
 .portfolio-card.loss {
   border-left-color: var(--danger-red);
-  background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%);
+  background: #fee2e2;
 }
 
 .portfolio-card.loss::before {
@@ -903,14 +862,14 @@
 }
 
 .profit-summary.profit {
-  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  background: #dcfce7;
   color: var(--success-green);
   border-color: #86efac;
   box-shadow: 0 2px 8px rgba(5, 150, 105, 0.15);
 }
 
 .profit-summary.loss {
-  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  background: #fee2e2;
   color: var(--danger-red);
   border-color: #fca5a5;
   box-shadow: 0 2px 8px rgba(220, 38, 38, 0.15);
@@ -1035,7 +994,6 @@
   width: 100%;
   height: 100%;
   background-color: rgba(248, 250, 255, 0.95) !important;
-  backdrop-filter: blur(10px);
   z-index: 2000;
   display: flex;
   flex-direction: column;

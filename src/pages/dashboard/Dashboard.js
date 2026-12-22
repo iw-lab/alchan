@@ -104,6 +104,28 @@ const CACHE_TTL = {
 // 캐시가 살아있고 최근에 조회했으면 즉시 폴링을 생략한다 — 교사의 할일 변경은 이 간격 내에 반영된다.
 const lastPollAtByClass = new Map();
 const POLL_MIN_INTERVAL = 5 * 60 * 1000; // 5분
+// 💰 [읽기 절감 2026-12-22] 위 Map 은 새 탭·재로그인이면 비어서, 6시간짜리 캐시가 살아 있어도 매번 전량을 다시 읽었다.
+//   마지막 조회 시각을 저장해 15분 안의 재접속은 캐시로 연다. 단 «새로고침»은 «최신을 보여 달라»는 뜻이라 늘 다시 읽는다
+//   (선생님이 할일을 고치고 «새로고침해 봐»라고 하는 교실 상황).
+const PERSISTED_POLL_WINDOW = 15 * 60 * 1000;
+const pollStampKey = (classCode) => `dashPollAt:${classCode}`;
+const readPollStamp = (classCode) => {
+ try {
+ if (performance.getEntriesByType("navigation")[0]?.type === "reload") return 0;
+ const at = Number(localStorage.getItem(pollStampKey(classCode))) || 0;
+ return at <= Date.now() ? at : 0; // 기기 시계가 뒤로 간 경우
+ } catch {
+ return 0;
+ }
+};
+const markPolled = (classCode) => {
+ lastPollAtByClass.set(classCode, Date.now());
+ try {
+ localStorage.setItem(pollStampKey(classCode), String(Date.now()));
+ } catch {
+ /* 저장소 막힘 — 메모리 값으로 동작 */
+ }
+};
 
 // 🔥 globalCacheService 래퍼 (기존 dataCache 인터페이스 호환)
 const dataCache = {
@@ -732,10 +754,6 @@ function Dashboard({ adminTabMode }) {
  useState(true);
 
  // 🔥 [최적화] httpsCallable 메모이제이션
- const completeTaskFunction = useMemo(
- () => httpsCallable(functions, "completeTask"),
- [],
- );
  const manualResetClassTasksFn = useMemo(
  () => httpsCallable(functions, "manualResetClassTasks"),
  [],
@@ -1038,7 +1056,7 @@ function Dashboard({ adminTabMode }) {
  // 둘 다 성공했을 때만 "이번 주기는 조회했다"로 친다 —
  // 한쪽이 실패했는데 스로틀을 찍으면 그 실패가 5분간 재시도 없이 굳는다.
  if (jobsSnap && tasksSnap) {
- lastPollAtByClass.set(classCode, Date.now());
+ markPolled(classCode);
  }
  } catch (error) {
  logger.error("Polling 에러:", error);
@@ -1050,7 +1068,10 @@ function Dashboard({ adminTabMode }) {
  const hasFreshCache =
  !!dataCache.get(`jobs_${classCode}`) &&
  !!dataCache.get(`commonTasks_${classCode}`);
- if (!hasFreshCache || Date.now() - lastPolledAt >= POLL_MIN_INTERVAL) {
+ const recentlyPolled =
+ Date.now() - lastPolledAt < POLL_MIN_INTERVAL ||
+ (!lastPolledAt && Date.now() - readPollStamp(classCode) < PERSISTED_POLL_WINDOW);
+ if (!hasFreshCache || !recentlyPolled) {
  await pollData();
  }
 
@@ -1937,167 +1958,6 @@ function Dashboard({ adminTabMode }) {
  // 뒤로가기 = 직업 선택 화면 "← 목록" 과 같은 처리
  useBackClose(viewMode !== "list", handleCancelForm);
 
- const handleTaskEarnCoupon = useCallback(
- async (
- taskId,
- jobId = null,
- isJobTask = false,
- cardType = null,
- rewardAmount = null,
- ) => {
- if (isHandlingTask) return;
- if (!userDoc?.id) {
- toast.error("사용자 정보가 로드되지 않았습니다.");
- return;
- }
-
- // 🔥 낙관적 업데이트: 이미 완료된 할일인지 체크
- if (isJobTask && jobId) {
- const taskKey = `${jobId}_${taskId}`;
- const currentClicks = (userDoc.completedJobTasks || {})[taskKey] || 0;
- const jobTask = jobs
- .find((j) => j.id === jobId)
- ?.tasks?.find((t) => t.id === taskId);
-
- if (
- jobTask &&
- jobTask.maxClicks > 0 &&
- currentClicks >= jobTask.maxClicks
- ) {
- logger.warn("[Dashboard] 이미 완료된 직업 할일:", {
- taskKey,
- currentClicks,
- maxClicks: jobTask.maxClicks,
- });
- return;
- }
- } else if (!isJobTask) {
- const currentClicks = (userDoc.completedTasks || {})[taskId] || 0;
- const commonTask = commonTasks?.find((t) => t.id === taskId);
-
- if (
- commonTask &&
- commonTask.maxClicks > 0 &&
- currentClicks >= commonTask.maxClicks
- ) {
- logger.warn("[Dashboard] 이미 완료된 공통 할일:", {
- taskId,
- currentClicks,
- maxClicks: commonTask.maxClicks,
- });
- return;
- }
- }
-
- setIsHandlingTask(true);
- logger.log("[Dashboard] 할일 완료 처리 시작:", {
- taskId,
- jobId,
- isJobTask,
- cardType,
- rewardAmount,
- });
-
- // 🔥 낙관적 업데이트: 예상 보상 계산
- let expectedCashReward = 0;
- let expectedCouponReward = 0;
-
- // 🔥 모든 할일이 cardType과 rewardAmount 사용
- if (cardType && rewardAmount) {
- if (cardType === "cash") {
- expectedCashReward = rewardAmount;
- } else if (cardType === "coupon") {
- expectedCouponReward = rewardAmount;
- }
- }
-
- const prevUserDoc = { ...userDoc };
-
- // 낙관적 UI 업데이트
- const optimisticCash = userDoc.cash + expectedCashReward;
- const optimisticCoupons = userDoc.coupons + expectedCouponReward;
-
- if (isJobTask && jobId) {
- setUserDoc((prevDoc) => ({
- ...prevDoc,
- cash: optimisticCash,
- coupons: optimisticCoupons,
- completedJobTasks: {
- ...(prevDoc.completedJobTasks || {}),
- [`${jobId}_${taskId}`]:
- ((prevDoc.completedJobTasks || {})[`${jobId}_${taskId}`] || 0) +
- 1,
- },
- }));
- } else {
- setUserDoc((prevDoc) => ({
- ...prevDoc,
- cash: optimisticCash,
- coupons: optimisticCoupons,
- completedTasks: {
- ...(prevDoc.completedTasks || {}),
- [taskId]: (prevDoc.completedTasks?.[taskId] || 0) + 1,
- },
- }));
- }
-
- try {
- const result = await completeTaskFunction({
- taskId,
- jobId,
- isJobTask,
- cardType,
- rewardAmount,
- });
-
- const resultData = result.data;
- logger.log("✅ [디버그] 서버로부터 받은 결과:", resultData);
-
- if (resultData.success) {
- // 서버에서 반환한 정확한 값으로 재조정
- const newCash =
- typeof resultData.updatedCash === "number"
- ? resultData.updatedCash
- : optimisticCash;
- const newCoupons =
- typeof resultData.updatedCoupons === "number"
- ? resultData.updatedCoupons
- : optimisticCoupons;
-
- logger.log(
- `✅ [디버그] 낙관적 업데이트: 현금 ${optimisticCash}원, 쿠폰 ${optimisticCoupons}개 → 서버 확정: 현금 ${newCash}원, 쿠폰 ${newCoupons}개`,
- );
-
- setUserDoc((prevDoc) => ({
- ...prevDoc,
- cash: newCash,
- coupons: newCoupons,
- }));
-
- toast.success(resultData.message);
- } else {
- throw new Error(resultData.message || "알 수 없는 서버 오류");
- }
- } catch (error) {
- logger.error("[Dashboard] 할일 완료 처리 중 심각한 오류:", error);
- toast.error(`할일 완료에 실패했습니다: ${error.message}`);
-
- // 롤백: 이전 상태로 복원
- setUserDoc(prevUserDoc);
- } finally {
- setIsHandlingTask(false);
- }
- },
- [
- isHandlingTask,
- userDoc,
- commonTasks,
- jobs,
- setUserDoc,
- completeTaskFunction,
- ],
- );
-
  // 🔥 승인 필요 할일 요청 핸들러
  const submitTaskApprovalFunction = useMemo(
  () => httpsCallable(functions, "submitTaskApproval"),
@@ -2589,16 +2449,13 @@ function Dashboard({ adminTabMode }) {
  <div className="min-h-full w-full">
  {/* 페이지 헤더 - 컴팩트 버전 (관리자 탭 모드가 아닐 때만 표시) */}
  {!adminTabMode && (
- <section className="glass-card rounded-2xl px-3 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2 mb-2">
+ <section className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3">
  <div className="flex items-center gap-2">
- <div className="w-7 h-7 bg-indigo-100 rounded-md flex items-center justify-center text-indigo-600 shrink-0 border border-indigo-200">
- <ListTodo className="w-4 h-4" />
- </div>
  <div className="leading-tight">
- <h2 className="text-sm md:text-base font-bold text-slate-800">
+ <h2 className="text-xl md:text-2xl font-bold text-slate-900">
  오늘의 할일
  </h2>
- <p className="text-xs text-slate-500">
+ <p className="text-sm text-slate-600">
  {userNickname}님, 오늘도 화이팅!
  </p>
  </div>
@@ -2607,7 +2464,7 @@ function Dashboard({ adminTabMode }) {
  <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
  {/* 학급 경제 리포트 단추는 아래 «선생님 바로가기» 칸으로 옮겼다(2026-12-21) */}
  <ActionButton
- variant="primary"
+ variant="outline"
  icon={Settings}
  onClick={() => handleOpenAdminSettings("generalSettings")}
  size="sm"
@@ -2616,7 +2473,7 @@ function Dashboard({ adminTabMode }) {
  관리자 기능
  </ActionButton>
  <ActionButton
- variant="success"
+ variant="outline"
  icon={RefreshCw}
  onClick={handleForceRefresh}
  size="sm"
@@ -2627,7 +2484,7 @@ function Dashboard({ adminTabMode }) {
  {/* 파괴적 작업이라 자주 쓰는 '새로고침'과 붙여두지 않는다 — 구분선으로 떼어놓는다. */}
  <span className="hidden self-stretch w-px bg-slate-200 mx-1 sm:block" aria-hidden="true" />
  <ActionButton
- variant="danger"
+ variant="outline-red"
  icon={RotateCcw}
  onClick={handleManualTaskReset}
  size="sm"
@@ -2669,10 +2526,10 @@ function Dashboard({ adminTabMode }) {
  {/* 나의 직업 할일 섹션 */}
  <div className="glass-card rounded-2xl overflow-hidden mb-4">
  {/* 나의 직업 할일 헤더 - 색상 배경 */}
- <div className="bg-gradient-to-r from-indigo-600 to-purple-600 px-4 md:px-5 py-3 flex items-center justify-between gap-2">
+ <div className="px-4 md:px-5 py-3 flex items-center justify-between gap-2 border-b border-slate-200">
  <div className="flex items-center gap-2">
- <Briefcase className="w-5 h-5 text-white" />
- <h3 className="text-base md:text-lg font-bold text-white">
+ <Briefcase className="w-5 h-5 text-indigo-600" />
+ <h3 className="text-base md:text-lg font-bold text-slate-900">
  나의 직업 할일
  </h3>
  </div>
@@ -2681,7 +2538,7 @@ function Dashboard({ adminTabMode }) {
  icon={Plus}
  onClick={handleSelectJobClick}
  size="sm"
- className="whitespace-nowrap shrink-0 !bg-white/20 !text-white !border-white/30 hover:!bg-white/30"
+ className="whitespace-nowrap shrink-0 "
  >
  직업 추가/선택
  </ActionButton>
@@ -2702,7 +2559,6 @@ function Dashboard({ adminTabMode }) {
  onEditJob={handleEditJob}
  onDeleteJob={handleDeleteJob}
  onAddTask={handleAddTaskClick}
- onEarnCoupon={handleTaskEarnCoupon}
  onRequestApproval={handleTaskApprovalRequest}
  onEditTask={handleEditTask}
  onDeleteTask={handleDeleteTask}
@@ -2733,12 +2589,12 @@ function Dashboard({ adminTabMode }) {
  </div>
 
  {/* 공통 할일 섹션 — 직업 할일과 같은 폭의 나란한 카드(예전엔 직업 카드 안에 끼어 두 번 들여써졌다) */}
- <div className="rounded-2xl overflow-hidden border border-emerald-200 bg-white mb-2">
+ <div className="glass-card rounded-2xl overflow-hidden mb-2">
  {/* 공통 할일 헤더 - 색상 배경 */}
- <div className="bg-gradient-to-r from-emerald-700 to-teal-700 px-4 md:px-5 py-3 flex items-center justify-between gap-2">
+ <div className="px-4 md:px-5 py-3 flex items-center justify-between gap-2 border-b border-slate-200">
  <div className="flex items-center gap-2">
- <ListTodo className="w-5 h-5 text-white" />
- <h3 className="text-base md:text-lg font-bold text-white">
+ <ListTodo className="w-5 h-5 text-emerald-700" />
+ <h3 className="text-base md:text-lg font-bold text-slate-900">
  공통 할일
  </h3>
  </div>
@@ -2748,7 +2604,7 @@ function Dashboard({ adminTabMode }) {
  icon={Plus}
  onClick={() => handleAddTaskClick(null, false)}
  size="sm"
- className="whitespace-nowrap shrink-0 !bg-white/20 !text-white !border-white/30 hover:!bg-white/30"
+ className="whitespace-nowrap shrink-0 "
  >
  공통 할일 추가
  </ActionButton>
@@ -2760,7 +2616,6 @@ function Dashboard({ adminTabMode }) {
  tasks={commonTasksWithUserProgress}
  isAdmin={isAdmin?.()}
  // JobList 와 같은 규약 — 안정된 핸들러 그대로. TaskItem 이 (task, jobId=null) 로 부른다.
- onEarnCoupon={handleTaskEarnCoupon}
  onRequestApproval={handleTaskApprovalRequest}
  onEditTask={handleEditTask}
  onDeleteTask={handleDeleteTask}

@@ -305,7 +305,6 @@ const AdminPanel = React.memo(
     onEditStock,
     onToggleManualStock,
     cacheStats,
-    onManualUpdate,
     onCreateRealStocks,
     onUpdateRealStocks,
     onAddSingleRealStock,
@@ -786,7 +785,7 @@ const StockChartModal = ({ stock, onClose, formatCurrency }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
     >
       <div
@@ -798,7 +797,7 @@ const StockChartModal = ({ stock, onClose, formatCurrency }) => {
         <div
           className="px-5 py-4 flex items-center justify-between"
           style={{
-            background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+            background: "#4f46e5",
             borderBottom: "1px solid #e2e8f0",
           }}
         >
@@ -915,10 +914,6 @@ const StockExchange = () => {
       addStockDoc: httpsCallable(functions, "addStockDoc"),
       buyStock: httpsCallable(functions, "buyStock"),
       sellStock: httpsCallable(functions, "sellStock"),
-      manualUpdateStockMarket: httpsCallable(
-        functions,
-        "manualUpdateStockMarket",
-      ),
       createRealStocks: httpsCallable(functions, "createRealStocks"),
       updateRealStocks: httpsCallable(functions, "updateRealStocks"),
       addSingleRealStock: httpsCallable(functions, "addSingleRealStock"),
@@ -1704,35 +1699,6 @@ const StockExchange = () => {
     [user, classCode, fetchAllData],
   );
 
-  // 🔥 수동으로 주식 시장 업데이트 (관리자 전용)
-  const manualUpdateStockMarket = useCallback(async () => {
-    if (!classCode || !user) {
-      throw new Error("Firebase Functions가 초기화되지 않았습니다.");
-    }
-
-    try {
-      logger.log("[manualUpdateStockMarket] 수동 업데이트 시작");
-      const manualUpdateFunction = callables.manualUpdateStockMarket;
-      const result = await manualUpdateFunction({});
-
-      logger.log("[manualUpdateStockMarket] 업데이트 성공:", result.data);
-
-      // 캐시 무효화 및 데이터 새로고침
-      const batchKey = globalCache.generateKey("BATCH", {
-        classCode,
-        userId: user.uid,
-      });
-      globalCache.invalidate(batchKey);
-      invalidateCache(`STOCKS_${classCode}`);
-      await fetchAllData(true);
-
-      return result.data;
-    } catch (error) {
-      logger.error("[manualUpdateStockMarket] 업데이트 실패:", error);
-      throw error;
-    }
-  }, [callables, classCode, user, fetchAllData]);
-
   // 🔥 실제 주식 생성 (관리자 전용)
   const createRealStocks = useCallback(async () => {
     if (!classCode || !user) {
@@ -2118,7 +2084,6 @@ const StockExchange = () => {
         onEditStock={editStock}
         onToggleManualStock={toggleManualStock}
         cacheStats={cacheStatus}
-        onManualUpdate={manualUpdateStockMarket}
         onCreateRealStocks={createRealStocks}
         onUpdateRealStocks={updateRealStocks}
         onAddSingleRealStock={addSingleRealStock}

@@ -2054,7 +2054,7 @@ const AdminSettingsModal = ({
 
   // 버튼 인라인 스타일 (라이트 테마)
   const saveBtnStyle = {
-    background: "linear-gradient(135deg, #6366f1, #4f46e5)",
+    background: "#4f46e5",
     color: "#ffffff",
     padding: "10px 24px",
     borderRadius: "8px",
@@ -3669,7 +3669,7 @@ const AdminSettingsModal = ({
                   <button
                     onClick={handleSaveSalarySettings}
                     disabled={salarySettingsLoading}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm hover:shadow transition-all"
+                    className="w-full py-3 rounded-xl bg-indigo-600 hover:from-indigo-600 hover:to-violet-600 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm hover:shadow transition-all"
                   >
                     {salarySettingsLoading ? "저장 중..." : "💾 급여 설정 저장"}
                   </button>

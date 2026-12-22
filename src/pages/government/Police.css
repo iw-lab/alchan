@@ -181,10 +181,8 @@
 .submit-button,
 .report-actions button,
 .form-actions button,
-.police-admin-settings-container button,
 .save-button,
 .add-button,
-.deleteAllButton,
 .admin-button,
 .danger-zone-button,
 .reason-delete-button,
@@ -204,10 +202,8 @@
 .submit-button:hover,
 .report-actions button:hover,
 .form-actions button:hover,
-.police-admin-settings-container button:hover,
 .save-button:hover,
 .add-button:hover,
-.deleteAllButton:hover,
 .admin-button:hover,
 .danger-zone-button:hover,
 .reason-delete-button:hover,
@@ -220,7 +216,7 @@
 
 /* 개별 버튼 배경색 */
 .submit-button {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: #4f46e5;
   border: none;
   color: white;
   border-radius: 12px;
@@ -229,14 +225,14 @@
 }
 
 .submit-button:hover {
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  background: #4f46e5;
   box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
   transform: translateY(-2px);
 }
 
 /* 법안 설명 박스 */
 .reason-description-box {
-  background: linear-gradient(145deg, #eef2ff, #e0e7ff);
+  background: #eef2ff;
   border: 1px solid #c7d2fe;
   border-left: 4px solid #6366f1;
   border-radius: 12px;
@@ -299,16 +295,14 @@
 }
 
 .dismiss-button,
-.delete-button,
-.deleteAllButton {
+.delete-button {
   background-color: rgba(217, 119, 6, 0.1);
   border-color: var(--warning-color);
   color: var(--warning-color);
 }
 
 .dismiss-button:hover,
-.delete-button:hover,
-.deleteAllButton:hover {
+.delete-button:hover {
   background-color: rgba(217, 119, 6, 0.2);
 }
 
@@ -345,14 +339,9 @@
   background-color: var(--accent);
 }
 
-.small-button {
-  padding: 5px 10px;
-  font-size: 0.8rem;
-}
-
 /* --- 폼 스타일 --- */
 .submit-report-container {
-  background: linear-gradient(145deg, #f0f4ff 0%, #e8eeff 100%);
+  background: #f0f4ff;
   border: 1px solid #c7d2fe;
   border-radius: 16px;
   padding: 28px;
@@ -367,7 +356,6 @@
 .submit-report-container,
 .report-status-container,
 .report-results-container,
-.police-admin-settings-container,
 .admin-settings-container {
 
   h2,
@@ -390,8 +378,7 @@
   margin-bottom: 20px;
 }
 
-.report-form,
-.add-form {
+.report-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -443,12 +430,11 @@
   color: #1e293b;
 }
 
-.submit-report-form button,
 .report-form .submit-button {
   align-self: flex-start;
   margin-top: 6px;
   padding: 12px 28px;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: #4f46e5;
   color: white;
   border: none;
   border-radius: 12px;
@@ -459,7 +445,6 @@
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
 }
 
-.submit-report-form button:hover,
 .report-form .submit-button:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
@@ -480,7 +465,7 @@
 }
 
 .report-item {
-  background: linear-gradient(145deg, #f0f4ff 0%, #e8eeff 100%);
+  background: #f0f4ff;
   border: 1px solid #dde4ff;
   border-left: 4px solid #818cf8;
   border-radius: 14px;
@@ -495,16 +480,16 @@
   border-color: #818cf8;
 }
 
-.report-item:nth-child(6n+1) { background: linear-gradient(145deg, #f0f4ff 0%, #e8eeff 100%); border-left-color: #818cf8; }
-.report-item:nth-child(6n+2) { background: linear-gradient(145deg, #fef3f2 0%, #fce7e6 100%); border-left-color: #f87171; }
-.report-item:nth-child(6n+3) { background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%); border-left-color: #34d399; }
-.report-item:nth-child(6n+4) { background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); border-left-color: #fbbf24; }
-.report-item:nth-child(6n+5) { background: linear-gradient(145deg, #fdf4ff 0%, #fae8ff 100%); border-left-color: #c084fc; }
-.report-item:nth-child(6n+6) { background: linear-gradient(145deg, #f0fdfa 0%, #ccfbf1 100%); border-left-color: #2dd4bf; }
+.report-item:nth-child(6n+1) { background: #f0f4ff; border-left-color: #818cf8; }
+.report-item:nth-child(6n+2) { background: #fef3f2; border-left-color: #f87171; }
+.report-item:nth-child(6n+3) { background: #ecfdf5; border-left-color: #34d399; }
+.report-item:nth-child(6n+4) { background: #fffbeb; border-left-color: #fbbf24; }
+.report-item:nth-child(6n+5) { background: #fdf4ff; border-left-color: #c084fc; }
+.report-item:nth-child(6n+6) { background: #f0fdfa; border-left-color: #2dd4bf; }
 
 .report-item.law-report {
   border-left-color: var(--primary-color);
-  background: linear-gradient(145deg, #eef2ff 0%, #e0e7ff 100%);
+  background: #eef2ff;
 }
 
 .report-header {
@@ -554,8 +539,7 @@
   border: 1px solid var(--medium-gray);
 }
 
-.admin-section,
-.settings-section {
+.admin-section {
   background-color: #f8faff;
   border-radius: var(--border-radius-md);
   padding: 25px;
@@ -564,24 +548,12 @@
   border: 1px solid var(--medium-gray);
 }
 
-.settings-section:last-child {
-  margin-bottom: 0;
-}
-
-.police-admin-settings-container h3,
 .admin-section-title {
   color: #1e293b;
   border-bottom-color: var(--medium-gray);
   font-size: 18px;
   margin-top: 0;
   margin-bottom: 8px;
-}
-
-.settings-section h4 {
-  color: #1e293b;
-  border-bottom-color: var(--medium-gray);
-  font-size: 1.1rem;
-  font-weight: 600;
 }
 
 .admin-section-desc {
@@ -591,8 +563,7 @@
   line-height: 1.5;
 }
 
-.reasons-list,
-.reason-list {
+.reasons-list {
   list-style: none;
   padding: 0;
   margin: 0 0 20px 0;
@@ -601,7 +572,6 @@
   gap: 12px;
 }
 
-.reason-list-item,
 .reason-item-editor {
   display: flex;
   justify-content: space-between;
@@ -614,7 +584,6 @@
   gap: 10px;
 }
 
-.reason-list-item:hover,
 .reason-item-editor:hover {
   background-color: var(--border-primary);
 }
@@ -682,13 +651,6 @@
   flex-basis: 60%;
 }
 
-.amount-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
 .amount-input {
   width: 100px;
   padding: 8px 10px;
@@ -698,44 +660,6 @@
   font-size: 0.9rem;
   background-color: var(--bg-input);
   color: #1e293b;
-}
-
-.amount-input.small-input {
-  width: 120px;
-}
-
-.currency-unit {
-  font-size: 0.9rem;
-  color: var(--secondary-color);
-}
-
-.settings-section .save-button {
-  margin-top: 15px;
-  display: block;
-}
-
-.settings-section .add-form {
-  margin-top: 25px;
-  padding-top: 20px;
-  border-top: 1px solid var(--medium-gray);
-  align-items: center;
-  display: flex;
-  gap: 10px;
-}
-
-.settings-section .reason-input {
-  flex-grow: 1;
-}
-
-.settings-section .deleteAllButton {
-  margin-right: 15px;
-}
-
-.warningText {
-  color: var(--danger-color);
-  font-size: 0.85rem;
-  margin-top: 8px;
-  display: inline-block;
 }
 
 /* --- 기타 스타일 --- */
@@ -810,7 +734,7 @@
 }
 
 .result-item {
-  background: linear-gradient(145deg, #f0f4ff 0%, #e8eeff 100%);
+  background: #f0f4ff;
   border: 1px solid #dde4ff;
   border-left: 4px solid #818cf8;
   border-radius: 14px;
@@ -824,12 +748,12 @@
   box-shadow: 0 6px 20px rgba(99, 102, 241, 0.15);
 }
 
-.result-item:nth-child(6n+1) { background: linear-gradient(145deg, #f0f4ff 0%, #e8eeff 100%); border-left-color: #818cf8; }
-.result-item:nth-child(6n+2) { background: linear-gradient(145deg, #fef3f2 0%, #fce7e6 100%); border-left-color: #f87171; }
-.result-item:nth-child(6n+3) { background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%); border-left-color: #34d399; }
-.result-item:nth-child(6n+4) { background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); border-left-color: #fbbf24; }
-.result-item:nth-child(6n+5) { background: linear-gradient(145deg, #fdf4ff 0%, #fae8ff 100%); border-left-color: #c084fc; }
-.result-item:nth-child(6n+6) { background: linear-gradient(145deg, #f0fdfa 0%, #ccfbf1 100%); border-left-color: #2dd4bf; }
+.result-item:nth-child(6n+1) { background: #f0f4ff; border-left-color: #818cf8; }
+.result-item:nth-child(6n+2) { background: #fef3f2; border-left-color: #f87171; }
+.result-item:nth-child(6n+3) { background: #ecfdf5; border-left-color: #34d399; }
+.result-item:nth-child(6n+4) { background: #fffbeb; border-left-color: #fbbf24; }
+.result-item:nth-child(6n+5) { background: #fdf4ff; border-left-color: #c084fc; }
+.result-item:nth-child(6n+6) { background: #f0fdfa; border-left-color: #2dd4bf; }
 
 .result-item.status-resolved_fine {
   border-left-color: var(--fine-color);
@@ -841,7 +765,7 @@
 
 .result-item.status-dismissed {
   border-left-color: var(--warning-color);
-  background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
+  background: #fffbeb;
 }
 
 .result-header {
@@ -955,12 +879,9 @@
   justify-content: center !important;
   align-items: center !important;
   z-index: 999999 !important;
-  -webkit-backdrop-filter: blur(5px) !important;
-  backdrop-filter: blur(5px) !important;
 }
 
 .modal-container,
-.settlement-modal-container,
 .settlement-modal-safe-container,
 .process-modal-container {
   background-color: var(--bg-card) !important;
@@ -1204,36 +1125,6 @@
   .report-actions button,
   .form-actions button {
     width: 100%;
-  }
-
-  .settings-section .add-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .settings-section .reason-input,
-  .settings-section .amount-input.small-input {
-    width: 100%;
-  }
-
-  .reason-list-item {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .amount-control {
-    margin-top: 10px;
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .reason-list-item .delete-button {
-    align-self: flex-end;
-  }
-
-  .settings-section .warningText {
-    display: block;
-    margin-top: 10px;
   }
 
   .modal-overlay {

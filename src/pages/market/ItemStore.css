@@ -60,7 +60,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: #4f46e5;
   border: none;
   border-radius: 10px;
   color: white;
@@ -74,7 +74,7 @@
 }
 
 .admin-icon-button:hover {
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  background: #4f46e5;
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
   transform: translateY(-1px);
 }
@@ -82,8 +82,6 @@
 /* --- 콘텐츠 카드 --- */
 .content-card-section {
   background: rgba(255, 255, 255, 0.62) !important;
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-radius: 20px;
   padding: 16px;
   margin-bottom: 16px;
@@ -111,7 +109,7 @@
   flex-direction: column;
   position: relative;
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.06) !important;
-  background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%) !important;
+  background: #ffffff !important;
 }
 
 /* 아이템 카드 호버 효과 */
@@ -146,7 +144,7 @@
   font-size: 1.8rem;
   padding: 6px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #eef2ff, #e0e7ff) !important;
+  background: #eef2ff !important;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -315,9 +313,7 @@
 
 /* --- 버튼 공통 및 개별 스타일 --- */
 .buy-item-button {
-  background: linear-gradient(135deg,
-      var(--color-primary) 0%,
-      var(--color-primary-dark) 100%);
+  background: var(--color-primary);
   box-shadow: 0 2px 4px rgba(66, 153, 225, 0.2);
   color: white;
   border: none;
@@ -330,9 +326,7 @@
 }
 
 .buy-item-button:hover:not(:disabled) {
-  background: linear-gradient(135deg,
-      var(--color-primary-dark) 0%,
-      var(--color-primary-darker) 100%);
+  background: var(--color-primary-dark);
   box-shadow: 0 4px 6px rgba(49, 130, 206, 0.25);
   transform: translateY(-1px);
 }
@@ -350,9 +344,7 @@
 }
 
 .edit-item-button {
-  background: linear-gradient(135deg,
-      var(--color-success) 0%,
-      var(--color-success-dark) 100%);
+  background: var(--color-success);
   box-shadow: 0 2px 4px rgba(72, 187, 120, 0.2);
   color: white;
   flex: 1;
@@ -368,9 +360,7 @@
 }
 
 .edit-item-button:hover {
-  background: linear-gradient(135deg,
-      var(--color-success) 0%,
-      var(--color-success-dark) 100%);
+  background: var(--color-success);
   box-shadow: 0 4px 6px rgba(56, 161, 105, 0.25);
   transform: translateY(-1px);
 }
@@ -381,9 +371,7 @@
 }
 
 .delete-item-button {
-  background: linear-gradient(135deg,
-      var(--color-danger) 0%,
-      var(--color-danger-dark) 100%);
+  background: var(--color-danger);
   box-shadow: 0 2px 4px rgba(245, 101, 101, 0.2);
   color: white;
   flex: 1;
@@ -399,9 +387,7 @@
 }
 
 .delete-item-button:hover {
-  background: linear-gradient(135deg,
-      var(--color-danger) 0%,
-      var(--color-danger-dark) 100%);
+  background: var(--color-danger);
   box-shadow: 0 4px 6px rgba(229, 62, 62, 0.25);
   transform: translateY(-1px);
 }
@@ -614,53 +600,9 @@
   max-width: 100%;
 }
 
-.content-container {
-  position: relative;
-  width: 100%;
-  display: flex;
-  flex-direction: row;
-  /* min-height: calc(100vh - 100px) 제거 - AlchanLayout 내부 스크롤과 충돌 방지 */
-}
-
 /* Store Content Styles */
-.store-content {
-  width: 100%;
-  transition: transform 0.4s ease, opacity 0.4s ease;
-}
-
-.store-content.store-hidden {
-  transform: translateX(-100%);
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.store-content.store-visible {
-  transform: translateX(0);
-  opacity: 1;
-}
 
 /* Admin Panel Container Styles - HEIGHT RESTRICTION REMOVED PREVIOUSLY */
-.admin-panel-container {
-  width: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  transition: transform 0.4s ease, opacity 0.4s ease;
-  background-color: #ffffff;
-}
-
-.admin-panel-container.admin-hidden {
-  transform: translateX(100%);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.admin-panel-container.admin-visible {
-  transform: translateX(0);
-  opacity: 1;
-  position: relative;
-}
 
 /* Added: Admin Panel Full Container */
 .admin-panel-full-container {
@@ -728,14 +670,6 @@
   }
 
   /* Added responsive adjustments */
-  .content-container {
-    flex-direction: column;
-  }
-
-  .admin-panel-container,
-  .store-content {
-    width: 100%;
-  }
 
   /* Added responsive notification adjustments */
   .notification {
@@ -762,38 +696,14 @@
     overflow-x: hidden !important;
   }
 
-  .admin-panel-full-container .admin-form {
-    padding: 0 !important;
-  }
-
-  .admin-panel-full-container .admin-form-group {
-    flex-direction: column !important;
-  }
-
   .admin-panel-full-container .admin-label,
-  .admin-panel-full-container .admin-input,
-  .admin-panel-full-container .admin-textarea,
-  .admin-panel-full-container .admin-select {
-    width: 100% !important;
-  }
-
-  .admin-panel-full-container .admin-buttons {
-    flex-direction: column !important;
+  .admin-panel-full-container .admin-input {
     width: 100% !important;
   }
 
   .admin-panel-full-container .admin-button {
     width: 100% !important;
     margin: 0.5rem 0 !important;
-  }
-
-  .header-actions {
-    gap: 8px;
-  }
-
-  .inventory-link {
-    padding: 6px 10px;
-    font-size: 0.85rem;
   }
 }
 

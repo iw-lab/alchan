@@ -1525,12 +1525,12 @@ export default function SuperAdminDashboard() {
                               fontWeight: "700",
                               flexShrink: 0,
                               background: u.firestoreData?.isSuperAdmin
-                                ? "linear-gradient(135deg,#ef4444,#dc2626)"
+                                ? "#ef4444"
                                 : u.firestoreData?.isAdmin
-                                  ? "linear-gradient(135deg,#f59e0b,#d97706)"
+                                  ? "#f59e0b"
                                   : u.firestoreExists
-                                    ? "linear-gradient(135deg,#6366f1,#4f46e5)"
-                                    : "linear-gradient(135deg,#6b7280,#4b5563)",
+                                    ? "#6366f1"
+                                    : "#6b7280",
                               color: "white",
                             }}
                           >

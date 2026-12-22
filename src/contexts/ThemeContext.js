@@ -28,7 +28,8 @@ export function ThemeProvider({ children }) {
   // 폰트 크기 적용
   useEffect(() => {
     const scale = FONT_SIZES[fontSize]?.scale || 1;
-    document.documentElement.style.fontSize = `${scale * 16}px`;
+    // 기준 글자(--root-font)는 index.css 가 화면에 맞춰 정한다 — 보통 16px, 전자칠판 20px
+    document.documentElement.style.fontSize = `calc(var(--root-font, 16px) * ${scale})`;
     localStorage.setItem('alchan-font-size', fontSize);
   }, [fontSize]);
 

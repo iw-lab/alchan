@@ -35,7 +35,7 @@ export default function HelpButton() {
       {/* 헤더는 backdrop-filter 가 있어 그 안의 fixed 는 헤더 크기에 갇힌다 → body 로 뺀다 */}
       {isOpen && createPortal(
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[1000] p-4"
+          className="fixed inset-0 bg-black/60 flex items-center justify-center z-[1000] p-4"
           onClick={() => setIsOpen(false)}
         >
           <div

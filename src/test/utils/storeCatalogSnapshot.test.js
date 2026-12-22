@@ -46,7 +46,20 @@ describe("배선", () => {
     expect(mod).not.toMatch(/collection\("catalogMeta"\)\.doc\(classCode\)\.(set|update)/);
   });
   it("⭐ 화면은 쓰기 뒤 갱신(force)일 때만 fresh 를 보낸다", () => {
-    expect(readFileSync("src/contexts/ItemContext.js", "utf8")).toContain("getItemContextData({ fresh: force })");
+    const ctx = readFileSync("src/contexts/ItemContext.js", "utf8");
+    expect(ctx).toContain("const fresh = force && opts.fresh !== false;");
+    expect(ctx).toContain("getItemContextData({ fresh })");
+    expect(ctx).toMatch(/const refreshData = useCallback\(\(\) => \{\s*return fetchData\(\{ force: true \}\);/);
+  });
+  it("⭐ 버전 신호로 다시 받을 때는 학급 스냅샷을 쓴다(켜 둔 전원이 전 품목을 읽지 않는다)", () => {
+    const ctx = readFileSync("src/contexts/ItemContext.js", "utf8");
+    expect(ctx.match(/fetchDataRef\.current\(\{ force: true, fresh: false \}\)/g)).toHaveLength(2);
+    expect(ctx).not.toMatch(/fetchDataRef\.current\(\{ force: true \}\)/);
+  });
+  it("⭐ 사이드바 배지는 탭 복귀마다 읽지 않는다(5분에 한 번까지)", () => {
+    const bar = readFileSync("src/components/AlchanSidebar.js", "utf8");
+    expect(bar).toContain("startBackgroundPoll(fetchUnread, 15 * 60 * 1000, { resumeGapMs: 5 * 60 * 1000 })");
+    expect(bar).toContain("startBackgroundPoll(fetchWall, 15 * 60 * 1000, { resumeGapMs: 5 * 60 * 1000 })");
   });
   it("스냅샷 문서는 화면에서 직접 못 읽는다(규칙에 길이 없다 → 기본 거부)", () => {
     expect(readFileSync("firestore.rules", "utf8")).not.toContain("match /storeCatalog/");

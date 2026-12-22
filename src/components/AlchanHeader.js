@@ -37,7 +37,7 @@ import { toast } from "../utils/toast";
 import { GOV } from "../utils/kkamji";
 import useKkamji from "../hooks/useKkamji";
 
-const HEADER_GLASS = { background: 'rgba(255,255,255,0.86)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(199,210,254,0.6)' };
+const HEADER_GLASS = { background: '#fff', borderBottom: '1px solid var(--border-primary)' };
 
 // 금액 포맷 - numberFormatter.js 사용 (화폐 단위 포함)
 const formatMoney = (amount) => formatKoreanNumber(amount, getCurrencyUnit());
@@ -346,7 +346,7 @@ const AlchanHeader = memo(
 
     // 현금·쿠폰 — 두 헤더가 같은 알약을 쓴다(금액은 줄바꿈 없이, 좁으면 말줄임)
     const cashPill = (extra) => (
-      <div className={`flex items-center gap-2 pl-3 pr-1 h-11 rounded-xl border border-emerald-200 bg-emerald-50 min-w-0 ${extra}`}>
+      <div className={`flex items-center gap-2 pl-3 pr-1 h-11 rounded-xl border border-slate-200 bg-white min-w-0 ${extra}`}>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-xs font-semibold text-emerald-800 whitespace-nowrap">
             {userDoc?.isAdmin ? "현금(국고)" : "현금"}
@@ -368,7 +368,7 @@ const AlchanHeader = memo(
       </div>
     );
     const couponPill = (extra) => (
-      <div className={`flex items-center px-3 h-11 rounded-xl border border-rose-200 bg-rose-50 shrink-0 ${extra}`}>
+      <div className={`flex items-center px-3 h-11 rounded-xl border border-slate-200 bg-white shrink-0 ${extra}`}>
         <span className="leading-tight whitespace-nowrap">
           <span className="flex items-center gap-1 text-xs font-semibold text-rose-800"><Gift size={12} />쿠폰</span>
           <span className="block text-sm font-bold text-slate-900 tabular-nums">{userDoc?.coupons || 0}개</span>
@@ -385,7 +385,7 @@ const AlchanHeader = memo(
         onClick={() => navigate("/kkamji")}
         data-testid="header-kkamji"
         aria-label={`${isGov ? "정부" : "보유"} 깜지 ${kkamji.wallets[isGov ? GOV : user?.uid] || 0}장${kkamjiDue ? ` · 깜지벌금 ${kkamjiDue}장` : ""}`}
-        className={`relative flex items-center px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-amber-200 bg-amber-50"}`}
+        className={`relative flex items-center px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-slate-200 bg-white"}`}
       >
         <span className="text-left leading-tight whitespace-nowrap">
           <span className="flex items-center gap-1 text-xs font-semibold text-amber-800"><Hammer size={12} />깜지</span>
@@ -432,7 +432,7 @@ const AlchanHeader = memo(
             <button
               onClick={() => navigate("/my-profile")}
               aria-label={`내 레벨 ${levelInfo?.level || 1}`}
-              className="h-11 px-2 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold bg-violet-100 text-violet-800"
+              className="h-11 px-2 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold bg-slate-100 text-slate-800"
             >
               <span aria-hidden="true">{levelInfo?.icon || "🌟"}</span>
               Lv.{levelInfo?.level || 1}
@@ -485,11 +485,11 @@ const AlchanHeader = memo(
             <button
               onClick={() => navigate("/my-profile")}
               aria-label={`내 레벨 ${levelInfo?.level || 1} ${levelInfo?.title || ""}`}
-              className="flex items-center gap-2 px-3 h-11 rounded-xl cursor-pointer bg-violet-100 hover:bg-violet-200 shrink-0"
+              className="flex items-center gap-2 px-3 h-11 rounded-xl cursor-pointer bg-slate-100 hover:bg-slate-200 shrink-0"
             >
               <span aria-hidden="true" className="text-base">{levelInfo?.icon || "🌟"}</span>
               <span className="text-left leading-tight whitespace-nowrap">
-                <span className="block text-[13px] font-bold text-violet-800">Lv.{levelInfo?.level || 1}</span>
+                <span className="block text-[13px] font-bold text-slate-900">Lv.{levelInfo?.level || 1}</span>
                 <span className="hidden xl:block text-xs font-semibold text-slate-700">{levelInfo?.title || "새싹"}</span>
               </span>
               {bestAchievement && <span aria-hidden="true">{bestAchievement.icon}</span>}
@@ -653,7 +653,7 @@ const AlchanHeader = memo(
               <button
                 onClick={saveNickname}
                 disabled={isLoading}
-                className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500/30 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-50"
+                className="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500/30 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-50"
               >
                 {isLoading ? "저장 중..." : "저장"}
               </button>
@@ -723,7 +723,7 @@ const AlchanHeader = memo(
               <button
                 onClick={savePassword}
                 disabled={isLoading || passwordSuccess}
-                className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500/30 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-50"
+                className="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500/30 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-50"
               >
                 {isLoading ? "변경 중..." : "변경"}
               </button>
@@ -785,7 +785,7 @@ const AlchanHeader = memo(
               <button
                 onClick={saveClassCode}
                 disabled={isLoading}
-                className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500/30 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-50"
+                className="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500/30 hover:from-indigo-700 hover:to-violet-700 transition-all disabled:opacity-50"
               >
                 {isLoading ? "저장 중..." : "저장"}
               </button>
@@ -861,7 +861,7 @@ const AlchanHeader = memo(
               <button
                 onClick={confirmDeleteAccount}
                 disabled={isLoading}
-                className="flex-1 py-3 bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-rose-500/30 hover:from-rose-700 hover:to-red-700 transition-all disabled:opacity-50"
+                className="flex-1 py-3 bg-rose-600 text-white rounded-xl text-sm font-semibold shadow-lg shadow-rose-500/30 hover:from-rose-700 hover:to-red-700 transition-all disabled:opacity-50"
               >
                 {isLoading ? "삭제 중..." : "계정 삭제"}
               </button>

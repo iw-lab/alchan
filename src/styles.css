@@ -134,30 +134,6 @@ h2, h3 {
 }
 
 /* 구매 버튼 - Cyberpunk Style */
-.buy-button {
-  padding: 0.5rem 1rem;
-  font-size: 0.85rem;
-  border: 1px solid rgba(16, 185, 129, 0.5);
-  border-radius: 6px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(16, 185, 129, 0.1));
-  color: #34d399;
-}
-
-.buy-button:hover:not(:disabled) {
-  background: rgba(16, 185, 129, 0.4);
-  box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
-}
-
-.buy-button:disabled {
-  background: rgba(75, 85, 99, 0.3);
-  border-color: rgba(75, 85, 99, 0.5);
-  color: #64748b;
-  cursor: not-allowed;
-  opacity: 0.7;
-}
 
 /* Empty state */
 .empty-message {
@@ -173,31 +149,6 @@ h2, h3 {
 /* === 관리자 관련 스타일 === */
 
 /* 관리자 패널 토글 버튼 - Cyberpunk Style */
-.admin-toggle-button {
-  position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
-  background: linear-gradient(135deg, var(--border-accent), var(--accent-bg));
-  color: var(--accent);
-  padding: 0.6rem 1.2rem;
-  border: 1px solid rgba(139, 92, 246, 0.5);
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 8px var(--bg-input);
-  z-index: 10;
-}
-
-.admin-toggle-button:hover {
-  background: rgba(139, 92, 246, 0.4);
-  box-shadow: 0 4px 15px var(--border-accent);
-}
-
-.admin-toggle-button:active {
-  transform: scale(0.98);
-}
 
 /* Admin Panel */
 .admin-panel {
@@ -257,69 +208,10 @@ h2, h3 {
 }
 
 /* 아이콘 선택 드롭다운 - Cyberpunk Style */
-.admin-panel .icon-select {
-  display: block;
-  width: 100%;
-  padding: 0.7rem 1rem;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: #1e293b;
-  background: var(--bg-input);
-  background-clip: padding-box;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  box-sizing: border-box;
-  font-family: inherit;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 16px 12px;
-}
-
-.admin-panel .icon-select:focus {
-  border-color: var(--accent);
-  outline: 0;
-  box-shadow: 0 0 0 2px var(--accent-light);
-}
 
 /* 관리자 폼 버튼 그룹 */
-.admin-form-buttons {
-  display: flex;
-  gap: 0.5rem;
-  /* 버튼 사이 간격 */
-  margin-top: 1rem;
-  /* 위 요소와의 간격 */
-}
 
 /* 관리자 액션(추가/수정) 버튼 - Cyberpunk Style */
-.admin-action-button {
-  font-weight: 600;
-  color: var(--accent);
-  text-align: center;
-  vertical-align: middle;
-  cursor: pointer;
-  user-select: none;
-  background: linear-gradient(135deg, var(--border-accent), var(--accent-bg));
-  border: 1px solid rgba(139, 92, 246, 0.5);
-  padding: 0.7rem 1.4rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-}
-
-.admin-action-button:hover {
-  color: #7c3aed;
-  background: rgba(139, 92, 246, 0.15);
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.2);
-}
-
-.admin-action-button:focus {
-  outline: 0;
-  box-shadow: 0 0 0 2px var(--border-accent);
-}
 
 /* 관리자 취소 버튼 - Cyberpunk Style */
 .admin-cancel-button {
@@ -346,7 +238,7 @@ h2, h3 {
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;
   border: 1px solid rgba(251, 191, 36, 0.5);
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(251, 191, 36, 0.1));
+  background: rgba(251, 191, 36, 0.2);
   color: #fbbf24;
   border-radius: 6px;
   cursor: pointer;
@@ -379,17 +271,6 @@ h2, h3 {
     font-size: 1.05rem;
   }
 
-  .buy-button {
-    font-size: 0.95rem;
-    padding: 0.5rem 1rem;
-  }
-
-  .admin-toggle-button {
-    font-size: 0.95rem;
-    padding: 0.6rem 1.2rem;
-  }
-
-  .admin-action-button,
   .admin-cancel-button {
     font-size: 1rem;
     padding: 0.7rem 1.4rem;
@@ -450,7 +331,6 @@ h2, h3 {
     font-size: 0.9rem;
   }
 
-  .buy-button,
   .edit-item-button {
     padding: 0.5rem 0.7rem;
     font-size: 0.8rem;
@@ -458,21 +338,11 @@ h2, h3 {
   }
 
   /* 관리자 패널 모바일 */
-  .admin-toggle-button {
-    position: static;
-    width: 100%;
-    margin-bottom: 1rem;
-  }
 
   .admin-panel {
     padding: 1rem;
   }
 
-  .admin-form-buttons {
-    flex-direction: column;
-  }
-
-  .admin-action-button,
   .admin-cancel-button {
     width: 100%;
     text-align: center;
@@ -513,33 +383,7 @@ h2, h3 {
     0 0 20px var(--border-accent);
 }
 
-.neon-text-purple {
-  color: var(--accent);
-  text-shadow:
-    0 0 5px rgba(139, 92, 246, 0.5),
-    0 0 10px var(--border-accent),
-    0 0 20px var(--accent-light);
-}
-
 /* Cyberpunk Card Glow */
-.cyber-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-accent);
-  border-radius: 12px;
-  box-shadow:
-    0 4px 15px var(--bg-input),
-    inset 0 0 20px rgba(99, 102, 241, 0.02);
-  backdrop-filter: blur(10px);
-  transition: all 0.3s ease;
-}
-
-.cyber-card:hover {
-  border-color: var(--accent);
-  box-shadow:
-    0 8px 25px rgba(0, 0, 0, 0.4),
-    0 0 20px var(--border-primary),
-    inset 0 0 30px rgba(99, 102, 241, 0.03);
-}
 
 /* Pulse Animation for Active States */
 @keyframes cyber-pulse {
@@ -551,48 +395,9 @@ h2, h3 {
   }
 }
 
-.cyber-pulse {
-  animation: cyber-pulse 2s infinite ease-in-out;
-}
-
 /* Scanline Effect Overlay */
-.scanlines::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.1) 0px,
-    rgba(0, 0, 0, 0.1) 1px,
-    transparent 1px,
-    transparent 2px
-  );
-  pointer-events: none;
-  z-index: 1;
-}
 
 /* Gradient Border Effect */
-.gradient-border {
-  position: relative;
-  background: var(--bg-card);
-  border-radius: 12px;
-}
-
-.gradient-border::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  right: -1px;
-  bottom: -1px;
-  background: linear-gradient(135deg, var(--accent), var(--accent), var(--accent));
-  border-radius: 12px;
-  z-index: -1;
-  opacity: 0.3;
-}
 
 /* NOTE: Scrollbar, ::selection, :focus-visible, link, table, form input, and
    ::placeholder styles are defined in index.css to avoid duplication. */

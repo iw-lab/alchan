@@ -248,7 +248,7 @@ export default function AvatarShop() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="w-8 h-8 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -258,8 +258,8 @@ export default function AvatarShop() {
       {/* 헤더 */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30 flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-purple-500" />
+          <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-500/30 flex items-center justify-center">
+            <Sparkles className="w-5 h-5 text-indigo-500" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">아바타 상점</h1>
@@ -272,14 +272,14 @@ export default function AvatarShop() {
       </div>
 
       {/* 미리보기 + 장착 슬롯 (sticky — 스크롤해도 항상 보임) */}
-      <div className="sticky top-2 z-30 bg-gradient-to-br from-purple-50 to-pink-50 border border-purple-200 rounded-2xl p-5 flex flex-col md:flex-row items-center gap-5 shadow-md">
+      <div className="sticky top-2 z-30 bg-slate-50 border border-indigo-200 rounded-2xl p-5 flex flex-col md:flex-row items-center gap-5 shadow-md">
         <div className="flex-shrink-0 relative">
           <Avatar
             size={200}
             shopOverlays={equippedOverlays}
           />
           {previewItem && (
-            <div className="absolute -top-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-purple-600 text-white text-xs font-bold shadow-lg whitespace-nowrap z-50 animate-pulse">
+            <div className="absolute -top-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold shadow-lg whitespace-nowrap z-50 animate-pulse">
               👁️ 미리보기: {previewItem.name}
             </div>
           )}
@@ -475,7 +475,7 @@ export default function AvatarShop() {
                           e.stopPropagation();
                           openPriceEditor(item);
                         }}
-                        className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-purple-600"
+                        className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-indigo-600"
                         title="가격 수정 (관리자)"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -494,7 +494,7 @@ export default function AvatarShop() {
                     ) : (
                       <button
                         onClick={(e) => { e.stopPropagation(); handleEquip(item); }}
-                        className="w-full py-2 rounded-lg bg-purple-500 hover:bg-purple-600 text-white text-xs font-bold"
+                        className="w-full py-2 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold"
                       >
                         착용하기
                       </button>
@@ -531,16 +531,16 @@ export default function AvatarShop() {
       {/* 관리자 가격 수정 모달 */}
       {editingPrice && (
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4"
           onClick={() => !savingPrice && setEditingPrice(null)}
         >
           <div
             className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 bg-gradient-to-r from-purple-100 to-pink-100 border-b border-purple-200">
+            <div className="px-5 py-4 bg-slate-50 border-b border-indigo-200">
               <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                <Edit3 className="w-5 h-5 text-purple-600" />
+                <Edit3 className="w-5 h-5 text-indigo-600" />
                 가격 수정 (학급 전용)
               </h2>
               <p className="text-xs text-slate-600 mt-1">{editingPrice.baseName}</p>
@@ -571,7 +571,7 @@ export default function AvatarShop() {
                   value={newPriceInput}
                   onChange={(e) => setNewPriceInput(e.target.value)}
                   min="0"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-lg font-bold focus:border-purple-500 focus:outline-none"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-lg font-bold focus:border-indigo-500 focus:outline-none"
                   placeholder="0"
                 />
                 <p className="text-xs text-slate-400 mt-1.5">
@@ -599,7 +599,7 @@ export default function AvatarShop() {
                 <button
                   onClick={savePriceEdit}
                   disabled={savingPrice}
-                  className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold disabled:opacity-50"
                 >
                   {savingPrice ? "저장 중..." : "저장"}
                 </button>

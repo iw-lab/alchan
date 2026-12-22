@@ -49,7 +49,8 @@ export default function ToastHost() {
       if (ms == null) continue;
       timers.current.set(
         t.id,
-        setTimeout(() => dismiss(t.id), ms),
+        // 여러 줄짜리 소식은 읽을 시간을 더 준다(최대 12초).
+        setTimeout(() => dismiss(t.id), Math.max(ms, Math.min(12000, t.message.length * 70))),
       );
     }
   }, [toasts]);
@@ -73,7 +74,8 @@ export default function ToastHost() {
       /* 확인창(2147483647) 바로 아래. 확인창은 답을 받아야 하므로 토스트에 가리면 안 되고,
          토스트는 그 밖의 모든 것보다 위여야 한다(같은 이유 — Police.css 의 전역
          `.modal-container{1000000!important}` 등에 가려 알림이 안 보였다). */
-      className="pointer-events-none fixed inset-x-0 top-4 z-[2147483646] flex flex-col items-center gap-2 px-4"
+      /* top = 머리줄(4rem) 아래. 위에 붙이면 머리줄의 송금·쿠폰 버튼을 덮어 누를 수 없다. */
+      className="pointer-events-none fixed inset-x-0 top-[4.5rem] z-[2147483646] flex flex-col items-center gap-2 px-4"
       data-testid="toast-host"
     >
       {toasts.map((t) => (

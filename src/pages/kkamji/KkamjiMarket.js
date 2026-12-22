@@ -96,7 +96,7 @@ export default function KkamjiMarket({ state, reload }) {
     <div className="grid gap-4" data-testid="kkamji-market">
       {isTeacher && (
         <>
-          <section className={`${card} bg-gradient-to-br from-amber-50 to-white`}>
+          <section className={`${card} bg-white`}>
             <div className="text-sm font-bold text-slate-600">🏛️ 정부 깜지</div>
             <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-gov">{mine}장</div>
             <p className="mt-1 break-keep text-sm text-slate-600">
@@ -108,7 +108,7 @@ export default function KkamjiMarket({ state, reload }) {
       )}
       {!isTeacher && (
         <>
-          <section className={`${card} bg-gradient-to-br from-amber-50 to-white`}>
+          <section className={`${card} bg-white`}>
             <div className="text-sm font-bold text-slate-600">⛏️ 내 깜지코인</div>
             <div className="mt-1 text-3xl font-extrabold text-slate-900" data-testid="kkamji-mine">{mine}장</div>
             <p className="mt-1 text-sm text-slate-600">

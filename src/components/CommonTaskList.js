@@ -7,7 +7,6 @@ export default function CommonTaskList({
   isAdmin,
   onEditTask,
   onDeleteTask,
-  onEarnCoupon,
   onRequestApproval,
 }) {
   // tasks가 배열이 아니거나 비어있는 경우 표시할 내용
@@ -36,7 +35,6 @@ export default function CommonTaskList({
           key={task.id}
           task={task}
           taskId={task.id}
-          onEarnCoupon={onEarnCoupon}
           onRequestApproval={onRequestApproval}
           onEditTask={onEditTask}
           onDeleteTask={onDeleteTask}

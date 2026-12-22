@@ -242,7 +242,7 @@ export default function WelcomePopup() {
               width: "100%",
               padding: "12px 0",
               borderRadius: 12,
-              background: "#6366f1",
+              background: "#4f46e5",
               color: "#ffffff",
               fontSize: 15,
               fontWeight: 700,

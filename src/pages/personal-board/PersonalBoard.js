@@ -50,7 +50,7 @@ const Avatar = ({ name, teacher, size = 34 }) => (
       height: size,
       minWidth: size,
       borderRadius: "50%",
-      background: teacher ? "linear-gradient(135deg,#f59e0b,#d97706)" : colorOf(name),
+      background: teacher ? "#f59e0b" : colorOf(name),
       color: "#fff",
       display: "inline-flex",
       alignItems: "center",
@@ -490,7 +490,7 @@ const PersonalBoard = () => {
 
   // ── 헤더 배너 ─────────────────────────
   const Header = ({ subtitle }) => (
-    <div style={{ background: "linear-gradient(135deg,#6366f1 0%,#8b5cf6 100%)", borderRadius: 18, padding: "18px 22px", color: "#fff", marginBottom: 18, boxShadow: "0 8px 24px -10px rgba(99,102,241,0.6)" }}>
+    <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: "14px 18px", color: "#0f172a", marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: "1.6rem" }}>🧱</span>
         <span style={{ fontSize: "1.35rem", fontWeight: 800 }}>담벼락</span>
@@ -511,7 +511,7 @@ const PersonalBoard = () => {
   const renderPosts = () => (
     <>
       {canWritePost && (
-        <div style={{ ...CARD, padding: 16, marginBottom: 16, background: "linear-gradient(180deg,#fafbff,#ffffff)" }}>
+        <div style={{ ...CARD, padding: 16, marginBottom: 16, background: "#fafbff" }}>
           <textarea
             value={newPost}
             onChange={(e) => { setNewPost(e.target.value); autoGrow(e.target); }}
@@ -526,7 +526,7 @@ const PersonalBoard = () => {
             <button
               onClick={handleSubmitPost}
               disabled={submitting || !newPost.trim()}
-              style={{ background: "linear-gradient(135deg,#6366f1,#7c3aed)", color: "#fff", border: "none", borderRadius: 10, padding: "9px 20px", fontWeight: 700, cursor: "pointer", opacity: submitting || !newPost.trim() ? 0.5 : 1 }}
+              style={{ background: "#4f46e5", color: "#fff", border: "none", borderRadius: 10, padding: "9px 20px", fontWeight: 700, cursor: "pointer", opacity: submitting || !newPost.trim() ? 0.5 : 1 }}
             >
               {submitting ? "올리는 중…" : "담벼락에 올리기"}
             </button>
@@ -575,7 +575,7 @@ const PersonalBoard = () => {
                   <button
                     onClick={() => handleSaveEdit(post)}
                     disabled={savingEdit || !editDraft.trim()}
-                    style={{ background: "linear-gradient(135deg,#6366f1,#7c3aed)", color: "#fff", border: "none", borderRadius: 10, padding: "7px 16px", fontWeight: 700, cursor: "pointer", opacity: savingEdit || !editDraft.trim() ? 0.5 : 1 }}
+                    style={{ background: "#4f46e5", color: "#fff", border: "none", borderRadius: 10, padding: "7px 16px", fontWeight: 700, cursor: "pointer", opacity: savingEdit || !editDraft.trim() ? 0.5 : 1 }}
                   >
                     {savingEdit ? "저장 중…" : "수정 완료"}
                   </button>
@@ -624,7 +624,7 @@ const PersonalBoard = () => {
                     maxLength={1000}
                     style={{ flex: 1, border: "1px solid #e2e8f0", borderRadius: 10, padding: "8px 12px", fontSize: "0.85rem", outline: "none", boxSizing: "border-box" }}
                   />
-                  <button onClick={() => handleSubmitComment(post.id)} disabled={!(commentDrafts[post.id] || "").trim()} style={{ background: "#6366f1", color: "#fff", border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, cursor: "pointer", opacity: (commentDrafts[post.id] || "").trim() ? 1 : 0.5 }}>등록</button>
+                  <button onClick={() => handleSubmitComment(post.id)} disabled={!(commentDrafts[post.id] || "").trim()} style={{ background: "#4f46e5", color: "#fff", border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, cursor: "pointer", opacity: (commentDrafts[post.id] || "").trim() ? 1 : 0.5 }}>등록</button>
                 </div>
               )}
             </div>

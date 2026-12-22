@@ -58,7 +58,6 @@ import PolicyChangeNotice from "./PolicyChangeNotice";
 import KkamjiDueBanner from "./KkamjiDueBanner";
 import { EconomicEventProvider } from "../hooks/useActiveEconomicEvent";
 const EconomicEventPopup = lazyWithRetry(() => import("./EconomicEventPopup"));
-const NewBillPopup = lazyWithRetry(() => import("./NewBillPopup"));
 const VoteReminderBanner = lazyWithRetry(() =>
   import("./VoteReminderBanner"),
 );
@@ -1027,11 +1026,6 @@ export default function AlchanLayout() {
         {/* 🔥 경제 이벤트 팝업 (학생/모든 유저) */}
         <Suspense fallback={null}>
           <EconomicEventPopup />
-        </Suspense>
-
-        {/* 🏛️ 새 법안 제안 팝업 (투표 미참여 학생) */}
-        <Suspense fallback={null}>
-          <NewBillPopup />
         </Suspense>
 
         {/* 📱 iOS 홈화면 설치 안내 */}

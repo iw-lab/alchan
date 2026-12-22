@@ -11,7 +11,8 @@ import { getIsIdle } from "../utils/idleManager";
 // 🔥 [비용 최적화] 60초 → 5분. 제한 상태(순자산 마이너스/미상환 대출)는 천천히 변하고,
 // 현금·쿠폰 변경은 아래 useEffect deps로 즉시 재평가되므로 5분 폴링으로 충분하다.
 // 또한 탭 숨김/무조작 시엔 폴링을 건너뛴다(방치된 탭의 야간 읽기 차단).
-const POLL_MS = 5 * 60 * 1000;
+// 💰 [2026-12-22] 5 → 15분. 자산 캐시도 5분이라 폴링이 거의 매번 전부 다시 읽었다. 대출·상환은 화면을 옮기거나 현금이 바뀌면 바로 다시 본다.
+const POLL_MS = 15 * 60 * 1000;
 
 export default function FinancialRestrictionBanner() {
   const { userDoc } = useAuth();
@@ -98,7 +99,7 @@ export default function FinancialRestrictionBanner() {
       </div>
       <button
         onClick={goBanking}
-        className="flex-shrink-0 px-3 min-h-[40px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold whitespace-nowrap"
+        className="flex-shrink-0 px-3 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 text-[13px] font-bold whitespace-nowrap"
       >
         은행으로 가기
       </button>

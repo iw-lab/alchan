@@ -10,7 +10,6 @@ const JobList = memo(function JobList({
   onAddTask, // 해당 직업에 할일 추가 핸들러 (관리자 모드)
   onEditTask, // 할일 수정 핸들러
   onDeleteTask, // 할일 삭제 핸들러
-  onEarnCoupon, // 쿠폰 획득 핸들러
   onRequestApproval, // 승인 요청 핸들러
   addJobTaskButtonStyle, // Dashboard에서 전달받는 버튼 스타일 <-- 스타일 prop 추가
 }) {
@@ -36,7 +35,7 @@ const JobList = memo(function JobList({
       <div
         className="job-header-container flex justify-between items-center"
         style={{
-          background: "linear-gradient(135deg, #4338ca 0%, #6366f1 100%)",
+          background: "#4338ca",
           padding: isMobile ? "12px 14px" : "14px 18px",
           borderBottom: "none",
         }}
@@ -98,7 +97,6 @@ const JobList = memo(function JobList({
               task={task}
               taskId={task.id}
               jobId={job.id}
-              onEarnCoupon={onEarnCoupon}
               onRequestApproval={onRequestApproval}
               onEditTask={onEditTask}
               onDeleteTask={onDeleteTask}

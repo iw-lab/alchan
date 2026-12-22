@@ -21,7 +21,7 @@ export const PageHeader = ({
   className = "",
 }) => (
   <section
-    className={`bg-white backdrop-blur-sm rounded-lg px-3 py-1.5 md:px-4 md:py-2 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-1.5 md:gap-2 mb-2 md:mb-3 ${className}`}
+    className={`bg-white rounded-lg px-3 py-1.5 md:px-4 md:py-2 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-1.5 md:gap-2 mb-2 md:mb-3 ${className}`}
   >
     <div className="flex items-center gap-3">
       {backButton}
@@ -107,15 +107,15 @@ export const ActionButton = ({
       "btn-gradient text-white",
     secondary: "btn-glass",
     outline:
-      "bg-white/60 text-slate-700 ring-1 ring-slate-300 hover:bg-white hover:ring-indigo-400",
+      "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 hover:ring-indigo-400",
     "outline-green":
       "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300 hover:bg-emerald-100 hover:ring-emerald-500",
     "outline-red":
       "bg-rose-50 text-rose-700 ring-1 ring-rose-300 hover:bg-rose-100 hover:ring-rose-500",
     danger:
-      "bg-rose-500 text-white hover:bg-rose-600 shadow-md shadow-rose-500/30",
+      "bg-rose-500 text-white hover:bg-rose-600",
     success:
-      "bg-emerald-600 text-white hover:bg-emerald-700 shadow-md shadow-emerald-500/30",
+      "bg-emerald-600 text-white hover:bg-emerald-700",
     ghost: "text-slate-600 hover:bg-white/60 hover:text-indigo-700",
     indigo: "bg-indigo-100 text-indigo-700 hover:bg-indigo-200",
   };

@@ -72,7 +72,7 @@ export default function NicknameSetupPopup() {
 
   return (
     <div
-      className="fixed inset-0 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm z-[10000] overflow-y-auto"
+      className="fixed inset-0 flex items-center justify-center p-4 bg-black/50 z-[10000] overflow-y-auto"
       style={{ animation: "fadeIn 0.3s ease-out" }}
     >
       <div

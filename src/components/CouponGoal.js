@@ -124,8 +124,8 @@ export default function CouponGoal({
               width: 40,
               height: 40,
               background: goalAchieved
-                ? "linear-gradient(135deg, #d1fae5, #a7f3d0)"
-                : "linear-gradient(135deg, #e0e7ff, #c7d2fe)",
+                ? "#d1fae5"
+                : "#e0e7ff",
               color: goalAchieved ? "#059669" : "#4f46e5",
             }}
           >
@@ -144,7 +144,7 @@ export default function CouponGoal({
             <span
               className="text-white px-3 py-1.5 rounded-2xl text-sm font-bold inline-flex items-center gap-1.5"
               style={{
-                background: "linear-gradient(135deg, #059669, #047857)",
+                background: "#059669",
                 boxShadow: "0 2px 8px rgba(16, 185, 129, 0.4)",
                 animation: "couponPulse 2s infinite",
               }}
@@ -164,8 +164,8 @@ export default function CouponGoal({
               className="text-white border-none rounded-xl px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
               style={{
                 background: goalAchieved
-                  ? "linear-gradient(135deg, #f59e0b, #ef4444)"
-                  : "linear-gradient(135deg, #64748b, #475569)",
+                  ? "#f59e0b"
+                  : "#64748b",
                 boxShadow: goalAchieved ? "0 2px 10px rgba(245,158,11,0.45)" : "none",
                 cursor: "pointer",
                 animation: goalAchieved ? "couponPulse 2s infinite" : "none",
@@ -182,7 +182,7 @@ export default function CouponGoal({
               style={{
                 background: isSettingNewGoal
                   ? "#9ca3af"
-                  : "linear-gradient(135deg, #6366f1, #4f46e5)",
+                  : "#6366f1",
                 boxShadow: isSettingNewGoal
                   ? "none"
                   : "0 2px 8px rgba(99,102,241,0.35)",
@@ -215,9 +215,7 @@ export default function CouponGoal({
       <div
         className="rounded-2xl p-5 mb-5"
         style={{
-          background: "linear-gradient(135deg, rgba(255,255,255,0.6) 0%, rgba(238,242,255,0.55) 100%)",
-          backdropFilter: "blur(14px) saturate(160%)",
-          WebkitBackdropFilter: "blur(14px) saturate(160%)",
+          background: "rgba(255,255,255,0.6)",
           border: "1px solid rgba(199,210,254,0.5)",
         }}
       >
@@ -268,8 +266,8 @@ export default function CouponGoal({
                 height: "100%",
                 width: `${goalPercentage}%`,
                 background: goalAchieved
-                  ? "linear-gradient(90deg, #047857 0%, #059669 100%)"
-                  : "linear-gradient(90deg, #3730a3 0%, #4f46e5 100%)",
+                  ? "#047857"
+                  : "#3730a3",
                 borderRadius: 14,
                 transition: "width 0.8s ease",
                 position: "relative",
@@ -410,7 +408,7 @@ export default function CouponGoal({
               width: 90,
               height: 90,
               background:
-                "linear-gradient(135deg, rgba(251, 191, 36, 0.12) 0%, rgba(245, 158, 11, 0.12) 100%)",
+                "rgba(251, 191, 36, 0.12)",
               border: "2px solid rgba(251, 191, 36, 0.35)",
             }}
           >
@@ -444,7 +442,7 @@ export default function CouponGoal({
           onClick={() => setShowDonateModal(true)}
           className="border-none rounded-xl py-3.5 px-2 cursor-pointer flex flex-col justify-center items-center gap-1.5 transition-all"
           style={{
-            background: "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)",
+            background: "#4f46e5",
             boxShadow: "0 4px 12px rgba(99, 102, 241, 0.35)",
           }}
         >
@@ -454,35 +452,26 @@ export default function CouponGoal({
 
         <button
           onClick={() => setShowSellCouponModal(true)}
-          className="border-none rounded-xl py-3.5 px-2 cursor-pointer flex flex-col justify-center items-center gap-1.5 transition-all"
-          style={{
-            background: "linear-gradient(135deg, #f87171 0%, #ef4444 100%)",
-            boxShadow: "0 4px 12px rgba(239, 68, 68, 0.35)",
-          }}
+          className="rounded-xl py-3.5 px-2 cursor-pointer flex flex-col justify-center items-center gap-1.5 transition-all"
+          style={{ background: "#fff", border: "1px solid #cbd5e1" }}
         >
-          <Banknote size={24} className="text-white" strokeWidth={2.2} />
-          <span className="text-white text-sm font-bold">쿠폰 판매</span>
+          <Banknote size={24} className="text-slate-800" strokeWidth={2.2} />
+          <span className="text-slate-800 text-sm font-bold">쿠폰 판매</span>
         </button>
 
         <button
           onClick={() => setShowGiftCouponModal(true)}
-          className="border-none rounded-xl py-3.5 px-2 cursor-pointer flex flex-col justify-center items-center gap-1.5 transition-all"
-          style={{
-            background: "linear-gradient(135deg, #10b981 0%, #047857 100%)",
-            boxShadow: "0 4px 12px rgba(16, 185, 129, 0.35)",
-          }}
+          className="rounded-xl py-3.5 px-2 cursor-pointer flex flex-col justify-center items-center gap-1.5 transition-all"
+          style={{ background: "#fff", border: "1px solid #cbd5e1" }}
         >
-          <Gift size={24} className="text-white" strokeWidth={2.2} />
-          <span className="text-white text-sm font-bold">쿠폰 선물</span>
+          <Gift size={24} className="text-slate-800" strokeWidth={2.2} />
+          <span className="text-slate-800 text-sm font-bold">쿠폰 선물</span>
         </button>
 
         <button
           onClick={() => setShowDonationHistoryModal(true)}
           className="rounded-xl py-3.5 px-2 cursor-pointer flex flex-col justify-center items-center gap-1.5 transition-all"
-          style={{
-            background: "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)",
-            border: "1px solid #94a3b8",
-          }}
+          style={{ background: "#fff", border: "1px solid #cbd5e1" }}
         >
           <ClipboardList size={24} style={{ color: "#475569" }} strokeWidth={2.2} />
           <span className="text-sm font-bold" style={{ color: "#475569" }}>

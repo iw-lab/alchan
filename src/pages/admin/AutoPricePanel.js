@@ -68,7 +68,7 @@ export default function AutoPricePanel({ styles }) {
   return (
     <div style={{ ...styles.card, marginBottom: "20px" }} data-testid="auto-price">
       <div style={styles.header}>
-        <div style={{ ...styles.headerIcon, background: "linear-gradient(135deg, #6366f1 0%, #0ea5e9 100%)" }}>
+        <div style={{ ...styles.headerIcon, background: "#4f46e5" }}>
           <Gauge size={22} strokeWidth={2.2} />
         </div>
         <div>

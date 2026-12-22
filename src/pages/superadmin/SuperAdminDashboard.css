@@ -37,7 +37,7 @@
 .access-denied button {
   margin-top: 16px;
   padding: 12px 24px;
-  background: linear-gradient(135deg, #667eea, #764ba2);
+  background: #667eea;
   color: white;
   border: none;
   border-radius: 12px;
@@ -144,7 +144,7 @@
 }
 
 .sad-tab.active {
-  background: linear-gradient(135deg, #667eea, #764ba2);
+  background: #667eea;
   color: white;
 }
 
@@ -436,7 +436,7 @@
   width: 56px;
   height: 56px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #667eea, #764ba2);
+  background: #667eea;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -482,7 +482,7 @@
   align-items: center;
   gap: 6px;
   padding: 10px 16px;
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  background: #22c55e;
   border: none;
   border-radius: 10px;
   color: white;
@@ -498,7 +498,7 @@
 }
 
 .view-btn {
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  background: #3b82f6;
 }
 
 .view-btn:hover {

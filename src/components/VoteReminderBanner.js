@@ -127,7 +127,7 @@ export default function VoteReminderBanner() {
           e.stopPropagation();
           navigate("/national-assembly");
         }}
-        className="flex-shrink-0 px-3 min-h-[40px] rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap"
+        className="flex-shrink-0 px-3 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 text-[13px] font-bold whitespace-nowrap"
       >
         투표하러 가기
       </button>

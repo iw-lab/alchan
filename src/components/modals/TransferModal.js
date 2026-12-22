@@ -142,7 +142,7 @@ const TransferModal = memo(function TransferModal({
               type="submit"
               className="px-5 py-2.5 rounded-lg border-0 text-sm font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
               style={{
-                background: "#6366f1",
+                background: "#4f46e5",
                 color: "#ffffff",
                 fontWeight: 700,
               }}

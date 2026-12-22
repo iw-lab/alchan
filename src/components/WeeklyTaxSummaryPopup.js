@@ -36,7 +36,7 @@ export default function WeeklyTaxSummaryPopup({ userDoc, userId }) {
   return (
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-5 animate-fadeIn"
-      style={{ background: "rgba(15, 23, 42, 0.55)", backdropFilter: "blur(6px)" }}
+      style={{ background: "rgba(15, 23, 42, 0.55)", }}
       onClick={handleClose}
     >
       <div
@@ -49,8 +49,8 @@ export default function WeeklyTaxSummaryPopup({ userDoc, userId }) {
           className="px-6 py-5 border-b"
           style={{
             background: isTaxFree
-              ? "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)"
-              : "linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)",
+              ? "#ecfdf5"
+              : "#fef3c7",
             borderColor: "#e2e8f0",
           }}
         >
@@ -154,7 +154,7 @@ export default function WeeklyTaxSummaryPopup({ userDoc, userId }) {
             disabled={closing}
             className="w-full py-3 rounded-xl text-sm font-bold transition disabled:opacity-50"
             style={{
-              background: "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
+              background: "#4f46e5",
               color: "#ffffff",
               boxShadow: "0 4px 14px rgba(99, 102, 241, 0.35)",
             }}

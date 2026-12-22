@@ -8,14 +8,10 @@ import { logger } from "../utils/logger";
 export default function PWAInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showPrompt, setShowPrompt] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
-    // iOS 감지
-    const isIOSDevice =
-      /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    setIsIOS(isIOSDevice);
+    // 아이폰·아이패드 안내는 IOSInstallPrompt 가 맡는다(전에는 두 안내가 2초·3초에 연달아 떴다)
 
     // 이미 설치된 앱인지 확인
     if (window.matchMedia("(display-mode: standalone)").matches) {
@@ -42,14 +38,6 @@ export default function PWAInstallPrompt() {
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-
-    // iOS의 경우 3초 후 수동 안내 표시
-    if (
-      isIOSDevice &&
-      !window.matchMedia("(display-mode: standalone)").matches
-    ) {
-      setTimeout(() => setShowPrompt(true), 3000);
-    }
 
     // 설치 완료 이벤트
     const handleAppInstalled = () => {
@@ -123,24 +111,6 @@ export default function PWAInstallPrompt() {
             </div>
           </div>
 
-          {/* iOS 안내 */}
-          {isIOS ? (
-            <div className="mt-4 p-3 bg-gray-100 rounded-xl border border-indigo-500/10">
-              <p className="text-sm text-slate-700 mb-2 font-medium">
-                iOS에서 설치하기:
-              </p>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                  <Share size={16} className="text-indigo-400" />
-                  <span>1. 하단의 공유 버튼 탭</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-600">
-                  <Plus size={16} className="text-indigo-400" />
-                  <span>2. "홈 화면에 추가" 선택</span>
-                </div>
-              </div>
-            </div>
-          ) : (
             <div className="mt-4 flex gap-2">
               <button
                 onClick={handleDismiss}
@@ -156,7 +126,6 @@ export default function PWAInstallPrompt() {
                 설치하기
               </button>
             </div>
-          )}
         </div>
 
         {/* 하단 정보 */}

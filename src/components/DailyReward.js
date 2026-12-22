@@ -230,18 +230,9 @@ export function DailyRewardBanner({
     <div
       className="rounded-2xl p-5 mb-5"
       style={{
-        background: claimed
-          ? "linear-gradient(135deg, #10b981 0%, #059669 100%)"
-          : isBigReward
-            ? "linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)"
-            : "linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)",
-        boxShadow: claimed
-          ? "0 4px 20px rgba(16, 185, 129, 0.4)"
-          : isBigReward
-            ? "0 4px 20px rgba(245, 158, 11, 0.4)"
-            : "0 4px 20px rgba(139, 92, 246, 0.4)",
+        // 흰 글자가 읽히는(4.5:1 이상) 단색 — 밝은 초록·주황 그라디언트에선 2.8:1 이었다.
+        background: claimed ? "#047857" : isBigReward ? "#b45309" : "#4f46e5",
         animation: "slideDown 0.3s ease-out",
-        border: "2px solid rgba(255,255,255,0.2)",
       }}
     >
       {!claimed ? (
@@ -269,7 +260,7 @@ export function DailyRewardBanner({
                     {nextDay}일차 출석 보상
                   </div>
                   {nextDay >= 10 && (
-                    <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.8)" }}>
+                    <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.95)" }}>
                       🔥 {nextDay}일 연속 출석 중!
                     </div>
                   )}
@@ -285,7 +276,7 @@ export function DailyRewardBanner({
               className="border-none py-3.5 px-7 rounded-xl text-base font-bold cursor-pointer transition-all whitespace-nowrap disabled:opacity-70 disabled:cursor-wait"
               style={{
                 background: "rgba(255,255,255,0.95)",
-                color: isBigReward ? "#ea580c" : "#6366f1",
+                color: isBigReward ? "#b45309" : "#4f46e5",
                 boxShadow: "0 4px 15px rgba(0,0,0,0.2)",
               }}
             >
@@ -318,7 +309,7 @@ export function DailyRewardBanner({
                     }}
                   />
                   {(idx === 0 || idx === 4 || idx === 9) && (
-                    <span className="text-[11.5px]" style={{ color: "rgba(255,255,255,0.7)" }}>
+                    <span className="text-[11.5px]" style={{ color: "rgba(255,255,255,0.9)" }}>
                       {idx + 1}일
                     </span>
                   )}
@@ -326,7 +317,7 @@ export function DailyRewardBanner({
               ))}
             </div>
             {nextDay > 10 && (
-              <div className="text-center mt-2 text-xs" style={{ color: "rgba(255,255,255,0.8)" }}>
+              <div className="text-center mt-2 text-xs" style={{ color: "rgba(255,255,255,0.95)" }}>
                 ✨ 10일 이상 연속 출석 시 매일 10만 {getCurrencyUnit()}!
               </div>
             )}

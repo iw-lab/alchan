@@ -439,7 +439,7 @@ const NationalTaxService = ({ classCode }) => {
             className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-bold text-sm transition-all duration-300"
             style={activeTab === tab.id
               ? {
-                  background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(59, 130, 246, 0.1))',
+                  background: 'rgba(99, 102, 241, 0.2)',
                   color: 'rgb(30, 41, 59)',
                   border: '1px solid rgba(99, 102, 241, 0.3)',
                   boxShadow: '0 0 15px rgba(99, 102, 241, 0.15), inset 0 1px 0 rgba(255,255,255,0.1)',
@@ -524,7 +524,7 @@ const NationalTaxService = ({ classCode }) => {
                     disabled={btnDisabled}
                     className="px-5 py-2.5 rounded-lg font-bold text-sm text-slate-800 transition-all duration-300"
                     style={{
-                      background: btnDisabled ? 'rgba(75, 85, 99, 0.3)' : 'linear-gradient(135deg, rgba(163, 230, 53, 0.3), rgba(163, 230, 53, 0.1))',
+                      background: btnDisabled ? 'rgba(75, 85, 99, 0.3)' : 'rgba(163, 230, 53, 0.3)',
                       border: `1px solid ${btnDisabled ? 'rgba(75, 85, 99, 0.5)' : 'rgba(163, 230, 53, 0.4)'}`,
                       color: btnDisabled ? '#64748b' : '#4d7c0f',
                       cursor: btnDisabled ? 'not-allowed' : 'pointer',
@@ -688,7 +688,7 @@ const NationalTaxService = ({ classCode }) => {
               onClick={saveTaxSettings}
               className="mt-5 px-7 py-2.5 rounded-lg font-bold text-sm text-white transition-colors duration-200"
               style={{
-                background: '#6366f1',
+                background: '#4f46e5',
                 color: '#ffffff',
                 border: 'none',
                 fontFamily: 'Rajdhani, sans-serif',
