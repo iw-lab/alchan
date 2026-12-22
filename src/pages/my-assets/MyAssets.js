@@ -22,6 +22,7 @@ import LoginWarning from "../../components/LoginWarning";
 import TransferModal from "../../components/modals/TransferModal";
 import { AlchanLoading } from "../../components/AlchanLayout";
 import { DailyRewardBanner } from "../../components/DailyReward";
+import { Wallet, Send, TrendingUp, PiggyBank, Gift } from "lucide-react";
 
 import { logger } from "../../utils/logger";
 import { mergeLedgerRows } from "../../utils/ledgerDedupe";
@@ -555,15 +556,16 @@ export default function MyAssets() {
 
     return (
       <div className="p-0 bg-transparent mb-6">
-        {/* 보유 현금 - 메인 강조 카드 (glass) */}
-        <div className="glass-card-strong rounded-3xl p-5 sm:p-[30px] mb-4">
-          <div className="mb-2.5">
-            <span className="text-base font-semibold text-slate-600">보유 현금</span>
+        {/* 보유 현금 — 이 화면의 주인공 */}
+        <div className="hero-band rounded-3xl p-5 sm:p-7 mb-4">
+          <div className="mb-2 flex items-center gap-2">
+            <Wallet size={20} aria-hidden="true" />
+            <span className="text-base font-bold">{isTeacherAccount ? "보유 현금 (국고)" : "보유 현금"}</span>
           </div>
           <div className="fit-box mb-4">
             <div
               className="fit-money-xl font-extrabold tracking-tight"
-              style={{ color: displayCash < 0 ? "#dc2626" : "#0f172a" }}
+              style={{ color: displayCash < 0 ? "#fecaca" : "#fff" }}
             >
               {formatKoreanCurrency(displayCash)}
             </div>
@@ -571,9 +573,10 @@ export default function MyAssets() {
           <div className="flex">
             <button
               onClick={() => setShowTransferModal(true)}
-              className="btn-gradient px-7 py-3.5 text-base"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-base font-bold text-indigo-700 shadow-md hover:bg-indigo-50 disabled:opacity-60"
               disabled={assetsLoading || authLoading}
             >
+              <Send size={18} aria-hidden="true" />
               송금하기
             </button>
           </div>
@@ -583,9 +586,10 @@ export default function MyAssets() {
             (기존엔 내역 아래라 스크롤해야 보였다. 2026-07-25 리뷰 C7) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {/* 총 순자산 */}
-          <div className="glass-card rounded-2xl p-4 col-span-2 sm:col-span-1 fit-box">
-            <div className="mb-1">
-              <span className="text-sm font-semibold text-slate-600">총 순자산</span>
+          <div className="tone-tint tone-green rounded-2xl p-4 col-span-2 sm:col-span-1 fit-box">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="tone-chip" aria-hidden="true"><TrendingUp size={18} /></span>
+              <span className="text-sm font-bold" style={{ color: "var(--tone)" }}>총 순자산</span>
             </div>
             <div
               className="fit-money-md font-extrabold tracking-tight"
@@ -593,34 +597,36 @@ export default function MyAssets() {
             >
               {formatKoreanCurrency(Number(totalNetAssets))}
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-tight">
+            <p className="mt-1 text-xs text-slate-600 leading-tight">
               현금+쿠폰+파킹+예적금+부동산-대출
             </p>
           </div>
 
           {/* 파킹통장 */}
-          <div className="glass-card rounded-2xl p-4 fit-box">
-            <div className="mb-1">
-              <span className="text-sm font-semibold text-slate-600">파킹통장</span>
+          <div className="tone-tint tone-sky rounded-2xl p-4 fit-box">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="tone-chip" aria-hidden="true"><PiggyBank size={18} /></span>
+              <span className="text-sm font-bold" style={{ color: "var(--tone)" }}>파킹통장</span>
             </div>
             <div className="fit-money-md font-extrabold tracking-tight text-slate-900">
               {formatKoreanCurrency(Number(parkingBalance))}
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               입출금 및 상품 가입
             </p>
           </div>
 
           {/* 보유 쿠폰 */}
-          <div className="glass-card rounded-2xl p-4 fit-box">
-            <div className="mb-1">
-              <span className="text-sm font-semibold text-slate-600">보유 쿠폰</span>
+          <div className="tone-tint tone-pink rounded-2xl p-4 fit-box">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="tone-chip" aria-hidden="true"><Gift size={18} /></span>
+              <span className="text-sm font-bold" style={{ color: "var(--tone)" }}>보유 쿠폰</span>
             </div>
             <div className="fit-money-md font-extrabold tracking-tight text-slate-900">
               {displayCoupons.toLocaleString()}
               <span className="text-base font-semibold text-slate-600"> 개</span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               1쿠폰 = {Number(couponValue).toLocaleString()}{getCurrencyUnit()}
             </p>
           </div>

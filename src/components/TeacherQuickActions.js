@@ -8,25 +8,25 @@ import { Link } from "react-router-dom";
 import { CheckCircle, Briefcase, Banknote, Target, Users, BarChart3 } from "lucide-react";
 
 export const TEACHER_QUICK_ACTIONS = [
-  { to: "/admin/approvals", label: "할일 승인", icon: CheckCircle },
-  { to: "/admin/money-transfer", label: "돈 보내기/가져오기", icon: Banknote },
-  { to: "/admin/coupon-transfer", label: "쿠폰 보내기/가져오기", icon: Target },
-  { to: "/admin/job-approvals", label: "직업 승인", icon: Briefcase },
-  { to: "/admin/students", label: "학생 목록", icon: Users },
-  { to: "/admin/economy-report", label: "학급 경제 리포트", icon: BarChart3, testId: "dashboard-economy-report" },
+  { to: "/admin/approvals", label: "할일 승인", icon: CheckCircle, tone: "indigo" },
+  { to: "/admin/money-transfer", label: "돈 보내기/가져오기", icon: Banknote, tone: "green" },
+  { to: "/admin/coupon-transfer", label: "쿠폰 보내기/가져오기", icon: Target, tone: "pink" },
+  { to: "/admin/job-approvals", label: "직업 승인", icon: Briefcase, tone: "sky" },
+  { to: "/admin/students", label: "학생 목록", icon: Users, tone: "amber" },
+  { to: "/admin/economy-report", label: "학급 경제 리포트", icon: BarChart3, tone: "violet", testId: "dashboard-economy-report" },
 ];
 
 const TeacherQuickActions = memo(function TeacherQuickActions() {
   return (
     <nav aria-label="선생님 바로가기" data-testid="teacher-quick-actions" className="mb-4 grid grid-cols-3 gap-2 lg:grid-cols-6">
-      {TEACHER_QUICK_ACTIONS.map(({ to, label, icon: Icon, testId }) => (
+      {TEACHER_QUICK_ACTIONS.map(({ to, label, icon: Icon, tone, testId }) => (
         <Link
           key={to}
           to={to}
           data-testid={testId}
-          className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white px-1 py-2 text-center text-sm font-bold leading-tight text-slate-900 transition-colors hover:border-indigo-300 hover:bg-indigo-50"
+          className={`tone-tint tone-${tone} flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2.5 text-center text-sm font-bold leading-tight text-slate-900 transition hover:brightness-95`}
         >
-          <Icon className="h-6 w-6 shrink-0 text-indigo-600" aria-hidden="true" />
+          <span className="tone-chip" aria-hidden="true"><Icon className="h-5 w-5" /></span>
           <span className="break-keep">{label}</span>
         </Link>
       ))}

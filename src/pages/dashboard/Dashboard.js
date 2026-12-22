@@ -2449,13 +2449,13 @@ function Dashboard({ adminTabMode }) {
  <div className="min-h-full w-full">
  {/* 페이지 헤더 - 컴팩트 버전 (관리자 탭 모드가 아닐 때만 표시) */}
  {!adminTabMode && (
- <section className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3">
+ <section className={`flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3 ${viewMode === "list" && !adminModalOpen ? "hero-band rounded-2xl px-5 py-4" : ""}`}>
  <div className="flex items-center gap-2">
  <div className="leading-tight">
- <h2 className="text-xl md:text-2xl font-bold text-slate-900">
+ <h2 className="text-xl md:text-2xl font-bold">
  오늘의 할일
  </h2>
- <p className="text-sm text-slate-600">
+ <p className="text-sm opacity-95">
  {userNickname}님, 오늘도 화이팅!
  </p>
  </div>
@@ -2526,9 +2526,9 @@ function Dashboard({ adminTabMode }) {
  {/* 나의 직업 할일 섹션 */}
  <div className="glass-card rounded-2xl overflow-hidden mb-4">
  {/* 나의 직업 할일 헤더 - 색상 배경 */}
- <div className="px-4 md:px-5 py-3 flex items-center justify-between gap-2 border-b border-slate-200">
+ <div className="tone-indigo px-4 md:px-5 py-3 flex items-center justify-between gap-2 border-b border-indigo-200 bg-indigo-50">
  <div className="flex items-center gap-2">
- <Briefcase className="w-5 h-5 text-indigo-600" />
+ <span className="tone-chip" aria-hidden="true"><Briefcase className="w-5 h-5" /></span>
  <h3 className="text-base md:text-lg font-bold text-slate-900">
  나의 직업 할일
  </h3>
@@ -2591,9 +2591,9 @@ function Dashboard({ adminTabMode }) {
  {/* 공통 할일 섹션 — 직업 할일과 같은 폭의 나란한 카드(예전엔 직업 카드 안에 끼어 두 번 들여써졌다) */}
  <div className="glass-card rounded-2xl overflow-hidden mb-2">
  {/* 공통 할일 헤더 - 색상 배경 */}
- <div className="px-4 md:px-5 py-3 flex items-center justify-between gap-2 border-b border-slate-200">
+ <div className="tone-green px-4 md:px-5 py-3 flex items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50">
  <div className="flex items-center gap-2">
- <ListTodo className="w-5 h-5 text-emerald-700" />
+ <span className="tone-chip" aria-hidden="true"><ListTodo className="w-5 h-5" /></span>
  <h3 className="text-base md:text-lg font-bold text-slate-900">
  공통 할일
  </h3>

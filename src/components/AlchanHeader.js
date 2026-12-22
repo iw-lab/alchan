@@ -346,7 +346,7 @@ const AlchanHeader = memo(
 
     // 현금·쿠폰 — 두 헤더가 같은 알약을 쓴다(금액은 줄바꿈 없이, 좁으면 말줄임)
     const cashPill = (extra) => (
-      <div className={`flex items-center gap-2 pl-3 pr-1 h-11 rounded-xl border border-slate-200 bg-white min-w-0 ${extra}`}>
+      <div className={`flex items-center gap-2 pl-3 pr-1 h-11 rounded-xl border border-emerald-200 bg-emerald-50 min-w-0 ${extra}`}>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-xs font-semibold text-emerald-800 whitespace-nowrap">
             {userDoc?.isAdmin ? "현금(국고)" : "현금"}
@@ -368,9 +368,9 @@ const AlchanHeader = memo(
       </div>
     );
     const couponPill = (extra) => (
-      <div className={`flex items-center px-3 h-11 rounded-xl border border-slate-200 bg-white shrink-0 ${extra}`}>
+      <div className={`flex items-center px-3 h-11 rounded-xl border border-pink-200 bg-pink-50 shrink-0 ${extra}`}>
         <span className="leading-tight whitespace-nowrap">
-          <span className="flex items-center gap-1 text-xs font-semibold text-rose-800"><Gift size={12} />쿠폰</span>
+          <span className="flex items-center gap-1 text-xs font-semibold text-pink-800"><Gift size={12} />쿠폰</span>
           <span className="block text-sm font-bold text-slate-900 tabular-nums">{userDoc?.coupons || 0}개</span>
         </span>
       </div>
@@ -385,7 +385,7 @@ const AlchanHeader = memo(
         onClick={() => navigate("/kkamji")}
         data-testid="header-kkamji"
         aria-label={`${isGov ? "정부" : "보유"} 깜지 ${kkamji.wallets[isGov ? GOV : user?.uid] || 0}장${kkamjiDue ? ` · 깜지벌금 ${kkamjiDue}장` : ""}`}
-        className={`relative flex items-center px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-slate-200 bg-white"}`}
+        className={`relative flex items-center px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-amber-200 bg-amber-50"}`}
       >
         <span className="text-left leading-tight whitespace-nowrap">
           <span className="flex items-center gap-1 text-xs font-semibold text-amber-800"><Hammer size={12} />깜지</span>
@@ -432,7 +432,7 @@ const AlchanHeader = memo(
             <button
               onClick={() => navigate("/my-profile")}
               aria-label={`내 레벨 ${levelInfo?.level || 1}`}
-              className="h-11 px-2 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold bg-slate-100 text-slate-800"
+              className="h-11 px-2 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold bg-violet-100 text-violet-900"
             >
               <span aria-hidden="true">{levelInfo?.icon || "🌟"}</span>
               Lv.{levelInfo?.level || 1}
@@ -485,11 +485,11 @@ const AlchanHeader = memo(
             <button
               onClick={() => navigate("/my-profile")}
               aria-label={`내 레벨 ${levelInfo?.level || 1} ${levelInfo?.title || ""}`}
-              className="flex items-center gap-2 px-3 h-11 rounded-xl cursor-pointer bg-slate-100 hover:bg-slate-200 shrink-0"
+              className="flex items-center gap-2 px-3 h-11 rounded-xl cursor-pointer bg-violet-100 hover:bg-violet-200 shrink-0"
             >
               <span aria-hidden="true" className="text-base">{levelInfo?.icon || "🌟"}</span>
               <span className="text-left leading-tight whitespace-nowrap">
-                <span className="block text-[13px] font-bold text-slate-900">Lv.{levelInfo?.level || 1}</span>
+                <span className="block text-[13px] font-bold text-violet-900">Lv.{levelInfo?.level || 1}</span>
                 <span className="hidden xl:block text-xs font-semibold text-slate-700">{levelInfo?.title || "새싹"}</span>
               </span>
               {bestAchievement && <span aria-hidden="true">{bestAchievement.icon}</span>}

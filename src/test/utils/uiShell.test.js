@@ -25,4 +25,12 @@ describe("화면 뼈대", () => {
     for (const f of ["KkamjiDueBanner", "FinancialRestrictionBanner"]) expect(readFileSync(`src/components/${f}.js`, "utf8")).toContain('role="alert"');
     for (const f of ["EconomicEventBanner", "VoteReminderBanner", "AutoPriceNotice"]) expect(readFileSync(`src/components/${f}.js`, "utf8")).not.toContain('role="alert"');
   });
+  it("⭐ 홈·자산에는 진한 주인공 띠와 색 이름표가 있다 — 다 걷어냈더니 «너무 밋밋하다»였다", () => {
+    const assets = readFileSync("src/pages/my-assets/MyAssets.js", "utf8"), home = readFileSync("src/pages/dashboard/Dashboard.js", "utf8");
+    expect(css).toMatch(/\.hero-band \{[^}]*linear-gradient/);
+    expect(assets).toContain("hero-band");
+    expect(home).toContain("hero-band");
+    for (const t of ["tone-green", "tone-sky", "tone-pink"]) expect(assets).toContain(`tone-tint ${t}`);
+    expect(css).not.toMatch(/\.(tone|hero)-[a-z]*(card|panel)/); // 이 이름이면 [class*="card"] 규칙이 색을 흰색으로 덮는다
+  });
 });

@@ -566,6 +566,18 @@ const CATEGORY_LABELS = {
   superadmin: "앱 관리",
 };
 
+// 메뉴 색 — 본문 카드와 같은 이름표(index.css .tone-*). 글자를 못 읽어도 색·그림으로 찾는다.
+const MENU_TONES = {
+  green: ["financeCategory", "moneyTransfer", "delegatedMoneyTransfer", "banking", "myAssets"],
+  pink: ["couponTransfer", "delegatedCouponTransfer", "boardCategory", "couponGoal", "alchanPlaza"],
+  amber: ["itemsCategory", "kkamji", "delegatedKkamji", "studentManagement", "economicEvents"],
+  sky: ["publicCategory", "jobApprovals", "delegatedJobApprovals", "learningApps", "taxSettlement", "delegatedTaxSettlement"],
+  violet: ["learningSitesCategory", "economyReport", "permissionManager", "teacherGuide"],
+  slate: ["adminSettings", "adminCategory", "activityLog", "superAdminCategory", "superAdminDashboard"],
+};
+const TONE_OF = Object.fromEntries(Object.entries(MENU_TONES).flatMap(([t, ids]) => ids.map((id) => [id, t])));
+const toneClass = (id) => `tone-${TONE_OF[id] || "indigo"}`;
+
 // ============================================
 // 메뉴 섹션 컴포넌트
 // ============================================
@@ -581,14 +593,14 @@ const MenuSection = memo(({ title, children }) => (
 // ============================================
 // 메뉴 아이템 컴포넌트
 // ============================================
-const MenuItem = memo(({ icon: Icon, label, active, hasSubmenu, onClick, badgeCount = 0 }) => (
+const MenuItem = memo(({ id, icon: Icon, label, active, hasSubmenu, onClick, badgeCount = 0 }) => (
   <li>
     <button
       onClick={onClick}
-      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl transition-all duration-200 group`}
+      className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl transition-colors duration-200 group`}
       style={active ? {
-        background: 'var(--accent-light)',
-        color: 'var(--accent)',
+        background: 'var(--accent)',
+        color: '#fff',
         fontWeight: 700,
         border: '1px solid transparent',
       } : {
@@ -597,10 +609,7 @@ const MenuItem = memo(({ icon: Icon, label, active, hasSubmenu, onClick, badgeCo
       }}
     >
       <div className="flex items-center gap-3">
-        <Icon
-          className="w-[18px] h-[18px]"
-          style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
-        />
+        <span className={`tone-icon ${toneClass(id)}`} aria-hidden="true"><Icon className="w-[17px] h-[17px]" /></span>
         <span className="text-sm">{label}</span>
       </div>
       <div className="flex items-center gap-2">
@@ -667,7 +676,7 @@ const CategoryItem = ({
     <div className="mb-1">
       <button
         onClick={() => { if (!flat) onToggle(); onOpen?.(); }}      // onOpen: 헤더를 누르면 본문 화면(예: 학습 사이트 갤러리)을 연다. flat 이면 펼침 없이 이동만
-        className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group"
+        className="w-full flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors duration-200 group"
         style={hasActiveChild ? {
           background: 'var(--accent-bg)',
           color: 'var(--accent)',
@@ -677,10 +686,7 @@ const CategoryItem = ({
           border: '1px solid transparent',
         }}
       >
-        <Icon
-          className="w-[18px] h-[18px] transition-colors flex-shrink-0"
-          style={{ color: hasActiveChild ? 'var(--accent)' : 'var(--text-muted)' }}
-        />
+        <span className={`tone-icon ${toneClass(category.id)}`} aria-hidden="true"><Icon className="w-[17px] h-[17px]" /></span>
         <span className="flex-1 text-left">{category.label}</span>
         {!flat && (
           <ChevronDown
@@ -1225,6 +1231,7 @@ export default function AlchanSidebar({
         {[home, ...kids].map((item) => (
           <MenuItem
             key={item.id}
+            id={item.id}
             icon={item.icon}
             label={item.id === "todayTasks" ? "오늘의 할일" : item.label}
             active={isActive(item.path)}
@@ -1322,6 +1329,7 @@ export default function AlchanSidebar({
             return (
               <MenuItem
                 key={item.id}
+                id={item.id}
                 icon={item.icon}
                 label={item.label}
                 active={isActive(item.path)}
@@ -1432,13 +1440,13 @@ export default function AlchanSidebar({
         }}
       >
         {/* 로고 영역 */}
-        <div className="h-16 min-h-16 flex items-center relative" style={{ borderBottom: '1px solid var(--border-primary)' }}>
+        <div className="h-16 min-h-16 flex items-center relative" style={{ background: 'linear-gradient(115deg, #3730a3, #4f46e5 60%, #7c3aed)' }}>
           <div className="flex items-center gap-3.5 px-4 w-full relative z-10">
-            <div className="p-1 rounded-xl bg-indigo-600">
+            <div className="p-1 rounded-xl bg-white/20">
               <AppIcon style={{ width: "32px", height: "32px" }} />
             </div>
             <div className="flex flex-col justify-center">
-              <span className="text-[22px] font-black leading-tight font-jua text-slate-900">
+              <span className="text-[22px] font-black leading-tight font-jua text-white">
                 알찬
               </span>
             </div>

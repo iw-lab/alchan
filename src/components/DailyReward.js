@@ -228,100 +228,74 @@ export function DailyRewardBanner({
 
   return (
     <div
-      className="rounded-2xl p-5 mb-5"
+      className="rounded-2xl p-4 sm:p-5 mb-5"
       style={{
-        // 흰 글자가 읽히는(4.5:1 이상) 단색 — 밝은 초록·주황 그라디언트에선 2.8:1 이었다.
-        background: claimed ? "#047857" : isBigReward ? "#b45309" : "#4f46e5",
+        // 받기 전 = 크림·살구빛 도장판(갈색 글자 7:1 이상), 받은 뒤 = 초록
+        background: claimed ? "#047857" : "linear-gradient(105deg, #fff4cc 0%, #ffe3c2 55%, #ffd3cf 100%)",
+        border: claimed ? "none" : "1px solid #fbcf9b",
+        color: claimed ? "#fff" : "#7c2d12",
         animation: "slideDown 0.3s ease-out",
       }}
     >
       {!claimed ? (
         <>
-          {streakInfo.streakBroken && (
-            <div
-              className="px-3 py-2 rounded-lg mb-3 text-sm"
-              style={{
-                background: "rgba(0,0,0,0.2)",
-                color: "rgba(255,255,255,0.9)",
-              }}
-            >
-              😢 연속 출석이 끊어졌어요. 다시 1일차부터 시작!
-            </div>
-          )}
-
-          <div className="flex justify-between items-center">
-            <div>
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <span className="text-3xl">
-                  {isBigReward ? "🏆" : "🎁"}
-                </span>
-                <div>
-                  <div className="text-white text-lg font-bold">
-                    {nextDay}일차 출석 보상
-                  </div>
-                  {nextDay >= 10 && (
-                    <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.95)" }}>
-                      🔥 {nextDay}일 연속 출석 중!
-                    </div>
-                  )}
+          <div className="flex justify-between items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-4xl sm:text-5xl shrink-0" aria-hidden="true">{isBigReward ? "🏆" : "🎁"}</span>
+              <div className="min-w-0">
+                <div className="text-base sm:text-lg font-bold break-keep">
+                  {nextDay}일차 출석 보상{isBigReward ? " 🔥" : ""}
                 </div>
-              </div>
-              <div className="text-2xl font-extrabold mt-1" style={{ color: "rgba(255,255,255,0.95)" }}>
-                +{nextReward.toLocaleString()}{getCurrencyUnit()}
+                <div className="text-2xl sm:text-3xl font-extrabold leading-tight" style={{ color: "#9a3412" }}>
+                  +{nextReward.toLocaleString()}{getCurrencyUnit()}
+                </div>
+                {streakInfo.streakBroken && (
+                  <div className="text-xs sm:text-sm break-keep">연속 출석이 끊어졌어요. 다시 1일차부터 시작!</div>
+                )}
               </div>
             </div>
             <button
               onClick={handleClaim}
               disabled={claiming}
-              className="border-none py-3.5 px-7 rounded-xl text-base font-bold cursor-pointer transition-all whitespace-nowrap disabled:opacity-70 disabled:cursor-wait"
-              style={{
-                background: "rgba(255,255,255,0.95)",
-                color: isBigReward ? "#b45309" : "#4f46e5",
-                boxShadow: "0 4px 15px rgba(0,0,0,0.2)",
-              }}
+              className="shrink-0 border-none py-3.5 px-5 sm:px-8 rounded-xl text-base font-bold text-white cursor-pointer transition-colors whitespace-nowrap bg-orange-700 hover:bg-orange-800 shadow-md disabled:opacity-70 disabled:cursor-wait"
             >
               {claiming ? "받는 중…" : "받기! 🎉"}
             </button>
           </div>
           {errorText && (
-            <div
-              role="alert"
-              className="mt-3 px-3 py-2 rounded-lg text-sm font-semibold text-white"
-              style={{ background: "rgba(0,0,0,0.45)" }}
-            >
+            <div role="alert" className="mt-3 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-red-700">
               {errorText}
             </div>
           )}
 
-          <div className="mt-4">
-            <div className="flex justify-between gap-1">
-              {STREAK_REWARDS.map((day, idx) => (
-                <div key={day.day} className="flex-1 flex flex-col items-center">
-                  <div
-                    className="w-full h-2 rounded mb-1"
-                    style={{
-                      background:
-                        idx < streakInfo.streak
-                          ? "rgba(255,255,255,0.9)"
-                          : idx === streakInfo.streak
-                            ? "rgba(255,255,255,0.5)"
-                            : "rgba(255,255,255,0.2)",
-                    }}
-                  />
-                  {(idx === 0 || idx === 4 || idx === 9) && (
-                    <span className="text-[11.5px]" style={{ color: "rgba(255,255,255,0.9)" }}>
-                      {idx + 1}일
-                    </span>
-                  )}
+          {/* 도장판 — 받은 날은 도장, 오늘은 테두리, 남은 날은 빈칸 */}
+          <div className="mt-4 grid grid-cols-10 gap-1 sm:gap-2" role="img" aria-label={`10일 중 ${Math.min(streakInfo.streak, 10)}일 출석`}>
+            {STREAK_REWARDS.map((day, idx) => {
+              const done = idx < streakInfo.streak;
+              const today = idx === streakInfo.streak;
+              return (
+                <div key={day.day} className="flex justify-center">
+                  <span
+                    className="flex w-full max-w-[44px] aspect-square items-center justify-center rounded-full text-sm font-extrabold"
+                    style={
+                      done
+                        ? { background: "#c2410c", color: "#fff" }
+                        : today
+                          ? { background: "#fff", color: "#9a3412", border: "3px solid #ea580c" }
+                          : { background: "rgba(255,255,255,0.65)", color: "#9a3412", border: "1px dashed #f0a868" }
+                    }
+                  >
+                    {done ? "✓" : idx === 9 ? "🏆" : idx + 1}
+                  </span>
                 </div>
-              ))}
-            </div>
-            {nextDay > 10 && (
-              <div className="text-center mt-2 text-xs" style={{ color: "rgba(255,255,255,0.95)" }}>
-                ✨ 10일 이상 연속 출석 시 매일 10만 {getCurrencyUnit()}!
-              </div>
-            )}
+              );
+            })}
           </div>
+          {nextDay > 10 && (
+            <div className="text-center mt-2 text-xs font-semibold">
+              ✨ 10일 이상 연속 출석 시 매일 10만 {getCurrencyUnit()}!
+            </div>
+          )}
         </>
       ) : (
         <div className="text-center py-2.5">

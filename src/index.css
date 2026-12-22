@@ -110,6 +110,34 @@ main h1.court-header.court-header, main h1.police-header.police-header { font-si
     color: var(--text-primary);
   }
 
+  /* 🎨 화면마다 주인공 하나 — 진한 색 카드(현금·할일 머리). 원은 배경 그림이라 읽기·이미지 0 */
+  .hero-band {
+    color: #fff;
+    background:
+      radial-gradient(circle at 96% 0%, rgba(255, 255, 255, 0.14) 0 110px, transparent 111px),
+      radial-gradient(circle at 82% 125%, rgba(255, 255, 255, 0.10) 0 130px, transparent 131px),
+      linear-gradient(115deg, #3730a3 0%, #4f46e5 52%, #7c3aed 100%);
+    box-shadow: 0 10px 24px -12px rgba(79, 70, 229, 0.55);
+  }
+  /* ⚠️ 이름에 card·panel 을 넣지 말 것 — 아래 [class*="card"] 규칙이 흰 바탕으로 덮는다 */
+  /* 색 이름표 — 순자산 초록·저축 하늘·쿠폰 분홍·깜지 주황. 같은 것은 어디서나 같은 색 */
+  .tone-green { --tone: #047857; --tone-bg: #ecfdf5; --tone-line: #a7f3d0; }
+  .tone-sky { --tone: #0369a1; --tone-bg: #f0f9ff; --tone-line: #bae6fd; }
+  .tone-pink { --tone: #be185d; --tone-bg: #fdf2f8; --tone-line: #fbcfe8; }
+  .tone-amber { --tone: #b45309; --tone-bg: #fffbeb; --tone-line: #fde68a; }
+  .tone-indigo { --tone: #4f46e5; --tone-bg: #eef2ff; --tone-line: #c7d2fe; }
+  .tone-violet { --tone: #6d28d9; --tone-bg: #f5f3ff; --tone-line: #ddd6fe; }
+  .tone-slate { --tone: #475569; --tone-bg: #f1f5f9; --tone-line: #cbd5e1; }
+  .tone-tint { background: var(--tone-bg); border: 1px solid var(--tone-line); }
+  .tone-chip {
+    @apply inline-flex items-center justify-center shrink-0;
+    width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; background: var(--tone); color: #fff;
+  }
+  .tone-icon {
+    @apply inline-flex items-center justify-center shrink-0;
+    width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; background: var(--tone-bg); color: var(--tone);
+  }
+
   .btn-gradient {
     @apply inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-200;
     background-color: #4f46e5;
@@ -226,7 +254,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* 단색 바탕 — 고정(fixed) 그라데이션은 스크롤할 때마다 전체를 다시 칠한다(전자칠판에서 특히 느림) */
-  background-color: #f5f6fa !important;
+  background-color: #f3f4fc !important;
   color: var(--text-primary) !important;
   line-height: 1.6;
   letter-spacing: -0.01em;

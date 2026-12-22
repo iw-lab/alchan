@@ -75,7 +75,7 @@ export default function EconQuizCard({ userId, rawStats, classCode, onReward }) 
         {stats.total > 0 && <span className="text-xs text-slate-600"> · 맞힌 문제 {stats.correct}개 · {stats.streak}일째</span>}
       </p>
       {!open && !doneToday && (
-        <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-lg bg-indigo-50 px-3 py-1.5 text-[13px] font-bold text-indigo-700">
+        <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-lg bg-violet-700 px-3 py-1.5 text-[13px] font-bold text-white">
           풀어 보기
         </button>
       )}
@@ -86,7 +86,7 @@ export default function EconQuizCard({ userId, rawStats, classCode, onReward }) 
   );
 
   return (
-    <section className="glass-card rounded-2xl px-4 py-2.5 mb-4" aria-label="오늘의 경제 퀴즈">
+    <section className="tone-tint tone-violet rounded-2xl px-4 py-2.5 mb-4" aria-label="오늘의 경제 퀴즈">
       {header}
       {open && loadFailed && <p className="mt-2 text-sm text-rose-700">문제를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
       {open && !loadFailed && !question && <p className="mt-2 text-sm text-slate-600">문제를 가져오고 있어요…</p>}
