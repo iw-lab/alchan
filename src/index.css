@@ -58,6 +58,13 @@ main > .app-banner--folded:not(:empty) + .app-banner-toggle {
   min-height: 36px; margin: 8px var(--page-gutter) -4px; padding: 0 14px; border-radius: 10px;
   border: 1px solid var(--border-primary); background: #fff; color: #334155; font-weight: 600; font-size: 0.875rem;
 }
+/* 꼭 해야 할 일(role=alert — 깜지벌금·재정 제한)은 접지 않는다. 폰은 자리가 없어 접고 헤더의 빨간 숫자가 대신한다 */
+@media (min-width: 641px) {
+  main > .app-banner.app-banner--folded { display: flex; }
+  main > .app-banner.app-banner--folded > :not([role="alert"]) { display: none; }
+  main > .app-banner.app-banner--folded > .app-notice[role="alert"] { margin-top: 12px; border-top-width: 1px; border-radius: 14px; }
+  main > .app-banner--folded:not(:has(> :not([role="alert"]))) + .app-banner-toggle.app-banner-toggle { display: none; }
+}
 @media (min-width: 1440px) {
   main > .app-banner--folded:not(:empty) + .app-banner-toggle { margin-right: max(var(--page-gutter), calc((100% - 1440px) / 2 + var(--page-gutter))); }
 }
