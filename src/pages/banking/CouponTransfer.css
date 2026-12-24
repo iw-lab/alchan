@@ -107,8 +107,7 @@
 }
 
 /* 금액/퍼센트 섹션 */
-.coupon-transfer-container .amount-section,
-.coupon-transfer-container .user-selection-section {
+.coupon-transfer-container .amount-section {
   background: #f8fafc;
   border-radius: 12px;
   padding: 20px;
@@ -216,122 +215,6 @@
   color: #64748b;
 }
 
-/* 사용자 목록 - PC에서 3열 그리드 */
-.coupon-transfer-container .user-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-height: 500px;
-  overflow-y: auto;
-  padding-right: 8px;
-}
-
-.coupon-transfer-container .user-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.coupon-transfer-container .user-list::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 3px;
-}
-
-.coupon-transfer-container .user-list::-webkit-scrollbar-thumb {
-  background: var(--border-primary);
-  border-radius: 3px;
-}
-
-.coupon-transfer-container .user-item {
-  background: #ffffff;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  border: 1px solid #e2e8f0;
-}
-
-.coupon-transfer-container .user-item:hover {
-  background: #f8fafc;
-  border-color: #6366f1;
-}
-
-.coupon-transfer-container .user-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-}
-
-.coupon-transfer-container .user-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-
-.coupon-transfer-container .user-name {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.coupon-transfer-container .user-balance {
-  font-size: 0.75rem;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.coupon-transfer-container .preview-amount {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.coupon-transfer-container .preview-amount.send {
-  background: #f0fdf4;
-  color: #16a34a;
-}
-
-.coupon-transfer-container .preview-amount.take {
-  background: #fef2f2;
-  color: #dc2626;
-}
-
-/* 체크박스 */
-.coupon-transfer-container .checkbox-custom {
-  display: none;
-}
-
-.coupon-transfer-container .checkmark {
-  width: 18px;
-  height: 18px;
-  border: 2px solid #cbd5e1;
-  border-radius: 4px;
-  position: relative;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-  background: #ffffff;
-}
-
-.coupon-transfer-container .user-label input:checked + .checkmark,
-.coupon-transfer-container .select-all-label input:checked + .checkmark {
-  background: rgba(99, 102, 241, 0.8);
-  border-color: #6366f1;
-}
-
-.coupon-transfer-container .user-label input:checked + .checkmark::after,
-.coupon-transfer-container .select-all-label input:checked + .checkmark::after {
-  content: '✓';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: white;
-  font-weight: bold;
-  font-size: 11.5px;
-}
-
 /* 실행 버튼 */
 .coupon-transfer-container .submit-btn {
   width: 100%;
@@ -368,29 +251,15 @@
   opacity: 0.7;
 }
 
-/* 학급 사용자 목록 */
-
-/* 모드 선택 버튼 */
-
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 /* 반응형 */
-@media (max-width: 1024px) {
-  .coupon-transfer-container .user-list {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 @media (max-width: 768px) {
   .coupon-transfer-container .transfer-form {
     padding: 16px;
-  }
-
-  .coupon-transfer-container .user-list {
-    grid-template-columns: 1fr;
   }
 
   .coupon-transfer-container .action-selector {

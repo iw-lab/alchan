@@ -9,8 +9,10 @@ import { usePageCss } from "../../hooks/usePageCss";
 import { logger } from "../../utils/logger";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { takeSignature, describeElapsed } from "../../utils/takeSignature";
+import { toast } from "../../utils/toast";
 import { sortByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
-import StudentNo from "../../components/ui/StudentNo";
+import { toAmount, loadTransferDefault, saveTransferDefault } from "../../utils/transferDefaults";
+import SendGrid from "../../components/SendGrid";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 
 function MoneyTransfer() {
@@ -28,7 +30,9 @@ function MoneyTransfer() {
 
   // 컴포넌트 내부 상태 관리
   const [selectedUsers, setSelectedUsers] = useState([]);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(""); // 기본 금액 — 고치면 이 기기에 남는다(transferDefaults)
+  const [own, setOwn] = useState({}); // 그 학생에게만 다르게 보낼 값(비면 기본 금액)
+  const [done, setDone] = useState({}); // 칸마다 «✓ 보냈어요»
   const [amountType, setAmountType] = useState("fixed");
   const [action, setAction] = useState("send");
   const [takeMode, setTakeMode] = useState("toMe"); // "toMe" 또는 "remove"
@@ -48,19 +52,21 @@ function MoneyTransfer() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [selectAll, setSelectAll] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
-  // 동기 재진입 가드(더블클릭 이중지급/회수 차단 — isProcessing 상태 반영 갭 보완)
-  const submittingRef = useRef(false);
+  const [busyIds, setBusyIds] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // 동기 재진입 가드(더블클릭 이중지급/회수 차단 — 화면 상태가 늦게 바뀌는 틈 보완).
+  // 학생별로 잠근다 — 1번을 보내는 동안 2번 버튼을 눌러도 씹히지 않게.
+  const inFlightRef = useRef(new Set());
   // 🔴 직전에 **성공한 회수**의 지문. 2026-07-27 사고는 같은 −50,000,000 회수를 28분 뒤
   //    한 번 더 누른 것이었다. 확인창은 "마이너스인 줄 몰랐다"는 막지만 "이미 한 걸 잊었다"는
   //    못 막는다 — 그 자리를 이 기억이 맡는다. **막지 않고 알려만 준다**(사용자 결정):
   //    정말 두 번 하려는 경우가 있기 때문이다.
   //    화면을 벗어나면 사라진다(서버에 저장하지 않는다 — 판단 재료일 뿐 통제가 아니다).
   const lastTakeRef = useRef(null); // { sig, at, count }
-  // 제출 시도별 고정 멱등키: 실패 후 "다시 보내기" 시 같은 키를 재사용해 이미 처리된 학생의
-  // 중복 지급/회수를 차단(대상별 서브키 `${key}_${id}`가 서버에서 already-exists로 skip).
-  // 성공 시에만 새 키로 교체(다음 별개 작업). 매 제출 새 UUID면 이 보호가 무력화됨.
-  const idemKeyRef = useRef(null);
+  // 요청 내용(대상·금액·방식)마다 고정 멱등키: 실패 뒤 같은 요청을 다시 누르면 같은 키를 써서 이미 처리된
+  // 학생의 중복 지급/회수를 막는다(대상별 서브키 `${key}_${id}`가 서버에서 already-exists로 skip).
+  // 전부 끝나면 지운다(다음은 별개 작업). 내용이 바뀌면 키도 다르다 — 옛 키로 새 금액이 «이미 처리됨»에 빠지지 않게.
+  const idemKeysRef = useRef(new Map());
 
   // 위임 학생인 경우 실제 관리자 정보 사용
   // 위임받은 학생 또는 교사가 임명한 대통령(2026-11-17) — 서버 transferPower.js 가 다시 판정한다
@@ -112,7 +118,22 @@ function MoneyTransfer() {
   useEffect(() => {
     setSelectedUsers([]);
     setSelectAll(false);
+    setOwn({});
   }, [amountType]);
+
+  // 정해 둔 기본 금액 불러오기 — 고정 금액과 퍼센트는 따로 기억한다
+  const myUid = userDoc?.uid || userDoc?.id;
+  useEffect(() => {
+    setAmount(loadTransferDefault(`money_${amountType}`, myUid));
+  }, [amountType, myUid]);
+  const changeDefault = (value) => {
+    setAmount(value);
+    if (isValidValue(toAmount(value))) saveTransferDefault(`money_${amountType}`, myUid, value);
+  };
+  const isValidValue = (n) => n >= 1 && n <= (amountType === "percentage" ? 100 : 10000000000);
+  // 칸에 적은 값이 있으면 그것만 본다 — 잘못 적은 값을 기본 금액으로 바꿔 보내지 않는다
+  const valueOf = (id) => toAmount(!selectedUsers.includes(id) && own[id] ? own[id] : amount);
+  useEffect(() => { setDone({}); }, [action]);
 
   // 사용자 선택 핸들러
   const handleUserSelection = (userId) => {
@@ -152,39 +173,49 @@ function MoneyTransfer() {
     [amountType, action, taxRate],
   );
 
-  // 폼 제출 (보내기/가져오기 실행) 핸들러
-  const handleSubmit = async (e) => {
+  // 고른 학생 모두에게 기본 금액으로
+  const handleSubmit = (e) => {
     e.preventDefault();
-    if (selectedUsers.length === 0 || !amount || isNaN(Number(amount))) {
-      setError("사용자를 선택하고 유효한 값을 입력하세요.");
+    if (selectedUsers.length === 0 || !isValidValue(toAmount(amount))) {
+      setError("학생을 고르고 기본 금액(퍼센트는 1~100)을 정해 주세요.");
       return;
     }
+    runTransfer(selectedUsers, toAmount(amount), null);
+  };
 
-    const inputValue = Number(amount);
-    if (inputValue <= 0) {
-      setError(
-        `${amountType === "percentage" ? "퍼센트" : "금액"}은 0보다 커야 합니다.`,
-      );
+  // 보내기/가져오기 실행. single = 칸의 버튼으로 바로 보낼 때 그 학생, 여러 명이면 null
+  // 잠금은 확인창보다 먼저 — 빠르게 두 번 눌러 확인창이 두 개 떠 두 번 처리되지 않게. 취소·실패해도 반드시 푼다.
+  const runTransfer = async (targetIds, inputValue, single) => {
+    if (targetIds.some((id) => inFlightRef.current.has(id))) {
+      if (!single) toast.error("아직 처리 중인 학생이 있어요. 잠시 뒤 다시 눌러 주세요.");
       return;
     }
-    if (amountType === "percentage" && (inputValue > 100 || inputValue < 0)) {
-      setError("퍼센트는 0과 100 사이의 값이어야 합니다.");
-      return;
+    targetIds.forEach((id) => inFlightRef.current.add(id));
+    setBusyIds(new Set(inFlightRef.current));
+    if (!single) setBulkBusy(true);
+    try {
+      await processTransfer(targetIds, inputValue, single);
+    } finally {
+      targetIds.forEach((id) => inFlightRef.current.delete(id));
+      setBusyIds(new Set(inFlightRef.current));
+      if (!single) setBulkBusy(false);
     }
+  };
 
+  const processTransfer = async (targetIds, inputValue, single) => {
     // 🔴 마이너스 회수는 **숫자를 눈으로 다시 보게** 한다 (2026-08-28, grok 레인 지적).
     //    체크박스 하나만으로는 오타(0 하나 더)와 의도를 못 가른다. 2026-07-27 사고도
     //    악의가 아니라 같은 회수를 28분 뒤 한 번 더 누른 것이었다. 금액과 결과를 글자로
     //    보여주고 확인을 받는다 — 자동으로 자르는 대신 **사람이 판단할 재료**를 준다.
     if (action === "take" && allowNegative && canGoNegative) {
-      const 대상 = selectedUsers.length;
+      const 대상 = targetIds.length;
       const 표기 =
         amountType === "percentage"
           ? `현재 잔액의 ${inputValue}%`
           : `${Number(inputValue).toLocaleString()}${currencyUnit}`;
       // 직전에 성공한 회수와 **같은 금액·같은 학생들**이면 그 사실을 함께 보여준다.
       // (막지 않는다 — 정말 두 번 회수할 때가 있다. 잊고 누른 것인지 아닌지는 사람이 안다.)
-      const 지문 = takeSignature(action, amountType, inputValue, selectedUsers);
+      const 지문 = takeSignature(action, amountType, inputValue, targetIds);
       const 직전 = lastTakeRef.current;
       const 중복문구 =
         직전 && 직전.sig === 지문
@@ -199,41 +230,40 @@ function MoneyTransfer() {
       if (!ok) return;
     }
 
-    if (submittingRef.current) return;
-    submittingRef.current = true;
-    setIsProcessing(true);
+    if (single) setDone((v) => ({ ...v, [single.id]: "" })); // 앞서 성공한 «✓» 가 이번 실패를 가리지 않게
     setMessage("");
     setError("");
 
     try {
+      // 한 명씩 누를 때는 목록을 다시 읽지 않는다 — 누를 때마다 전교생을 읽게 되고, 잔액 계산은 어차피 서버가 한다
       const refreshedUsers =
-        typeof refreshAllUsers === "function"
+        !single && typeof refreshAllUsers === "function"
           ? await refreshAllUsers()
           : allClassMembers;
       const latestUsers = Array.isArray(refreshedUsers)
         ? refreshedUsers
         : allClassMembers;
 
-      if (latestUsers.length > 0) {
+      if (!single && latestUsers.length > 0) {
         setAllClassMembers(latestUsers);
       }
 
       const latestUsersById = new Map(
         latestUsers.map((member) => [member.id, member]),
       );
-      const targetUsersData = selectedUsers
+      const targetUsersData = targetIds
         .map((userId) => latestUsersById.get(userId))
         .filter(Boolean);
 
-      if (targetUsersData.length !== selectedUsers.length) {
+      if (targetUsersData.length !== targetIds.length) {
         throw new Error(
           "학생 목록이 변경되었습니다. 대상 학생을 다시 선택한 뒤 다시 시도해주세요.",
         );
       }
 
       // ✨ 서버 CF로 지급/회수 실행(권한·국고 대상은 서버가 auth에서 파생 — adminId/classCode 미신뢰).
-      // 멱등키는 이 제출 시도에 고정(실패 재시도 시 재사용해 이미 처리분 중복 방지).
-      if (!idemKeyRef.current) idemKeyRef.current = crypto.randomUUID();
+      const reqSig = [takeSignature(action, amountType, inputValue, targetIds), action === "send" ? taxRate : `${takeMode}_${allowNegative}`].join("|");
+      if (!idemKeysRef.current.has(reqSig)) idemKeysRef.current.set(reqSig, crypto.randomUUID());
       const adminCashActionFn = httpsCallable(functions, "adminCashAction");
       const {
         count,
@@ -253,7 +283,7 @@ function MoneyTransfer() {
           taxRate,
           // 회수에만 의미가 있다. 서버도 action!=="send" 이고 **진짜 관리자**일 때만 받아들인다.
           allowNegative: action === "take" && canGoNegative ? allowNegative === true : undefined,
-          idempotencyKey: idemKeyRef.current,
+          idempotencyKey: idemKeysRef.current.get(reqSig),
         })
       ).data;
 
@@ -309,15 +339,30 @@ function MoneyTransfer() {
       const movedNothing = action === "take" && !(count > 0) && failCount === 0;
       if (movedNothing) {
         setError(
-          `가져온 돈이 없습니다 — 고른 ${noBalance || selectedUsers.length}명의 잔액이 0${currencyUnit} 이하입니다.` +
+          `가져온 돈이 없습니다 — 고른 ${noBalance || targetIds.length}명의 잔액이 0${currencyUnit} 이하입니다.` +
             (!canGoNegative
               ? " 잔액이 있는 친구만 가져올 수 있어요(빚을 지게 하는 것은 선생님만)."
               : " 빚이 되더라도 가져오려면 «마이너스 허용»을 체크하세요."),
         );
         setTimeout(() => setError(""), 9000);
+      } else if (single) {
+        // 서버 합계는 세금 빼기 전 값이라, 학생이 실제로 받은 돈으로 적는다(서버와 같은 셈: 세금은 내림)
+        const total = Number(totalProcessed || 0);
+        const net = action === "send" ? total - Math.floor((total * taxRate) / 100) : total;
+        const moved = `${net.toLocaleString()}${currencyUnit}`;
+        if (failCount > 0) {
+          toast.error(`${plainStudentName(single)} — 처리하지 못했어요: ${failures[0]?.reason || failures[0]?.message || "다시 눌러 주세요."}`);
+        } else {
+          setDone((v) => ({
+            ...v,
+            [single.id]: count > 0
+              ? `✓ ${moved} ${action === "send" ? "보냈어요" : takeMode === "toMe" ? "가져왔어요" : "없앴어요"}`
+              : noBalance > 0 ? "잔액이 없어 건너뛰었어요" : "이미 처리된 요청이에요",
+          }));
+        }
       } else
       setMessage(
-        `${count}명에게 ${amountType === "percentage" ? `${inputValue}%` : `${inputValue.toLocaleString()}${currencyUnit}`} ${actionText} 완료! (총 ${totalProcessed.toLocaleString()}${currencyUnit} 처리${action === "send" && taxRate > 0 ? `, 세금 ${taxRate}% 적용` : ""})${failCount > 0 ? ` · ⚠️ ${failCount}명 처리 실패(다시 시도 시 실패분만 재처리)` : ""}${clampNote}${noBalanceNote}`,
+        `${count}명에게 ${amountType === "percentage" ? `${inputValue}%` : `${inputValue.toLocaleString()}${currencyUnit}`} ${actionText} 완료! (총 ${totalProcessed.toLocaleString()}${currencyUnit} 처리${action === "send" && taxRate > 0 ? `, 세금 ${taxRate}% 적용` : ""})${failCount > 0 ? ` · ⚠️ ${failCount}명 처리 실패(실패한 학생만 골라 두었어요)` : ""}${clampNote}${noBalanceNote}`,
       );
 
       // 🔴 성공한 **회수**만 기억한다(지급은 대상 아님). 다음에 같은 금액·같은 학생들을
@@ -325,33 +370,42 @@ function MoneyTransfer() {
       //    실패분이 있으면 기억하지 않는다 — 재시도를 중복으로 오해시키면 안 된다.
       if (action === "take" && failCount === 0 && count > 0) {
         lastTakeRef.current = {
-          sig: takeSignature(action, amountType, inputValue, selectedUsers),
+          sig: takeSignature(action, amountType, inputValue, targetIds),
           at: Date.now(),
           count,
         };
       }
 
-      // 완전 성공일 때만 멱등키를 비우고(다음 별개 작업) 폼을 초기화한다.
-      // 부분 성공이면 같은 키·같은 대상 선택을 유지해, "다시 보내기" 시 이미 성공한 대상은
-      // 서버 서브키(`${key}_${id}`)의 already-exists로 skip되고 실패분만 재처리된다
-      // (키를 매번 리셋하면 재시도 시 성공분까지 이중 지급/회수됨 — 교차검증 지적).
+      // 서버가 답을 줬으면 이 요청은 끝난 것 — 키를 지운다(한 명짜리 실패만 같은 키로 다시). 답이 없으면(catch) 키를
+      // 남겨, 같은 요청을 다시 눌러도 이미 처리된 학생은 서버가 건너뛴다.
       if (failCount === 0) {
-        idemKeyRef.current = null;
-        setAmount("");
-        setSelectedUsers([]);
+        idemKeysRef.current.delete(reqSig);
+        if (single) {
+          setOwn((v) => ({ ...v, [single.id]: "" }));
+        } else {
+          setSelectedUsers((prev) => prev.filter((id) => !targetIds.includes(id)));
+          setSelectAll(false);
+        }
+      } else if (!single) {
+        // 실패한 학생만 골라 둔다 — 다시 누르면 그 학생들만 가고, 이미 받은 학생은 또 받지 않는다
+        idemKeysRef.current.delete(reqSig);
+        const failedIds = failures.map((f) => f.id);
+        setSelectedUsers((prev) => prev.filter((id) => !targetIds.includes(id) || failedIds.includes(id)));
         setSelectAll(false);
       }
 
-      setTimeout(() => setMessage(""), failCount > 0 ? 6000 : 3000);
+      if (!single) setTimeout(() => setMessage(""), failCount > 0 ? 6000 : 3000);
     } catch (err) {
       logger.error("처리 중 오류 발생:", err);
-      setError(`오류가 발생했습니다: ${err.message}`);
+      if (single) {
+        toast.error(`${plainStudentName(single)} — 처리하지 못했어요: ${err.message} (다시 눌러도 두 번 처리되지 않아요)`);
+        return;
+      }
+      setError(`오류가 발생했습니다: ${err.message} — 고른 학생 그대로 다시 누르면 두 번 처리되지 않아요.`);
       // 오류 발생 시에는 데이터를 다시 불러오는 것이 가장 정확하지만,
       // Firestore 사용 최소화를 위해 여기서는 에러 메시지만 표시합니다.
       setTimeout(() => setError(""), 5000);
     } finally {
-      setIsProcessing(false);
-      submittingRef.current = false;
       // 예전엔 여기서 스위치를 껐다(한 번 쓰고 꺼짐). 2026-08-31 사용자 지시로 그만뒀다 —
       // 선생님이 끈 것이 아니라 **화면이 마음대로 끄는 것**이 불편했기 때문이다.
       // 끄고 싶으면 선생님이 직접 체크를 푼다. 그 선택은 이 화면에 있는 동안 유지된다.
@@ -361,7 +415,7 @@ function MoneyTransfer() {
   };
 
   const previewAmounts = useMemo(() => {
-    if (!amount || selectedUsers.length === 0) return {};
+    if (!toAmount(amount) || selectedUsers.length === 0) return {};
     const preview = {};
     selectedUsers.forEach((userId) => {
       const user = users.find((u) => u.id === userId);
@@ -417,25 +471,6 @@ function MoneyTransfer() {
             <span className="icon">📥</span> 가져오기
           </button>
         </div>
-
-        {/* 상단 실행 버튼 */}
-        <button
-          type="submit"
-          className={`submit-btn ${action}`}
-          disabled={authLoading || isProcessing}
-          style={{ marginBottom: '16px' }}
-        >
-          {isProcessing ? (
-            <>
-              <span className="spinner"></span> 처리 중...
-            </>
-          ) : (
-            <>
-              <span className="icon">{action === "send" ? "📤" : "📥"}</span>{" "}
-              {action === "send" ? "보내기" : "가져오기"} 실행
-            </>
-          )}
-        </button>
 
         {action === "take" && (
           <div className="take-mode-section">
@@ -517,6 +552,7 @@ function MoneyTransfer() {
         <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '20px' }}>
           {/* 금액 설정 */}
           <div style={{ flex: '1 1 260px', minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <strong style={{ fontSize: '14px', color: '#1e293b' }}>기본 {amountType === "fixed" ? "금액" : "퍼센트"} <small style={{ fontWeight: 500, color: '#64748b' }}>— 정해 두면 다음에도 그대로예요</small></strong>
             <div className="amount-type-selector" style={{ margin: 0, justifyContent: 'flex-start' }}>
               <label className={`type-option ${amountType === "fixed" ? "active" : ""}`}>
                 <input type="radio" name="amountType" value="fixed" checked={amountType === "fixed"} onChange={(e) => setAmountType(e.target.value)} />
@@ -528,7 +564,7 @@ function MoneyTransfer() {
               </label>
             </div>
             <div className="amount-input-group">
-              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={amountType === "fixed" ? "금액 입력" : "퍼센트 입력"} min="1" max={amountType === "percentage" ? "100" : undefined} required className="amount-input" />
+              <input type="number" value={amount} onChange={(e) => changeDefault(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} aria-label="기본 금액" placeholder={amountType === "fixed" ? "기본 금액" : "기본 퍼센트"} min="1" max={amountType === "percentage" ? "100" : undefined} className="amount-input" />
               <span className="amount-unit">{amountType === "fixed" ? currencyUnit : "%"}</span>
             </div>
           </div>
@@ -546,7 +582,7 @@ function MoneyTransfer() {
         </div>
 
         {/* 세금 미리보기 */}
-        {action === "send" && amount && (
+        {action === "send" && isValidValue(toAmount(amount)) && (
           <div className="tax-preview" style={{ marginBottom: '16px', padding: '10px 14px', background: 'var(--accent-bg)', borderRadius: '10px', fontSize: '13px', border: '1px solid var(--border-accent)' }}>
             {amountType === "fixed" ? (
               <>
@@ -559,61 +595,36 @@ function MoneyTransfer() {
           </div>
         )}
 
-        <div className="user-selection-section">
-          <div className="section-header">
-            <h3>대상 선택</h3>
-            <label className="select-all-label">
-              <input
-                type="checkbox"
-                checked={selectAll}
-                onChange={handleSelectAll}
-                className="checkbox-custom"
-              />
-              <span className="checkmark"></span> 전체 선택
+        <div className="send-section">
+          <div className="section-header" style={{ flexWrap: "wrap", gap: "8px" }}>
+            <p style={{ margin: 0, fontSize: "14px", color: "#475569", wordBreak: "keep-all" }}>
+              학생 칸의 «{action === "send" ? "보내기" : "가져오기"}»를 누르면 바로 처리돼요. 칸을 비워 두면 기본 {amountType === "fixed" ? "금액이에요" : "퍼센트예요"}.
+            </p>
+            <label className="select-all-label" style={{ minHeight: "44px" }}>
+              <input type="checkbox" className="h-5 w-5" checked={selectAll} onChange={handleSelectAll} />
+              전체 선택
             </label>
           </div>
-
+          {selectedUsers.length > 0 && (
+            <button type="submit" className={`submit-btn ${action}`} style={{ marginBottom: "12px" }}
+              disabled={authLoading || bulkBusy || !isValidValue(toAmount(amount))}>
+              {bulkBusy ? <><span className="spinner"></span> 처리 중...</> : `고른 ${selectedUsers.length}명에게${action === "send" ? "" : "서"} ${toAmount(amount) ? `${toAmount(amount).toLocaleString()}${amountType === "fixed" ? currencyUnit : "%"}씩 ` : ""}${action === "send" ? "보내기" : "가져오기"}`}
+            </button>
+          )}
           {authLoading && users.length === 0 ? (
             <div className="loading">사용자 목록을 불러오는 중입니다...</div>
           ) : (
-            <div className="user-list">
-              {users.map((user) => {
-                const previewAmount = previewAmounts[user.id];
-                return (
-                  <div key={user.id} className="user-item">
-                    <label className="user-label">
-                      <input
-                        type="checkbox"
-                        checked={selectedUsers.includes(user.id)}
-                        onChange={() => handleUserSelection(user.id)}
-                        className="checkbox-custom"
-                      />
-                      <span className="checkmark"></span>
-                      <StudentNo member={user} size="xl" />
-                      <div className="user-info">
-                        <span className="user-name">{plainStudentName(user)}</span>
-                        {studentNumberOf(user) === null && (
-                          <span className="user-balance">
-                            {getUserIdentityText(user)}
-                          </span>
-                        )}
-                        <span className="user-balance">
-                          잔액: {user.cash?.toLocaleString() || 0}
-                          {currencyUnit}
-                        </span>
-                        {previewAmount !== undefined && (
-                          <span className={`preview-amount ${action}`}>
-                            {action === "send" ? "+" : "−"}
-                            {previewAmount.toLocaleString()}
-                            {currencyUnit}
-                          </span>
-                        )}
-                      </div>
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
+            <SendGrid
+              users={users} selected={selectedUsers} onToggle={handleUserSelection}
+              own={own} onOwn={(id, v) => setOwn((prev) => ({ ...prev, [id]: v }))}
+              valueOf={valueOf} isValid={isValidValue} busyIds={busyIds} done={done}
+              onSend={(user) => runTransfer([user.id], valueOf(user.id), user)}
+              action={action} unit={amountType === "fixed" ? currencyUnit : "%"}
+              defaultText={toAmount(amount) ? toAmount(amount).toLocaleString() : amountType === "fixed" ? "금액" : "%"}
+              subText={(u) => (studentNumberOf(u) === null ? getUserIdentityText(u) : "")}
+              balanceText={(u) => `잔액 ${u.cash?.toLocaleString() || 0}${currencyUnit}`}
+              previewText={(u) => (previewAmounts[u.id] === undefined ? "" : `${action === "send" ? "+" : "−"}${previewAmounts[u.id].toLocaleString()}${currencyUnit}`)}
+            />
           )}
         </div>
 

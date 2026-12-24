@@ -192,7 +192,7 @@ describe("마이너스 회수는 명시 플래그로만", () => {
     expect(UI).toMatch(/if \(action === "take" && allowNegative && canGoNegative\) \{/);
     const gate = UI.slice(
       UI.indexOf('if (action === "take" && allowNegative && canGoNegative) {'),
-      UI.indexOf("if (submittingRef.current) return;"),
+      UI.indexOf("if (single) setDone("),
     );
     expect(gate).toContain("await confirmDialog(");
     expect(gate).toMatch(/마이너스/); // 결과가 빚이라는 걸 글자로 말한다

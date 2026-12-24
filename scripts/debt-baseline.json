@@ -1,7 +1,7 @@
 {
   "alertConfirm": 0,
-  "important": 552,
+  "important": 523,
   "lintSuppress": 45,
   "bareDepsSuppress": 0,
-  "firestoreDirect": 44
+  "firestoreDirect": 43
 }

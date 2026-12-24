@@ -338,7 +338,7 @@ if (only.includes("roster")) {
     const dashAt = nos.findIndex((n) => n.t === "–");
     return nums.join() === [...nums].sort((a, b) => a - b).join() && (dashAt === -1 || nos.slice(dashAt).every((n) => n.t === "–"));
   };
-  for (const [path, sel] of [["/admin/money-transfer", ".money-transfer-container .user-item .student-no"], ["/admin/coupon-transfer", ".coupon-transfer-container .user-item .student-no"]]) {
+  for (const [path, sel] of [["/admin/money-transfer", ".money-transfer-container .send-cell .student-no"], ["/admin/coupon-transfer", ".coupon-transfer-container .send-cell .student-no"]]) {
     await step(`roster: 교사 ${path}`, async () => {
       await go(T, path);
       await T.page.locator(sel).first().waitFor({ timeout: 15000 * SLOW });
@@ -347,7 +347,7 @@ if (only.includes("roster")) {
       expect(nos.filter((n) => n.t !== "–").length >= 4, `${path} 학생 번호 ${nos.length}개`);
       expect(ascending(nos), `${path} 학번 순 아님: ${nos.map((n) => n.t)}`);
       expect(nos.every((n) => n.px >= 30), `${path} 번호가 작다: ${nos.map((n) => n.px)}`);
-      await T.page.locator(sel.replace(/ \.user-item \.student-no$/, " .user-list")).screenshot({ path: `${OUT}/roster-list${path.replace(/\//g, "-")}.png` }).catch(() => {});
+      await T.page.locator(sel.replace(/ \.send-cell \.student-no$/, " .send-grid")).screenshot({ path: `${OUT}/roster-list${path.replace(/\//g, "-")}.png` }).catch(() => {});
       await shot(T.page, `roster${path.replace(/\//g, "-")}`);
     });
   }
@@ -1397,7 +1397,7 @@ if (want("president")) {
     const me = st.students[1].uid, m0 = (await userDoc(me)).cash;
     const p = S[1].page;
     await go(S[1], "/admin/money-transfer"); await settle(p, 1200);
-    await p.locator(".user-item").nth(1).locator(".user-label").click(); // 번호 순 둘째 줄 = 2번 = 대통령 본인
+    await p.locator(".send-cell").nth(1).locator(".send-pick").click(); // 번호 순 둘째 줄 = 2번 = 대통령 본인
     await p.locator('input[type="number"]').first().fill("700");
     await p.locator("#taxRate").fill("0"); // 화면 기본 세금 10% — 남기면 630 이 들어온다(첫 실측에서 이 시험이 그걸 빼먹었다)
     await p.locator('button[type="submit"]').click();
@@ -1433,7 +1433,7 @@ if (want("president")) {
     const s1 = st.students[0].uid; const c0 = (await userDoc(s1)).coupons || 0;
     const p = S[1].page;
     await go(S[1], "/admin/coupon-transfer"); await settle(p, 1200);
-    await p.locator(".user-item").first().locator(".user-label").click(); // 번호 순 첫 줄 = 1번(화면엔 실명 대신 별명). 체크 상자는 숨겨진 꾸밈 상자 — 이름표를 누른다
+    await p.locator(".send-cell").first().locator(".send-pick").click(); // 번호 순 첫 칸 = 1번(화면엔 실명 대신 별명)
     await p.locator('input[type="number"]').first().fill("2");
     await p.locator('button[type="submit"]').click();
     await waitFor(async () => ((await userDoc(s1)).coupons || 0) === c0 + 2, { timeout: 15000 * SLOW, msg: "UI 쿠폰 보내기 반영" });
@@ -1442,6 +1442,35 @@ if (want("president")) {
     await waitFor(async () => !!(msg = await p.evaluate(() => document.body.innerText.match(/\d+명 쿠폰 처리 완료[^\n]*/)?.[0] || "")), { timeout: 15000 * SLOW, msg: "쿠폰 처리 완료 문구" });
     note("president-coupon-ui", msg);
     expect(/1명 쿠폰 처리 완료/.test(msg), `완료 문구 없음 «${msg}»`);
+  });
+  // 2026-12-24 사용자 «기본 값을 정할 수 있게 하고 버튼 누르면 바로 보내지게 · 한 줄에 4명씩»
+  await step("quicksend: 교사 돈·쿠폰 — 기본 값이 남고, 칸의 버튼 한 번에 바로 가고, 한 줄에 4칸", async () => {
+    const s1 = st.students[0].uid, p = T.page;
+    for (const [path, field, base, own, label] of [["/admin/money-transfer", "cash", 500, 30, "기본 금액"], ["/admin/coupon-transfer", "coupons", 3, 2, "기본 개수"]]) {
+      await go(T, path); await settle(p, 1200);
+      if (field === "cash") await p.locator("#taxRate").fill("0");
+      await p.getByLabel(label, { exact: true }).fill(String(base));
+      await go(T, "/dashboard/tasks"); await settle(p, 600);
+      await go(T, path); await settle(p, 1200); // 다시 들어와도 기본 값이 남아야 한다
+      expect((await p.getByLabel(label, { exact: true }).inputValue()) === String(base), `${path} 기본 값이 안 남았다`);
+      if (field === "cash") await p.locator("#taxRate").fill("0");
+      const cell = p.getByTestId(`send-cell-${s1}`), btn = cell.locator("button");
+      const v0 = (await userDoc(s1))[field] || 0;
+      await btn.dblclick(); // 연타해도 한 번만
+      await waitFor(async () => ((await userDoc(s1))[field] || 0) === v0 + base, { timeout: 15000 * SLOW, msg: `${path} 한 번에 보내기` });
+      await cell.getByText(/✓ .*보냈어요/).waitFor({ timeout: 15000 * SLOW });
+      await settle(p, 1500);
+      expect(((await userDoc(s1))[field] || 0) === v0 + base, `${path} 연타에 두 번 갔다`);
+      await cell.locator('input[type="text"]').fill(String(own)); await btn.click();
+      await waitFor(async () => ((await userDoc(s1))[field] || 0) === v0 + base + own, { timeout: 15000 * SLOW, msg: `${path} 이 학생만 다른 값` });
+      const vp = p.viewportSize(), cols = {};
+      for (const [w, h] of [[820, 1180], [1920, 1080], [vp.width, vp.height]]) { // 1920 에서만 3칸으로 떨어진 적이 있다(글자 확대 → rem 틈)
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(400);
+        cols[w] = await p.getByTestId("send-grid").evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(" ").length);
+      }
+      note(`quicksend${path}`, cols); expect(Object.values(cols).every((c) => c === 4), `${path} 한 줄 4칸이 아니다 ${JSON.stringify(cols)}`);
+      await shot(p, `quicksend${path.replace(/\//g, "-")}`);
+    }
   });
   expectRejections = true;
   // 2026-12-01 사용자 «대통령 직업 승인 가능하도록 수정해줘» → «권한 직업까지 승인하게 해줘 · 끄고 켤 수 있도록».

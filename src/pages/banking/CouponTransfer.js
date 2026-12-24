@@ -1,14 +1,16 @@
-// src/CouponTransfer.js - 로컬 상태 업데이트로 Firestore 사용량 최적화
+// 쿠폰 보내기/가져오기 — 교사·위임 학생·임명된 대통령 모두 서버(adminCouponAction) 한 길로 처리한다(권한·0개 바닥·멱등·기록).
 
-import React, { useState, useEffect, useRef } from "react";
-import { db, functions, httpsCallable } from "../../firebase";
-import { collection, doc, writeBatch, serverTimestamp } from "firebase/firestore";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { functions, httpsCallable } from "../../firebase";
 import { useAuth } from "../../contexts/AuthContext";
 import pageCss from "./CouponTransfer.css?inline";
 import { usePageCss } from "../../hooks/usePageCss";
 import { logger } from '../../utils/logger';
 import { sortByStudentNumber, plainStudentName } from '../../utils/studentOrder';
-import StudentNo from '../../components/ui/StudentNo';
+import { takeSignature } from '../../utils/takeSignature';
+import { toAmount, loadTransferDefault, saveTransferDefault } from '../../utils/transferDefaults';
+import { toast } from '../../utils/toast';
+import SendGrid from '../../components/SendGrid';
 import useAppointedJobTitle from '../../hooks/useAppointedJobTitle';
 
 function CouponTransfer() {
@@ -18,67 +20,52 @@ function CouponTransfer() {
     userDoc,
     allClassMembers, // 전체 학급 구성원
     loading: authLoading,
-    addCouponsToUserById,
-    deductCouponsFromUserById,
-    // 로컬 상태만 업데이트하는 함수 (있다면)
+    setAllClassMembers,
   } = useAuth();
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [busyIds, setBusyIds] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const inFlightRef = useRef(new Set()); // 학생별 잠금 — 두 번 눌러도 한 번, 다른 학생 버튼은 안 씹힘
 
   // 대량 작업 관련 상태 변수
   const [selectedUsers, setSelectedUsers] = useState([]);
-  const [couponAmount, setCouponAmount] = useState("");
+  const [couponAmount, setCouponAmount] = useState(""); // 기본 개수 — 고치면 이 기기에 남는다(transferDefaults)
+  const [own, setOwn] = useState({}); // 그 학생에게만 다르게 보낼 값(비면 기본 개수)
+  const [done, setDone] = useState({}); // 칸마다 «✓ 보냈어요»
   const [amountType, setAmountType] = useState("fixed");
   const [action, setAction] = useState("send");
   const [takeAction, setTakeAction] = useState("delete");
   const [selectAll, setSelectAll] = useState(false);
   
-  // 로컬 사용자 데이터 상태 (실시간 업데이트용)
-  const [localUsers, setLocalUsers] = useState([]);
-  const [localUserDoc, setLocalUserDoc] = useState(null);
-
-  const isAdmin = userDoc?.isAdmin || false;
-  // 위임받은 학생 또는 교사가 임명한 대통령(2026-11-17) — 쿠폰은 rules 상 교사만 직접 쓸 수 있어 이 둘은 서버(adminCouponAction)로 처리한다
+  const isAdmin = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
+  // 위임받은 학생 또는 교사가 임명한 대통령(2026-11-17) — 서버 transferPower.js 가 다시 판정한다
   const isAppointedPresident = useAppointedJobTitle(userDoc, "대통령");
   const isDelegated = !isAdmin && (userDoc?.delegatedPermissions?.couponTransfer === true || isAppointedPresident);
-  const idemKeyRef = useRef(null); // 같은 요청을 두 번 눌러도 한 번만 — 성공하면 비운다
+  const idemKeysRef = useRef(new Map()); // 요청 내용마다 요청 번호 — 실패 뒤 같은 요청을 다시 눌러도 이미 된 학생은 한 번만. 다 되면 지운다
   const classAdmin = isDelegated
     ? allClassMembers?.find(m => m.isAdmin || m.isSuperAdmin)
     : null;
   const adminName = isDelegated ? classAdmin?.name : userDoc?.name;
-  const adminId = isDelegated ? classAdmin?.id : userDoc?.uid;
-  const adminClassCode = userDoc?.classCode;
 
-  // 초기 데이터 설정 — 학번 순(utils/studentOrder)
+  // 학번 순(utils/studentOrder)
+  const users = useMemo(() => sortByStudentNumber(allClassMembers || []), [allClassMembers]);
+
+  // 정해 둔 기본 개수 불러오기(처음엔 1개) — 개수와 퍼센트는 따로 기억한다
+  const myUid = userDoc?.uid || userDoc?.id;
   useEffect(() => {
-    if (allClassMembers) {
-      setLocalUsers(sortByStudentNumber(allClassMembers));
-    }
-  }, [allClassMembers]);
-
-  // userDoc 변경 시 로컬 상태 업데이트
-  useEffect(() => {
-    if (userDoc) {
-      setLocalUserDoc(userDoc);
-    }
-  }, [userDoc]);
-
-  // 화면에 표시할 사용자 목록 (로컬 상태 우선 사용)
-  const users = localUsers.length > 0 ? localUsers : sortByStudentNumber(allClassMembers);
-
-  // 화면에 표시할 현재 사용자 정보 (로컬 상태 우선 사용)
-  const displayUserDoc = localUserDoc || userDoc;
-
-  // 컴포넌트 마운트 시 초기화
-  useEffect(() => {
-    setSelectedUsers([]);
-    setCouponAmount("");
-    setMessage("");
-    setError("");
-    setSelectAll(false);
-  }, []);
+    setCouponAmount(loadTransferDefault(`coupon_${amountType}`, myUid, amountType === "fixed" ? "1" : ""));
+    setOwn({});
+  }, [amountType, myUid]);
+  const isValidValue = (n) => n >= 1 && n <= (amountType === "percentage" ? 100 : 1000000);
+  const changeDefault = (value) => {
+    setCouponAmount(value);
+    if (isValidValue(toAmount(value))) saveTransferDefault(`coupon_${amountType}`, myUid, value);
+  };
+  // 칸에 적은 값이 있으면 그것만 본다 — 잘못 적은 값을 기본 개수로 바꿔 보내지 않는다
+  const valueOf = (id) => toAmount(!selectedUsers.includes(id) && own[id] ? own[id] : couponAmount);
+  useEffect(() => { setDone({}); }, [action]);
 
   // --- 대량 작업 관련 함수들 ---
   const handleUserSelection = (userId) => {
@@ -106,7 +93,7 @@ function CouponTransfer() {
   };
 
   const getPreviewAmounts = () => {
-    if (!couponAmount || selectedUsers.length === 0) return {};
+    if (!toAmount(couponAmount) || selectedUsers.length === 0) return {};
     const preview = {};
     selectedUsers.forEach((userId) => {
       const user = users.find((u) => u.id === userId);
@@ -121,135 +108,69 @@ function CouponTransfer() {
     return preview;
   };
 
-  // 로컬 상태 업데이트 함수
-  const updateLocalState = (userId, couponChange) => {
-    // 사용자 목록 업데이트
-    setLocalUsers(prevUsers => 
-      prevUsers.map(user => 
-        user.id === userId 
-          ? { ...user, coupons: Math.max(0, (user.coupons || 0) + couponChange) }
-          : user
-      )
-    );
-    
-    // 관리자 정보 업데이트 (필요한 경우)
-    if (userId === adminId) {
-      setLocalUserDoc(prev => ({
-        ...prev,
-        coupons: Math.max(0, (prev?.coupons || 0) + couponChange)
-      }));
+  const handleBulkSubmit = (e) => {
+    e.preventDefault();
+    if (!selectedUsers.length || !isValidValue(toAmount(couponAmount))) {
+      setError("학생을 고르고 기본 개수(퍼센트는 1~100)를 정해 주세요.");
+      return;
+    }
+    runTransfer(selectedUsers, toAmount(couponAmount), null);
+  };
+
+  // single = 칸의 버튼으로 바로 보낼 때 그 학생, 여러 명이면 null
+  // 잠금은 확인창보다 먼저 — 빠르게 두 번 눌러 확인창이 두 개 떠 두 번 처리되지 않게. 취소·실패해도 반드시 푼다.
+  const runTransfer = async (targetIds, value, single) => {
+    if (targetIds.some((id) => inFlightRef.current.has(id))) {
+      if (!single) toast.error("아직 처리 중인 학생이 있어요. 잠시 뒤 다시 눌러 주세요.");
+      return;
+    }
+    targetIds.forEach((id) => inFlightRef.current.add(id));
+    setBusyIds(new Set(inFlightRef.current));
+    if (!single) setBulkBusy(true);
+    try {
+      await processTransfer(targetIds, value, single);
+    } finally {
+      targetIds.forEach((id) => inFlightRef.current.delete(id));
+      setBusyIds(new Set(inFlightRef.current));
+      if (!single) setBulkBusy(false);
     }
   };
 
-  const handleBulkSubmit = async (e) => {
-    e.preventDefault();
-    if (!selectedUsers.length || !couponAmount || isNaN(Number(couponAmount))) {
-      setError("사용자를 선택하고 유효한 값을 입력하세요.");
-      return;
-    }
-    
-    setIsProcessing(true);
+  const processTransfer = async (targetIds, value, single) => {
+    if (single) setDone((v) => ({ ...v, [single.id]: "" }));
     setMessage("");
     setError("");
-
+    const takeMode = action === "take" ? (takeAction === "transfer" ? "toMe" : "remove") : undefined;
+    const sig = [takeSignature(action, amountType, value, targetIds), takeMode].join("|"); // 입력이 바뀌면 새 요청 번호(8way codex·gemini)
+    if (!idemKeysRef.current.has(sig)) idemKeysRef.current.set(sig, crypto.randomUUID());
     try {
-      if (!isAdmin) { // 위임·대통령 — 서버가 권한·0개 바닥·멱등·기록을 맡는다
-        const req = { targetUserIds: [...selectedUsers].sort(), action, takeMode: action === "take" ? (takeAction === "transfer" ? "toMe" : "remove") : undefined, amountType, amount: Number(couponAmount) };
-        const sig = JSON.stringify(req); // 입력이 바뀌면 새 요청 번호 — 옛 번호를 쓰면 바뀐 요청의 학생이 «이미 처리됨»으로 빠진다(8way codex·gemini)
-        if (!idemKeyRef.current || idemKeyRef.current.sig !== sig) idemKeyRef.current = { key: crypto.randomUUID(), sig };
-        const r = await httpsCallable(functions, "adminCouponAction")({ ...req, idempotencyKey: idemKeyRef.current.key });
-        const d = r.data || {};
-        setLocalUsers((prev) => prev.map((u) => { const hit = (d.updatedUsers || []).find((x) => x.id === u.id); return hit ? { ...u, coupons: hit.newCoupons } : u; }));
-        const extra = [d.alreadyCount ? `이미 처리됨 ${d.alreadyCount}명` : "", d.noBalanceCount ? `쿠폰이 없어 건너뜀 ${d.noBalanceCount}명` : "", d.clampedCount ? `가진 만큼만 ${d.clampedCount}명` : "", d.failures?.length ? `실패 ${d.failures.length}명(${d.failures.map((f) => f.reason).filter((v, i, a) => a.indexOf(v) === i).join(", ")})` : ""].filter(Boolean).join(" · ");
-        if (!d.failures?.length) idemKeyRef.current = null; // 실패가 있으면 같은 요청 그대로 다시 눌러 실패한 학생만
-        if (!d.count && !d.alreadyCount && d.failures?.length) { setError(`쿠폰을 처리하지 못했어요 — ${extra}`); setTimeout(() => setError(""), 6000); return; }
-        setMessage(`${d.count || 0}명 쿠폰 처리 완료 (총 ${(d.totalProcessed || 0).toLocaleString()}개)${extra ? ` — ${extra}` : ""}`);
-        if (!d.failures?.length) { setCouponAmount(""); setSelectedUsers([]); setSelectAll(false); }
-        setTimeout(() => setMessage(""), 5000);
+      const r = await httpsCallable(functions, "adminCouponAction")({
+        targetUserIds: [...targetIds].sort(), action, takeMode, amountType, amount: value, idempotencyKey: idemKeysRef.current.get(sig),
+      });
+      const d = r.data || {};
+      const failed = d.failures?.length || 0;
+      setAllClassMembers((prev) => prev.map((u) => { const hit = (d.updatedUsers || []).find((x) => x.id === u.id); return hit ? { ...u, coupons: hit.newCoupons } : u; }));
+      const extra = [d.alreadyCount ? `이미 처리됨 ${d.alreadyCount}명` : "", d.noBalanceCount ? `쿠폰이 없어 건너뜀 ${d.noBalanceCount}명` : "", d.clampedCount ? `가진 만큼만 ${d.clampedCount}명` : "", failed ? `실패 ${failed}명(${d.failures.map((f) => f.reason).filter((v, i, a) => a.indexOf(v) === i).join(", ")})` : ""].filter(Boolean).join(" · ");
+      if (!failed || !single) idemKeysRef.current.delete(sig); // 답을 받은 요청은 끝. 답이 없으면(catch) 남겨 다시 눌러도 두 번 안 간다
+      if (single) {
+        if (failed) { toast.error(`${plainStudentName(single)} — 처리하지 못했어요: ${d.failures[0].reason}`); return; }
+        setOwn((v) => ({ ...v, [single.id]: "" }));
+        const verb = action === "send" ? "보냈어요" : takeMode === "toMe" ? "가져왔어요" : "없앴어요";
+        setDone((v) => ({ ...v, [single.id]: d.count ? `✓ ${(d.totalProcessed || 0).toLocaleString()}개 ${verb}` : d.alreadyCount ? "이미 처리된 요청이에요" : "쿠폰이 없어 건너뛰었어요" }));
         return;
       }
-      const batch = writeBatch(db);
-      let successCount = 0;
-      let totalAmount = 0;
-      const updateQueue = []; // 로컬 업데이트를 위한 큐
-
-      for (const userId of selectedUsers) {
-        const userToUpdate = users.find((user) => user.id === userId);
-        if (!userToUpdate) continue;
-
-        const currentCoupons = Number(userToUpdate.coupons || 0);
-        const transferAmount = calculateAmount(currentCoupons, couponAmount);
-        totalAmount += transferAmount;
-
-        try {
-          if (action === "send") {
-            // 쿠폰 지급
-            await addCouponsToUserById(userId, transferAmount);
-            updateQueue.push({ userId, change: transferAmount });
-          } else { // 'take'
-            if (takeAction === "transfer") {
-              // 사용자에게서 차감하고 관리자에게 추가
-              await deductCouponsFromUserById(userId, transferAmount);
-              await addCouponsToUserById(adminId, transferAmount);
-              updateQueue.push({ userId, change: -transferAmount });
-              updateQueue.push({ userId: adminId, change: transferAmount });
-            } else { // 'delete'
-              // 사용자에게서만 차감
-              await deductCouponsFromUserById(userId, transferAmount);
-              updateQueue.push({ userId, change: -transferAmount });
-            }
-          }
-
-          // 로그 기록
-          const logRef = doc(collection(db, "activity_logs"));
-          const logActionDetail = action === "send" 
-            ? "대량 지급" 
-            : takeAction === "transfer" 
-              ? "대량 회수(관리자 이전)" 
-              : "대량 삭제";
-          
-          const logDetails = `관리자(${adminName})가 ${userToUpdate.name}님에게 쿠폰 ${transferAmount.toLocaleString()}개를 ${logActionDetail}했습니다. (${amountType === 'percentage' ? `${couponAmount}% 적용` : '고정 개수'})`;
-          
-          batch.set(logRef, {
-            userId,
-            userName: userToUpdate.name,
-            timestamp: serverTimestamp(),
-            type: "couponAdminAction",
-            description: logDetails,
-            classCode: adminClassCode,
-            adminId,
-            adminName
-          });
-
-          successCount++;
-        } catch (userError) {
-          logger.error(`사용자 ${userId} 처리 중 오류:`, userError);
-        }
-      }
-
-      await batch.commit();
-
-      // 로컬 상태 즉시 업데이트 (Firestore 읽기 없이)
-      updateQueue.forEach(({ userId, change }) => {
-        updateLocalState(userId, change);
-      });
-
-      setMessage(`${successCount}명에게 쿠폰 처리가 완료되었습니다. (총 ${totalAmount.toLocaleString()}개)`);
-      setCouponAmount("");
-      setSelectedUsers([]);
+      // 실패한 학생만 골라 둔다 — 다시 누르면 그 학생들만 가고, 이미 받은 학생은 또 받지 않는다
+      const failedIds = (d.failures || []).map((f) => f.id);
+      setSelectedUsers((prev) => prev.filter((id) => !targetIds.includes(id) || failedIds.includes(id)));
       setSelectAll(false);
-      
-      // 성공 메시지를 3초 후 자동 제거
-      setTimeout(() => setMessage(""), 3000);
-      
+      if (!d.count && !d.alreadyCount && failed) { setError(`쿠폰을 처리하지 못했어요 — ${extra}`); setTimeout(() => setError(""), 6000); return; }
+      setMessage(`${d.count || 0}명 쿠폰 처리 완료 (총 ${(d.totalProcessed || 0).toLocaleString()}개)${extra ? ` — ${extra}` : ""}`);
+      setTimeout(() => setMessage(""), 5000);
     } catch (err) {
-      logger.error("대량 처리 중 오류:", err);
-      setError(`오류 발생: ${err.message}`);
-      
-      // 오류 메시지를 5초 후 자동 제거
+      logger.error("쿠폰 처리 중 오류:", err);
+      if (single) { toast.error(`${plainStudentName(single)} — 처리하지 못했어요: ${err.message} (다시 눌러도 두 번 처리되지 않아요)`); return; }
+      setError(`오류 발생: ${err.message} — 고른 학생 그대로 다시 누르면 두 번 처리되지 않아요.`);
       setTimeout(() => setError(""), 5000);
-    } finally {
-      setIsProcessing(false);
     }
   };
 
@@ -280,7 +201,7 @@ function CouponTransfer() {
       <div className="header">
         <h3>쿠폰 대량 관리</h3>
         <div className="admin-info">
-          <span className="admin-label">{isDelegated ? `${userDoc?.name} (위임: ${adminName})` : (displayUserDoc?.name || "사용자")}</span>
+          <span className="admin-label">{isDelegated ? `${userDoc?.name} (위임: ${adminName})` : (userDoc?.name || "사용자")}</span>
         </div>
       </div>
       
@@ -329,6 +250,7 @@ function CouponTransfer() {
         )}
         
         <div className="amount-section">
+          <strong style={{ display: "block", marginBottom: "8px", fontSize: "14px", color: "#1e293b" }}>기본 {amountType === "fixed" ? "개수" : "퍼센트"} <small style={{ fontWeight: 500, color: "#64748b" }}>— 정해 두면 다음에도 그대로예요</small></strong>
           <div className="amount-type-selector">
             <label className={`type-option ${amountType === 'fixed' ? 'active' : ''}`}>
               <input 
@@ -350,72 +272,42 @@ function CouponTransfer() {
             </label>
           </div>
           <div className="amount-input-group">
-            <input 
-              type="number" 
-              value={couponAmount} 
-              onChange={(e) => setCouponAmount(e.target.value)} 
-              placeholder={amountType === 'fixed' ? '쿠폰 개수' : '퍼센트'} 
-              min="1" 
-              required 
-              className="amount-input"
-            />
+            <input type="number" min="1" max={amountType === "percentage" ? "100" : undefined} className="amount-input"
+              aria-label="기본 개수" placeholder={amountType === "fixed" ? "기본 개수" : "기본 퍼센트"}
+              value={couponAmount} onChange={(e) => changeDefault(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
             <span className="amount-unit">{amountType === 'fixed' ? '개' : '%'}</span>
           </div>
         </div>
         
-        <div className="user-selection-section">
-          <div className="section-header">
-            <h3>대상 선택</h3>
-            <label className="select-all-label">
-              <input 
-                type="checkbox" 
-                checked={selectAll} 
-                onChange={handleSelectAll} 
-                className="checkbox-custom"
-              /> 
-              <span className="checkmark"></span>
+        <div className="send-section">
+          <div className="section-header" style={{ flexWrap: "wrap", gap: "8px" }}>
+            <p style={{ margin: 0, fontSize: "14px", color: "#475569", wordBreak: "keep-all" }}>
+              학생 칸의 «{action === "send" ? "보내기" : "가져오기"}»를 누르면 바로 처리돼요. 칸을 비워 두면 기본 {amountType === "fixed" ? "개수" : "퍼센트"}예요.
+            </p>
+            <label className="select-all-label" style={{ minHeight: "44px" }}>
+              <input type="checkbox" className="h-5 w-5" checked={selectAll} onChange={handleSelectAll} />
               전체 선택
             </label>
           </div>
-          <div className="user-list">
-            {users.map(user => (
-              <div key={user.id} className="user-item">
-                <label className="user-label">
-                  <input 
-                    type="checkbox" 
-                    className="checkbox-custom"
-                    checked={selectedUsers.includes(user.id)} 
-                    onChange={() => handleUserSelection(user.id)} 
-                  />
-                  <span className="checkmark"></span>
-                  <StudentNo member={user} size="xl" />
-                  <div className="user-info">
-                    <span className="user-name">{plainStudentName(user)}</span>
-                    <span className="user-balance">쿠폰: {user.coupons?.toLocaleString() || 0}개</span>
-                    {previewAmounts[user.id] !== undefined && (
-                      <span className={`preview-amount ${action}`}>
-                        {action === 'send' ? '+' : '-'}{previewAmounts[user.id].toLocaleString()}개
-                      </span>
-                    )}
-                  </div>
-                </label>
-              </div>
-            ))}
-          </div>
+          {selectedUsers.length > 0 && (
+            <button type="submit" className={`submit-btn ${action}`} style={{ marginBottom: "12px" }} disabled={bulkBusy || !isValidValue(toAmount(couponAmount))}>
+              {bulkBusy ? "처리 중..." : `고른 ${selectedUsers.length}명에게${action === "send" ? "" : "서"} ${toAmount(couponAmount) ? `${toAmount(couponAmount).toLocaleString()}${amountType === "fixed" ? "개" : "%"}씩 ` : ""}${action === "send" ? "보내기" : "가져오기"}`}
+            </button>
+          )}
+          <SendGrid
+            users={users} selected={selectedUsers} onToggle={handleUserSelection}
+            own={own} onOwn={(id, v) => setOwn((prev) => ({ ...prev, [id]: v }))}
+            valueOf={valueOf} isValid={isValidValue} busyIds={busyIds} done={done}
+            onSend={(user) => runTransfer([user.id], valueOf(user.id), user)}
+            action={action} unit={amountType === "fixed" ? "개" : "%"}
+            defaultText={toAmount(couponAmount) ? toAmount(couponAmount).toLocaleString() : amountType === "fixed" ? "개수" : "%"}
+            balanceText={(u) => `쿠폰 ${u.coupons?.toLocaleString() || 0}개`}
+            previewText={(u) => (previewAmounts[u.id] === undefined ? "" : `${action === "send" ? "+" : "−"}${previewAmounts[u.id].toLocaleString()}개`)}
+          />
         </div>
-        <button 
-          type="submit" 
-          className={`submit-btn ${action}`} 
-          disabled={isProcessing}
-        >
-          {isProcessing ? '처리 중...' : '실행'}
-        </button>
       </form>
 
-      {/* '학급 사용자 목록'을 여기서 한 번 더 그리고 있었다 — 바로 위 '대상 선택'이
-          같은 학생을 같은 순서로 쿠폰 수까지 붙여 이미 보여준다. 21명 학급에서 화면이
-          두 배로 길어지기만 했다(돈 보내기 페이지엔 원래 없다). 현금은 쿠폰 페이지에서
-          쓰지 않는 정보라 함께 정리한다. */}
     </div>
   );
 }

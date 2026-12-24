@@ -9,6 +9,7 @@
 export const PRESERVED_KEY_PREFIXES = [
   "alchan_lb_draft_", // 학습 게시판 작성 중 글(임시저장)
   "recentlyUsedItems_", // 사용 중 아이템 5분 타이머 표시(기기 로컬 전용 상태)
+  "alchan_transfer_default_", // 돈·쿠폰 보내기 기본 값(transferDefaults.js — 선생님이 정한 값)
   // 🔑 로그인 힌트(비밀번호 아님). 학생이 '아이디 저장'을 켰을 때만 생기는 값들이고,
   //    이게 날아가면 다음 로그인에 **학급코드까지 다시 타이핑**해야 한다.
   //    웨일북처럼 껐다 켜는 교실 기기에서 「자동 채움이 없다」의 실체가 이것이었다.

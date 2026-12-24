@@ -108,8 +108,9 @@ describe("🔒 학생 목록은 학번 순", () => {
 
   it("돈·쿠폰 보내기/가져오기와 학생 송금·선물 창은 큰 번호를 쓴다", () => {
     const has = (f, s) => readFileSync(join(SRC, f), "utf8").includes(s);
-    expect(has("pages/banking/MoneyTransfer.js", '<StudentNo member={user} size="xl" />')).toBe(true);
-    expect(has("pages/banking/CouponTransfer.js", '<StudentNo member={user} size="xl" />')).toBe(true);
+    expect(has("components/SendGrid.js", '<StudentNo member={user} size="xl" />')).toBe(true);
+    expect(has("pages/banking/MoneyTransfer.js", "<SendGrid")).toBe(true);
+    expect(has("pages/banking/CouponTransfer.js", "<SendGrid")).toBe(true);
     expect(has("components/modals/TransferModal.js", "<StudentPicker")).toBe(true);
     expect(has("components/modals/GiftCouponModal.js", "<StudentPicker")).toBe(true);
     expect(has("contexts/AuthContext.js", "sortByStudentNumber(classMembers)")).toBe(true);
