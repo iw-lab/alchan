@@ -50,7 +50,7 @@ export const LEARNING_GALLERY = {
   siteArtQuest: {"image": "/images/learning/artquest.webp", "tagline": "진짜 명화 222점이 걸린 3D 미술관을 걸으며 잃어버린 이름표를 되찾는다", "tags": ["미술","3D","학교 대항"]},
   siteWhirlwood: {"image": "/images/learning/whirlwood.webp", "tagline": "지휘봉을 저으면 숲속 동물 악단이 내 빠르기·셈여림대로 명곡 102곡을 연주한다", "tags": ["음악","리듬","학교 대항"]},
   siteTinHelmet: {"image": "/images/learning/tinhelmet.webp", "tagline": "태엽 장난감 로봇 군단을 막는 횡스크롤 액션 — 3장 15스테이지, 둘이 같이도 된다", "tags": ["수학","영어","음악","액션","학교 대항"]},
-  siteBingleStep: {"image": "/images/learning/bingle-step.webp", "tagline": "별등불을 색동 끈에 매달아 빙글 돌리며 박자에 맞춰 징검돌을 건너는 원버튼 3D 리듬 게임", "tags": ["음악","리듬","학교 대항","3D"]},
+  siteBingleStep: {"image": "/images/learning/bingle-step.webp", "tagline": "두 친구가 색동 끈을 맞잡고 박자에 맞춰 빙글 돌며 징검돌을 건너는 원버튼 3D 리듬 게임", "tags": ["음악","리듬","학교 대항","3D"]},
   siteBlocknuri: {"image": "/images/learning/blocknuri.webp", "tagline": "블록 1,026종으로 친구들과 한 세계를 짓고, 작업실에서 나만의 블록·규칙을 만들어 나눈다", "tags": ["수학","영어","만들기","3D","학교 대항"]},
   siteWhileplay: {"image": "/images/learning/whileplay.webp", "tagline": "블록에서 파이썬·자바스크립트까지, 한 단계씩 진짜 게임을 지으며 배우는 코딩 수업 — 12개 프로젝트 62단계", "tags": ["정보","만들기"]},
   siteStarlightHeroes: {"image": "/images/learning/starlight-heroes.webp", "tagline": "문제를 풀어 별빛을 모아 다섯 직업 용사로 10개 지역 몬스터 100종과 싸우는 3D 모험 RPG", "tags": ["수학","영어","국어","과학","사회","3D","액션"]},
