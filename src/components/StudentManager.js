@@ -8,10 +8,8 @@ import { db, functions as firebaseFunctions } from "../firebase";
 import {
   collection,
   doc,
-  getDoc,
   getDocs,
   updateDoc,
-  deleteDoc,
   query,
   where,
 } from "firebase/firestore";
@@ -30,7 +28,6 @@ import {
   Check,
   AlertCircle,
   CheckCircle2,
-  User,
   Lock,
   GraduationCap,
 } from "lucide-react";
@@ -57,6 +54,7 @@ import { sortByStudentNumber, plainStudentName } from "../utils/studentOrder";
 import StudentNo from "./ui/StudentNo";
 import LoginCardsSheet from "./LoginCardsSheet";
 import { markGuideFlag } from "../utils/todayTip";
+import { makeAlias, buildDisplayName, stripNumberPrefix } from "../utils/alias";
 
 // 랜덤 비밀번호 생성
 const generatePassword = (length = 8) => {
@@ -90,7 +88,6 @@ const StudentManager = () => {
   const [editingStudent, setEditingStudent] = useState(null);
 
   // 단일 추가 폼
-  const [newStudentName, setNewStudentName] = useState("");
   const [newStudentNumber, setNewStudentNumber] = useState("");
   const [newStudentPassword, setNewStudentPassword] = useState("");
   const [parentalConsent, setParentalConsent] = useState(false);
@@ -169,8 +166,8 @@ const StudentManager = () => {
 
   // 단일 학생 추가 (Cloud Function 사용)
   const handleAddStudent = async () => {
-    if (!newStudentName.trim() || !newStudentNumber.trim()) {
-      toast.error("이름과 번호를 입력해주세요.");
+    if (!newStudentNumber.trim()) {
+      toast.error("번호를 입력해주세요.");
       return;
     }
 
@@ -187,7 +184,8 @@ const StudentManager = () => {
       const createStudentAccounts = httpsCallable(firebaseFunctions, "createStudentAccounts");
       const result = await createStudentAccounts({
         students: [{
-          name: newStudentName.trim(),
+          // 🔒 이름은 받지 않는다 — 처리방침 «실명 수집 안 함»과 같게. 학생이 첫 로그인 때 별명을 고른다.
+          name: buildDisplayName(newStudentNumber, makeAlias()),
           email: email,
           password: password,
           number: parseInt(newStudentNumber),
@@ -197,7 +195,6 @@ const StudentManager = () => {
       const data = result.data;
       if (data.success.length > 0) {
         toast.success(`학생 추가 완료!\n이메일: ${email}\n비밀번호: ${password}`);
-        setNewStudentName("");
         setNewStudentNumber("");
         setNewStudentPassword("");
         setParentalConsent(false);
@@ -329,6 +326,26 @@ const StudentManager = () => {
   };
 
   // 학생 삭제
+  // 🗑️ 로그인 계정 + 모든 기록을 서버가 한 번에 지운다(처리방침 «즉시 파기»)
+  const deleteStudents = async (targetUids) => {
+    setProcessing(true);
+    try {
+      const { data } = await httpsCallable(firebaseFunctions, "deleteAccounts", { timeout: 300000 })({ targetUids });
+      setSelectedStudents(new Set(data.failed.map((f) => f.uid))); // 못 지운 학생은 골라 둔 채 — 바로 다시 누를 수 있게
+      if (data.failed.length > 0) {
+        toast.error(`${data.deleted.length}명 삭제 완료, ${data.failed.length}명 실패\n${data.failed[0].reason}`);
+      } else {
+        toast.success(`${data.deleted.length}명의 학생이 삭제되었습니다.`);
+      }
+    } catch (error) {
+      logger.error("Failed to delete students:", error);
+      toast.error(`삭제 실패: ${error.message}`);
+    } finally {
+      setProcessing(false);
+      loadStudents(true);
+    }
+  };
+
   const handleDeleteStudent = async (student) => {
     if (
       !(await confirmDialog(
@@ -337,31 +354,7 @@ const StudentManager = () => {
       return;
     }
 
-    setProcessing(true);
-    try {
-      // Firestore 문서 삭제
-      await deleteDoc(doc(db, "users", student.id));
-
-      // 학급 학생 수 감소
-      const classRef = doc(db, "classes", classCode);
-      const currentClass = await getDoc(classRef);
-      if (currentClass.exists()) {
-        await updateDoc(classRef, {
-          studentCount: Math.max(
-            0,
-            (currentClass.data().studentCount || 0) - 1,
-          ),
-        });
-      }
-
-      toast.success("학생이 삭제되었습니다.");
-      await loadStudents(true);
-    } catch (error) {
-      logger.error("Failed to delete student:", error);
-      toast.error(`삭제 실패: ${error.message}`);
-    } finally {
-      setProcessing(false);
-    }
+    await deleteStudents([student.id]);
   };
 
   // 선택된 학생 일괄 삭제
@@ -375,66 +368,7 @@ const StudentManager = () => {
       return;
     }
 
-    setProcessing(true);
-    let deleteCount = 0;
-    const failed = [];
-
-    for (const studentId of selectedStudents) {
-      try {
-        // 서브컬렉션 정리
-        const subCollections = [
-          "transactions",
-          "portfolio",
-          "inventory",
-          "completedTasks",
-          "financials",
-          "products",
-          "loans",
-          "settings",
-          "badges",
-          "properties",
-        ];
-        for (const sub of subCollections) {
-          const subSnap = await getDocs(
-            collection(db, "users", studentId, sub),
-          );
-          for (const subDoc of subSnap.docs) {
-            await deleteDoc(subDoc.ref);
-          }
-        }
-        // 유저 문서 삭제
-        await deleteDoc(doc(db, "users", studentId));
-        deleteCount++;
-      } catch (err) {
-        logger.error(`Failed to delete student ${studentId}:`, err);
-        failed.push(studentId);
-      }
-    }
-
-    try {
-      // 학급 학생 수 업데이트
-      const classRef = doc(db, "classes", classCode);
-      const currentClass = await getDoc(classRef);
-      if (currentClass.exists()) {
-        await updateDoc(classRef, {
-          studentCount: Math.max(
-            0,
-            (currentClass.data().studentCount || 0) - deleteCount,
-          ),
-        });
-      }
-    } catch (err) {
-      logger.error("Failed to update student count:", err);
-    }
-
-    setSelectedStudents(new Set());
-    if (failed.length > 0) {
-      toast.error(`${deleteCount}명 삭제 완료, ${failed.length}명 실패`);
-    } else {
-      toast.success(`${deleteCount}명의 학생이 삭제되었습니다.`);
-    }
-    await loadStudents(true);
-    setProcessing(false);
+    await deleteStudents([...selectedStudents]);
   };
 
   // 비밀번호 복사
@@ -685,15 +619,11 @@ const StudentManager = () => {
         }
       >
         <div className="space-y-4">
+          <Alert variant="info">
+            학생의 실제 이름은 받지 않아요. 번호로 구분하고, 별명은 학생이 첫 로그인 때 골라요.
+          </Alert>
           <Input
-            label="학생 이름"
-            icon={User}
-            value={newStudentName}
-            onChange={(e) => setNewStudentName(e.target.value)}
-            placeholder="홍길동"
-          />
-          <Input
-            label="번호 (학번)"
+            label="번호 (출석번호)"
             icon={GraduationCap}
             type="number"
             value={newStudentNumber}
@@ -1096,11 +1026,12 @@ const StudentManager = () => {
                 if (!editingStudent) return;
                 setProcessing(true);
                 try {
+                  const alias = editingStudent.newAlias || stripNumberPrefix(editingStudent.name);
                   await updateDoc(doc(db, "users", editingStudent.id), {
-                    name: editingStudent.name,
-                    nickname: editingStudent.name,
+                    name: buildDisplayName(editingStudent.studentNumber, alias),
+                    nickname: alias,
                     // 🔒 교사가 이름을 고치면 "학생이 스스로 정한 닉네임"이라는 신뢰가 깨진다.
-                    //    이 화면이 넣는 값은 실명일 수 있고(위 학생 추가 라벨이 "학생 이름"·"홍길동"),
+                    //    예전에 이 화면으로 넣은 값은 실명일 수 있고(2026-12-30 에 이름 입력칸을 없앴다),
                     //    AAP 는 hasSetNickname === true 를 "자기결정 닉네임"의 증명으로 삼아
                     //    그 값을 **외부 학습앱에 보낸다**(functions/aap/handlers.js).
                     //    여기서 플래그를 안 내리면 교사의 평범한 명단 수정 한 번으로
@@ -1126,13 +1057,21 @@ const StudentManager = () => {
       >
         {editingStudent && (
           <div className="space-y-4">
-            <Input
-              label="이름"
-              value={editingStudent.name}
-              onChange={(e) =>
-                setEditingStudent({ ...editingStudent, name: e.target.value })
-              }
-            />
+            <div className="space-y-1.5" data-testid="edit-alias">
+              <span className="block text-sm font-medium text-slate-600">별명</span>
+              <div className="flex items-center gap-2">
+                <span className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800">
+                  {editingStudent.newAlias || stripNumberPrefix(editingStudent.name)}
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={() => setEditingStudent({ ...editingStudent, newAlias: makeAlias() })}
+                >
+                  새 별명 뽑기
+                </Button>
+              </div>
+              <p className="text-xs text-slate-500">실제 이름은 넣지 않아요. 저장하면 학생이 다음 로그인 때 별명을 다시 골라요.</p>
+            </div>
             <Input
               label="번호"
               type="number"

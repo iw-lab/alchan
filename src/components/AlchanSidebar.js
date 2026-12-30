@@ -1440,14 +1440,18 @@ export default function AlchanSidebar({
         }}
       >
         {/* 로고 영역 */}
-        <div className="h-16 min-h-16 flex items-center relative" style={{ background: 'linear-gradient(115deg, #3730a3, #4f46e5 60%, #7c3aed)' }}>
+        {/* 알찬 얼굴이라 둥근 카드 + ALCHAN 을 유지한다 — 12-22 정리 때 빠져 «단조롭다»고 되돌렸다 */}
+        <div data-testid="sidebar-brand" className="h-[72px] min-h-[72px] mx-4 mt-3 flex items-center relative rounded-2xl overflow-hidden" style={{ background: 'linear-gradient(115deg, #3730a3, #4f46e5 60%, #7c3aed)', boxShadow: '0 4px 14px rgba(67, 56, 202, 0.28)' }}>
           <div className="flex items-center gap-3.5 px-4 w-full relative z-10">
-            <div className="p-1 rounded-xl bg-white/20">
-              <AppIcon style={{ width: "32px", height: "32px" }} />
+            <div className="p-1.5 rounded-xl bg-white/20">
+              <AppIcon style={{ width: "36px", height: "36px" }} />
             </div>
             <div className="flex flex-col justify-center">
               <span className="text-[22px] font-black leading-tight font-jua text-white">
                 알찬
+              </span>
+              <span className="text-xs font-bold tracking-[0.2em] leading-tight mt-0.5 text-white/80">
+                ALCHAN
               </span>
             </div>
           </div>
@@ -1457,7 +1461,7 @@ export default function AlchanSidebar({
               onClick={onClose}
               aria-label="메뉴 닫기"
               className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full border-0 cursor-pointer flex items-center justify-center"
-              style={{ background: 'var(--bg-hover)', color: 'var(--text-secondary)' }}
+              style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}
             >
               <X size={20} />
             </button>

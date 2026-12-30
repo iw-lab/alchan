@@ -398,7 +398,7 @@ const PrivacyPolicy = () => {
  title="12. 개인정보처리방침 변경"
  content={
  <p className="text-slate-700 leading-relaxed">
- 이 개인정보처리방침은 2026년 3월 16일부터 적용됩니다.
+ 이 개인정보처리방침은 2026년 12월 15일부터 적용됩니다(처음 시행 2026년 3월 16일).
  내용 변경 시 시행 <strong className="text-slate-800">7일 전</strong>부터 서비스 공지사항을 통해 고지합니다.
  중요한 변경(수집 항목 추가, 제3자 제공 등)은 <strong className="text-slate-800">30일 전</strong>에 고지하고 별도 동의를 받습니다.
  </p>
@@ -409,7 +409,7 @@ const PrivacyPolicy = () => {
  {/* 하단 */}
  <div className="mt-12 pt-8 border-t border-slate-200">
  <p className="text-center text-slate-500 text-sm">
- 본 개인정보처리방침은 「개인정보 보호법」에 따라 작성되었습니다. · 시행일 2026년 3월 16일
+ 본 개인정보처리방침은 「개인정보 보호법」에 따라 작성되었습니다. · 시행일 2026년 12월 15일
  </p>
  </div>
  </div>

@@ -2,13 +2,14 @@
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
-import { verifyClassCode, db } from "../../firebase";
-import { doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { verifyClassCode, db, auth, functions } from "../../firebase";
+import { doc, updateDoc } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 import {
  updatePassword,
  EmailAuthProvider,
  reauthenticateWithCredential,
- deleteUser,
+ signOut,
 } from "firebase/auth";
 import Avatar from "../../components/Avatar";
 import { buildAvatarOverlays } from "../../utils/avatarShop";
@@ -212,12 +213,11 @@ export default function MyProfile() {
  );
  await reauthenticateWithCredential(user, credential);
 
- // Firebase Auth 계정 삭제 (먼저! 실패하면 Firestore 데이터 보존)
- await deleteUser(user);
-
- // Auth 삭제 성공 후 Firestore 사용자 문서 삭제
- const userRef = doc(db, "users", userId);
- await deleteDoc(userRef);
+ // 🗑️ 로그인 계정과 모든 기록을 서버가 지운다. 전에는 로그인 계정을 먼저 지운 뒤
+ //    화면에서 문서를 지우려 해서 기록이 남았다(2026-12-30).
+ await user.getIdToken(true); // 방금 확인한 비밀번호 시각을 토큰에 싣는다
+ await httpsCallable(functions, "deleteAccounts", { timeout: 300000 })({ self: true });
+ await signOut(auth);
 
  toast.success("계정이 삭제되었습니다.");
  } catch (err) {

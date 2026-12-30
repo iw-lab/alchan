@@ -24,6 +24,7 @@ E2E_SLOW=6 node scripts/e2e/run.mjs      # 컴퓨터가 바쁠 때(부하 100+) 
 - **배치 실측** `layout-probe.mjs` — 폰 2·태블릿 2·PC 2 크기에서 전 화면의 «보이는 결함»(잘림·낱말 꺾임·덮임·화면 CSS 샘·본문 폭·여백·대비)을 센다.
   `node scripts/e2e/seed-rich.mjs` 로 «돈 10억·26명·법안·경매» 씨앗을 넣고 `node scripts/e2e/layout-probe.mjs --strict`(열리는 창까지 = `--open`).
   빌드본을 재려면 정적 서버를 띄우고 `--base http://127.0.0.1:<포트>`. 하나라도 있으면 종료코드 1(`LAYOUT PROBE FAIL`). 2026-11-25 첫 실측 1815 → 0.
+- **삭제 실측** `delete-probe.mjs` — 학생 삭제·선생님 탈퇴가 로그인 계정·문서·하위 기록을 전부 지우는지, 남의 반·학생 자가삭제는 막는지(run.mjs 다음에).
 - 판정: `console.error`·`pageerror`·에뮬레이터 4xx/5xx·화면의 «권한/오류» 문구 + 시나리오별 Firestore 대조.
   하나라도 어긋나면 종료코드 1 (`E2E FAIL`), 전부 맞으면 `E2E PASS console_errors=0`.
 - 실패한 단계는 모든 세션의 화면을 `$E2E_OUT/FAIL-<단계>-<역할>.png` 로 남긴다.

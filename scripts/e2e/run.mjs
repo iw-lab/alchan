@@ -292,7 +292,6 @@ await step("teacher-add-student(UI)", async () => {
   const p = T.page;
   await go(T, "/admin/students");
   await p.getByRole("button", { name: /학생 추가/ }).first().click();
-  await p.getByPlaceholder("홍길동").fill("이학생");
   await p.getByPlaceholder("1").first().fill("1");
   await p.getByPlaceholder("자동 생성됨").fill("pass1111");
   await p.getByText(/개인정보 수집·이용 동의를/).click();

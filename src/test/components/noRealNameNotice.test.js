@@ -33,6 +33,33 @@ describe("개인정보처리방침이 실제와 맞다", () => {
   });
 });
 
+describe("학생 추가·수정 화면은 실명을 받지 않는다", () => {
+  // 처리방침은 «실명 수집 안 함»인데 이 화면이 «학생 이름 · 홍길동»을 받고 있었다(2026-12-30, 학운위 서류 대조에서 발견).
+  const src = read("src/components/StudentManager.js");
+  it("⭐ 이름 입력칸이 없다", () => {
+    expect(src).not.toMatch(/label="(학생 )?이름"/);
+    expect(src).not.toContain('placeholder="홍길동"');
+    expect(src).not.toMatch(/name: e\.target\.value/);
+  });
+  it("⭐ 새 학생 이름은 번호+별명으로 만든다", () => {
+    expect(src).toContain("name: buildDisplayName(newStudentNumber, makeAlias())");
+  });
+  it("⭐ 처리방침의 시행일이 문서 안에서 하나다", () => {
+    const p = read("src/pages/legal/PrivacyPolicy.js");
+    const top = p.match(/시행일: (\d+년 \d+월 \d+일)/)[1];
+    expect(p).toContain(`${top}부터 적용됩니다`);
+    expect(p).toContain(`· 시행일 ${top}`);
+  });
+});
+
+describe("사이드바 로고", () => {
+  it("⭐ 둥근 카드와 ALCHAN 글자가 있다(12-22 정리 때 빠졌던 것)", () => {
+    const src = read("src/components/AlchanSidebar.js");
+    expect(src).toMatch(/data-testid="sidebar-brand" className="[^"]*rounded-2xl/);
+    expect(src).toMatch(/>\s*ALCHAN\s*</);
+  });
+});
+
 describe("신고·고소장 보관 기한", () => {
   it.each(["src/pages/government/PoliceStation.js", "src/pages/government/Court.js"])(
     "⭐ %s 는 새 문서에 expireAt 을 넣는다",

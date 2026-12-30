@@ -158,6 +158,7 @@ exports.claimQuizReward = require("./quizRewardService").claimQuizReward;
 const taxSettlement = require("./taxSettlementService");
 exports.readTaxSheet = taxSettlement.readTaxSheet;
 exports.applyTaxSettlement = taxSettlement.applyTaxSettlement;
+exports.deleteAccounts = require("./accountDeletionService").deleteAccounts; // 🗑️ 학생 삭제·본인 탈퇴 — 로그인 계정과 기록까지 전부
 exports.kkamjiAction = require("./kkamjiService").kkamjiAction; // ⛏️ 깜지코인 — 채굴·국고 매입·벌금·선물·장터
 
 // 주기 작업(주가·할일 초기화·정리)은 이 파일의 …SchedulerV2 들이 돈다.
@@ -9234,22 +9235,8 @@ exports.deleteAuthUser = onCall(
     }
 
     try {
-      // Firebase Auth에서 삭제 (없으면 무시하고 Firestore만 삭제)
-      try {
-        await admin.auth().deleteUser(targetUid);
-      } catch (authErr) {
-        if (authErr.code !== "auth/user-not-found") throw authErr;
-        logger.info(
-          `[deleteAuthUser] Auth에 없는 사용자 ${targetUid} - Firestore만 삭제`,
-        );
-      }
-
-      // Firestore에서도 삭제
-      const userRef = db.collection("users").doc(targetUid);
-      const userDoc = await userRef.get();
-      if (userDoc.exists) {
-        await userRef.delete();
-      }
+      // 로그인 계정 + 하위 기록 + 문서 전부(전에는 하위 기록이 남았다 — 2026-12-30)
+      await require("./accountDeletionService").wipeAccount(targetUid);
 
       logger.info(
         `[deleteAuthUser] 슈퍼관리자 ${callerUid}가 사용자 ${targetUid} 삭제`,
