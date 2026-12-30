@@ -1,0 +1,1 @@
+import{j as a}from"./vendor-react-Bn3Ev_2H.js";import{T as e,U as r}from"./index-2SvXL2UC.js";function s({member:s,className:t=""}){const n=e(s,r());return n?a.jsx("span",{"data-real-name":!0,className:`font-extrabold text-emerald-800 ${t}`,children:n}):null}export{s as R};
