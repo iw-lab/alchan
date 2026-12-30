@@ -51,6 +51,7 @@ const {
   completePeriodLock,
   releasePeriodLock,
 } = require("./periodLockStore");
+const { propertyLabel, isRentDormant } = require("./realEstateRules");
 // 금액·가격 가드 단일 진실원(순수) — 같은 구멍에 두 번 뚫려서 모듈로 뽑았다.
 const { MAX_STOCK_PRICE, isValidStockPrice } = require("./moneyGuards");
 // 급여 계산 단일 진실원(index.js batchPaySalaries와 공유).
@@ -2354,6 +2355,7 @@ async function payWeeklySalariesLogic(forceRun = false, weekKeyOverride = null) 
 }
 
 async function collectWeeklyRentLogic() {
+  const failures = []; // 한 건이라도 실패하면 끝에서 던진다 — 삼키면 7개월 멈춰도 «완료»로 보인다
   logger.info(">>> [스케줄러] 월세 징수 시작");
   // 🔒 매물 단위 멱등 마커의 키. 전역 락이 실패로 풀린 뒤 재실행되면 이미 걷은 매물을
   //    또 걷는 것을 막는다(2026-08-11 3차 검증 C8). 매물별 트랜잭션 안에서 검사·기록한다.
@@ -2428,6 +2430,10 @@ async function collectWeeklyRentLogic() {
             // 계약 상태가 그 사이 바뀌었으면 이번 회차는 건너뛴다(다음 실행이 새 계약으로 처리).
             if (!fresh.tenantId || !fresh.rent) return;
             if (fresh.owner && fresh.owner === fresh.tenantId) return; // 자가 거주 면제
+            if (isRentDormant(fresh.lastRentPayment?.toMillis?.(), now.toMillis())) {
+              logger.warn(`[월세 징수] 부동산 #${propertyDoc.id} 오래 멈춘 계약 — 선생님이 «월세 징수»를 누르면 다시 시작`);
+              return;
+            }
 
             // 세입자 정보 조회
             const tenantRef = db.collection("users").doc(fresh.tenantId);
@@ -2442,6 +2448,7 @@ async function collectWeeklyRentLogic() {
 
             const tenantData = tenantDoc.data();
             const rentAmount = fresh.rent;
+            if (!Number.isFinite(rentAmount) || rentAmount < 0) throw new Error(`월세 값이 숫자가 아님: ${rentAmount}`);
 
             // 집주인 정보 조회 (정부 소유 → 관리자에게 지급)
             let ownerRef = null;
@@ -2488,9 +2495,9 @@ async function collectWeeklyRentLogic() {
             transaction.set(rentTxRef, {
               type: "rentPayment",
               amount: -rentAmount,
-              description: `[월세 자동 납부] ${fresh.name || `매물 #${fresh.id}`} 월세 ${rentAmount.toLocaleString()}원 (집주인: ${fresh.ownerName || "정부"})`,
-              propertyId: fresh.id,
-              propertyName: fresh.name,
+              description: `[월세 자동 납부] ${propertyLabel(fresh, propertyDoc.id)} 월세 ${rentAmount.toLocaleString()}원 (집주인: ${fresh.ownerName || "정부"})`,
+              propertyId: propertyDoc.id,
+              propertyName: propertyLabel(fresh, propertyDoc.id),
               ownerName: fresh.ownerName || "정부",
               rentAmount,
               timestamp: admin.firestore.FieldValue.serverTimestamp(),
@@ -2508,10 +2515,10 @@ async function collectWeeklyRentLogic() {
               transaction.set(ownerRentTxRef, {
                 type: "rentIncome",
                 amount: rentAmount,
-                description: `[월세 수령] ${fresh.name || `매물 #${fresh.id}`} 월세 ${rentAmount.toLocaleString()}원 (세입자: ${fresh.tenantName})`,
-                propertyId: fresh.id,
-                propertyName: fresh.name,
-                tenantName: fresh.tenantName,
+                description: `[월세 수령] ${propertyLabel(fresh, propertyDoc.id)} 월세 ${rentAmount.toLocaleString()}원 (세입자: ${fresh.tenantName || "세입자"})`,
+                propertyId: propertyDoc.id,
+                propertyName: propertyLabel(fresh, propertyDoc.id),
+                tenantName: fresh.tenantName || "세입자",
                 rentAmount,
                 timestamp: admin.firestore.FieldValue.serverTimestamp(),
               });
@@ -2535,6 +2542,7 @@ async function collectWeeklyRentLogic() {
             `[월세 징수] 부동산 ${property.id} 처리 중 오류:`,
             error,
           );
+          failures.push(`${classCode} #${propertyDoc.id}`);
         }
       }
 
@@ -2548,6 +2556,8 @@ async function collectWeeklyRentLogic() {
     logger.info(
       `→ 월세 징수 완료: 총 ${totalTenantsCount}명, ${totalCollected.toLocaleString()}원`,
     );
+    // 걷은 매물은 주 마커가 있어 다시 돌려도 두 번 걷지 않는다
+    if (failures.length > 0) throw new Error(`월세 ${failures.length}건 실패: ${failures.slice(0, 10).join(", ")}`);
   } catch (error) {
     logger.error("→ 월세 징수 중 오류:", error);
     throw error;

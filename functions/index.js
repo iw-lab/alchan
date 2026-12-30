@@ -65,6 +65,7 @@ exports.stockPriceSchedulerV2 = scheduler.stockPriceSchedulerV2; // 주식 가�
 exports.hourlySchedulerV2 = scheduler.hourlySchedulerV2; // 자정리셋 + 경제이벤트 + 환율 + 주간 경제(월·금 08:30) + 배당(09:00, 매월 1일)
 exports.midnightReset = scheduler.midnightReset; // 자정 리셋용 엔드포인트 (수동 호출 백업)
 exports.weeklySalary = scheduler.weeklySalary; // 주급 지급용 엔드포인트 (수동 호출 백업)
+const { propertyLabel } = require("./realEstateRules");
 exports.weeklyRent = scheduler.weeklyRent; // 월세 징수용 엔드포인트 (수동 호출 백업)
 exports.weeklyPropertyTax = scheduler.weeklyPropertyTax; // 부동산 보유세 (수동 호출 백업)
 exports.reverseLastWeeklySalary = scheduler.reverseLastWeeklySalary; // 🚨 일회성 회수 endpoint (2026-04-13 중복지급 롤백)
@@ -8312,7 +8313,7 @@ exports.purchaseRealEstate = onCall(
           amount: -purchasePrice,
           description: `[부동산 구매] ${propertyData.name || `매물 #${propertyId}`} ${purchasePrice.toLocaleString()}원 (거래세 ${taxAmount.toLocaleString()}원 별도)`,
           propertyId,
-          propertyName: propertyData.name,
+          propertyName: propertyLabel(propertyData, propertyId),
           purchasePrice,
           taxAmount,
           timestamp: admin.firestore.FieldValue.serverTimestamp(),
@@ -8334,7 +8335,7 @@ exports.purchaseRealEstate = onCall(
             amount: sellerProceeds,
             description: `[부동산 매도] ${propertyData.name || `매물 #${propertyId}`} ${purchasePrice.toLocaleString()}원에 판매 (세금 ${taxAmount.toLocaleString()}원 차감 후 ${sellerProceeds.toLocaleString()}원 입금, 구매자: ${userData.name})`,
             propertyId,
-            propertyName: propertyData.name,
+            propertyName: propertyLabel(propertyData, propertyId),
             purchasePrice,
             taxAmount,
             sellerProceeds,
@@ -8390,12 +8391,12 @@ exports.purchaseRealEstate = onCall(
           `부동산 #${propertyId}를 ${purchasePrice.toLocaleString()}원에 구매하고 입주했습니다.${taxInfo}`,
           {
             propertyId,
-            propertyName: propertyData.name,
+            propertyName: propertyLabel(propertyData, propertyId),
             purchasePrice,
             taxAmount,
             taxRate: realEstateTaxRate,
-            previousOwner: propertyData.owner,
-            previousOwnerName: propertyData.ownerName,
+            previousOwner: propertyData.owner || null,
+            previousOwnerName: propertyData.ownerName || null,
             previousTenantPropertyId,
           },
         );
