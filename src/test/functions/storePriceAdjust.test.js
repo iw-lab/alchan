@@ -36,7 +36,7 @@ const ADJUST = codeOnly(sliceFn("adjustStorePrices"));
 const SELL = codeOnly(sliceFn("sellItemToTreasury"));
 const BUY = codeOnly(sliceFn("purchaseStoreItem"));
 
-describe("되팔기가 낸 돈을 넘지 않는다 (차익거래 봉인)", () => {
+describe("되팔기 — 제값이 없는 물건은 낸 돈을 넘지 않는다", () => {
   it("⭐ 구매 시 '마지막에 낸 단가'를 인벤토리에 남긴다", () => {
     // 이게 없으면 되팔기가 기댈 근거 자체가 없다.
     expect(BUY).toContain("lastPurchaseUnitPrice: purchaseBasis");
@@ -49,34 +49,10 @@ describe("되팔기가 낸 돈을 넘지 않는다 (차익거래 봉인)", () =>
     expect(BUY).toContain("Math.min(prevBasisRaw, currentPrice)");
   });
 
-  it("⭐ 되팔기 기준가 = min(지금 상점가, 낸 단가)", () => {
-    expect(SELL).toContain("Math.min(storePrice, paidUnitRaw)");
-    // 단가 계산이 storePrice 가 아니라 basisPrice 를 곱해야 한다.
-    expect(SELL).toContain("Math.round(basisPrice * TREASURY_BUYBACK_RATIO)");
-    // ⚠️ 옛 계산식이 남아 있으면 안 된다 — 남아 있으면 어느 쪽이 사는지 알 수 없다.
-    expect(
-      SELL,
-      "옛 계산식(storePrice × 70%)이 그대로 남아 있다",
-    ).not.toContain("Math.round(storePrice * TREASURY_BUYBACK_RATIO)");
-  });
-
-  it("⭐ 구매 이력이 없는 아이템은 **물가 기준선**으로 떨어진다 (선물·뽑기·경매·마켓)", () => {
-    // 🔴 2026-08-27 codex CRITICAL. 폴백이 "지금 상점가"였다: 선물·뽑기로 받은 아이템(학생이
-    //    낸 돈 0원)을 물가 인상 뒤 되팔면 인상분이 그대로 국고에서 나가는 현금이 됐다.
-    //    획득 경로는 여섯 곳(선물·뽑기·경매·개인상점·마켓·오퍼)이라 거기마다 기준가를 심으면
-    //    반드시 한 곳을 빠뜨린다 — 그래서 **물가를 움직이는 레버 쪽**(두 곳뿐)에 기준선을 박았다.
-    expect(SELL).toContain("const baselineRaw = Number(storeData.basePrice)");
-    expect(SELL).toContain("Math.min(storePrice, baselineRaw)");
-    // 🔴 **정의만으로는 부족하다.** 기준가 삼항의 else 가 실제로 fallbackBasis 여야 한다 —
-    //    2026-08-27 변이 테스트로 잡았다: `: fallbackBasis` 를 `: storePrice` 로 되돌려도
-    //    "fallbackBasis 가 있고 어딘가에 : storePrice 가 있다" 는 느슨한 단언이 통과했다.
-    //    선언을 세지 말고 **쓰이는 자리**를 셀 것.
-    expect(
-      SELL,
-      "기준가 폴백이 fallbackBasis 가 아니다 — 정의만 해두고 안 쓰고 있다",
-    ).toMatch(/:\s*fallbackBasis;/);
-    // 기준선조차 없으면(물가를 한 번도 안 움직인 학급) 종전 동작 — 캐낼 인상분이 없다.
-    expect(SELL).toMatch(/fallbackBasis\s*=[\s\S]{0,160}:\s*storePrice;/);
+  it("⭐ 되팔기 단가는 buybackQuote 하나로만 정한다 (기준가 규칙은 buyback.test.js 가 돌려 본다)", () => {
+    expect(SELL).toMatch(/const \{ unitPrice \} = buybackQuote\(\{\s*storePrice,\s*fairPrice: storeData\.fairPrice,\s*basePrice: storeData\.basePrice,\s*paidUnitPrice: invData\.lastPurchaseUnitPrice,/);
+    expect(SELL).toContain("const totalGain = unitPrice * quantity");
+    expect(SELL, "안내보다 적게 주는 것을 막는 자리").toContain("unitPrice < expectedUnitPrice");
   });
 
   it("⭐ 물가를 움직이는 **두 경로 다** 기준선을 박는다", () => {

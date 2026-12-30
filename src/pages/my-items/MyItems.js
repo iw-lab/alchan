@@ -17,6 +17,7 @@ import {
 import { functions, httpsCallable } from "../../firebase";
 import { useBackClose } from "../../hooks/useBackClose";
 import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
+import { BUYBACK_REASON, quoteFor } from "../../utils/buyback";
 
 const ITEM_DEFAULT_DURATION_MS = 5 * 60 * 1000;
 
@@ -197,7 +198,7 @@ const MyItems = () => {
   });
   const [isSellingToTreasury, setIsSellingToTreasury] = useState(false);
 
-  // 현재 상점가 기준 되팔기 단가(70%) 계산 — 상점에 판매중인 아이템만 되팔기 가능
+  // 되팔기 단가 계산(서버와 같은 식) — 상점에 판매중인 아이템만 되팔기 가능
   // 가치 고정 아이템(자유시간 등)은 제외 (서버 isStorePriceEventExcluded와 동일 판별)
   const isValueFixedItem = (store) => {
     if (!store) return false;
@@ -211,11 +212,8 @@ const MyItems = () => {
     if (!store || store.available === false || isValueFixedItem(store)) {
       return { eligible: false, unitPrice: 0 };
     }
-    const price = Number(store.price);
-    if (!Number.isFinite(price) || price <= 0) {
-      return { eligible: false, unitPrice: 0 };
-    }
-    return { eligible: true, unitPrice: Math.max(1, Math.round(price * 0.7)) };
+    const quote = quoteFor(store, group.sourceDocs);
+    return quote ? { eligible: true, ...quote } : { eligible: false, unitPrice: 0 };
   };
 
   const handleOpenSellToTreasuryModal = (group) => {
@@ -262,7 +260,7 @@ const MyItems = () => {
 
     setIsSellingToTreasury(true);
     try {
-      const res = await sellItemToTreasury(itemId, quantity);
+      const res = await sellItemToTreasury(itemId, quantity, getTreasuryBuyback(group).unitPrice);
       if (res?.success) {
         showNotification(
           "success",
@@ -711,7 +709,7 @@ const MyItems = () => {
                               onClick={() => {
                                 handleOpenSellToTreasuryModal(group);
                               }}
-                              title="현재 상점가의 70%로 국고에 되팔기"
+                              title={`국고에 팔면 1개에 ${getTreasuryBuyback(group).unitPrice.toLocaleString()}원`}
                             >
                               국고에 팔기
                             </button>
@@ -1100,15 +1098,14 @@ const MyItems = () => {
                   margin: "8px 0",
                 }}
               >
-                현재 상점가의 <strong>70%</strong> 가격으로 국고에 되팝니다.
-                (단가{" "}
+                1개에{" "}
                 <strong>
                   {getTreasuryBuyback(
                     sellToTreasuryModal.group,
                   ).unitPrice.toLocaleString()}
                   원
                 </strong>
-                )
+                . {BUYBACK_REASON[getTreasuryBuyback(sellToTreasuryModal.group).basis]}
               </p>
               <div className="form-group">
                 <label htmlFor="sellToTreasuryQuantity">
@@ -1127,7 +1124,7 @@ const MyItems = () => {
                 />
               </div>
               <div className="sell-total-preview">
-                예상 수령액:{" "}
+                받을 돈:{" "}
                 <strong>
                   {(
                     getTreasuryBuyback(sellToTreasuryModal.group).unitPrice *

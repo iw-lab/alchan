@@ -6092,15 +6092,8 @@ exports.deleteStoreItem = onCall(
  *   `storeItems` 는 rules 상 관리자만 쓸 수 있고, 학급 격리(classCode)도 서버가 정해야 한다.
  *   클라에서 N개를 각각 updateStoreItem 으로 때리면 왕복 N회 + 부분 실패로 물가가 얼룩진다.
  *
- * 🔒 상한이 왜 필요한가 — 되팔기와 맞물린다
- *   국고 되팔기(sellItemToTreasury)는 **지금 상점가의 70%** 를 준다. 학생이 실제로 낸 돈은
- *   표시가격 그대로다(VAT 는 관리자 세수 계산일 뿐, 학생에게 더 받지 않는다 — 2026-08-27 실측).
- *   그래서 물가가 구매 시점보다 **1/0.7 ≈ 1.43배** 를 넘으면 "싸게 사서 국고에 되팔기" 가
- *   그 자리에서 이익이 된다. +10% 를 네 번만 눌러도 넘는 선이라, 이 버튼은 그냥 두면
- *   교사가 물가를 관리할 때마다 학생에게 무담보 차익을 나눠 주게 된다.
- *   → 그래서 **되팔기 쪽을 같이 고쳤다**: 되팔기 기준가는 '그 학생이 마지막에 낸 단가' 를
- *     넘지 못한다(아래 sellItemToTreasury 참고). 여기 한 스텝 상한(±50%)은 그 위에 얹는
- *     오조작 방지선이다 — 0 을 하나 더 눌러 물가가 10배가 되는 사고를 막는다.
+ * 🔒 한 스텝 상한(±50%) = 오조작 방지선(0 을 하나 더 눌러 물가가 10배가 되는 사고).
+ *   물가가 오르면 학생은 싸게 산 물건을 국고에 비싸게 되팔 수 있다 — 장사로 허용한다(2026-12-31 사용자 결정, buybackRules.js).
  */
 // 하한(경제이벤트와 같은 100)·상한(10억 — MAX_MONEY 100억 아래) 정본은 autoPriceMath.js — 자동 물가와 공유
 const { STORE_PRICE_MIN, STORE_PRICE_MAX } = require("./autoPriceMath");
@@ -6165,12 +6158,7 @@ exports.adjustStorePrices = onCall(
         if (next === current) continue;
 
         // 🧭 물가 기준선. **일괄 조정을 처음 받을 때의 가격**을 한 번만 박는다.
-        //    되팔기(sellItemToTreasury)는 구매 이력이 없는 아이템(선물·뽑기·경매·마켓으로
-        //    받은 것)에 대해 "지금 상점가 × 70%" 로 떨어지는데, 그러면 교사가 물가를 올린
-        //    만큼이 그대로 국고에서 나가는 현금이 된다 — 학생이 낸 돈은 0원인데.
-        //    획득 경로는 여섯 곳이라 거기마다 기준가를 심으면 반드시 한 곳을 빠뜨린다
-        //    (이 저장소의 "N곳 중 M곳만" 반복 결함). 그래서 **레버 쪽에** 기준선을 남긴다 —
-        //    물가를 움직이는 곳은 여기와 경제이벤트 둘뿐이다.
+        //    제값(fairPrice)이 없는 물건을 되팔 때의 상한으로 쓴다(buybackRules.js).
         //    ⚠️ 덮어쓰지 않는다. 두 번째 조정부터는 첫 기준선이 그대로 유지돼야
         //       "인상 → 되팔기" 를 반복해도 기준선이 따라 오르지 않는다.
         const patch = {
@@ -6529,21 +6517,19 @@ exports.purchaseStoreItem = onCall(
           // 재고 보충 시 가격도 업데이트
           if (restocked) {
             stockUpdate.price = finalPrice;
+            // 제값도 기준선도 없는 물건은 품절 인상 «전» 값을 기준선으로 남긴다 — 싹쓸이로 올린 값에 되팔지 못하게(buybackRules.js)
+            if (!(Number(itemData.fairPrice) > 0) && !(Number(itemData.basePrice) > 0) && itemData.price > 0) stockUpdate.basePrice = itemData.price;
           }
 
           transaction.update(itemRef, stockUpdate);
         }
 
-        // 🏷️ 되팔기 기준가 = 이 학생이 이 아이템에 **실제로 낸 단가**.
-        //    국고 되팔기는 지금 상점가의 70% 를 주는데, 학생이 낸 돈은 표시가격 그대로다
-        //    (VAT 는 관리자 세수 계산일 뿐 학생에게 더 받지 않는다 — 2026-08-27 실측).
-        //    그래서 물가가 구매 시점의 1/0.7 ≈ 1.43배를 넘는 순간 "싸게 사서 되팔기" 가
-        //    이익이 된다. 물가 조정 버튼(adjustStorePrices)과 물가 이벤트(×2)가 그 선을
-        //    쉽게 넘기므로, 되팔기가 이 값을 넘지 못하게 기록해 둔다.
-        //    ⚠️ 여러 번 나눠 사면 로트가 섞인다. 로트를 따로 추적하는 대신 **더 싼 쪽으로만**
-        //       내린다(min) — 비싼 단가 1개를 얹어 기준가를 끌어올리는 우회를 막기 위해서다.
-        //       학생에게 불리한 쪽이지만, 국고에서 돈이 발행되는 쪽보다 안전하다.
-        const prevBasisRaw = Number(userItemDoc.exists ? userItemDoc.data()?.lastPurchaseUnitPrice : NaN);
+        // 🏷️ 낸 단가 — 제값(fairPrice)이 없는 물건을 국고에 되팔 때만 상한으로 쓴다(buybackRules.js).
+        //    나눠 사면 더 싼 쪽으로만 내린다. 선물로 받아 둔 것(낸 값 없음)이 있으면 물가 기준선에서 시작한다 —
+        //    오른 값에 1개만 사서 받아 둔 것까지 비싸게 파는 우회를 막는다.
+        const heldBefore = userItemDoc.exists && Number(userItemDoc.data()?.quantity) > 0;
+        const paidBefore = userItemDoc.exists ? Number(userItemDoc.data()?.lastPurchaseUnitPrice) : NaN;
+        const prevBasisRaw = paidBefore > 0 ? paidBefore : heldBefore ? Number(itemData.basePrice) || itemData.price : NaN;
         const purchaseBasis =
           Number.isFinite(prevBasisRaw) && prevBasisRaw > 0
             ? Math.min(prevBasisRaw, currentPrice)
@@ -6561,8 +6547,6 @@ exports.purchaseStoreItem = onCall(
             itemId: itemId,
             name: itemData.name || "",
             quantity: quantity,
-            // 되팔기 기준가(위 주석 참고). 선물·뽑기로 받은 아이템엔 이 필드가 없고,
-            // 그 경우 되팔기는 종전대로 '지금 상점가의 70%' 로 떨어진다.
             lastPurchaseUnitPrice: purchaseBasis,
             acquiredAt: admin.firestore.FieldValue.serverTimestamp(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -6642,23 +6626,18 @@ exports.purchaseStoreItem = onCall(
 );
 
 // 💰 학생이 보유 아이템을 국고(=관리자 cash)에 되팔기.
-//    되팔기 단가 = 현재 상점가 × 70% (30% 할인). 시세는 서버가 storeItems에서
-//    직접 읽어 결정(클라 가격 신뢰 안 함 — 치팅 방지).
+//    되팔기 단가 = buybackRules.js(제값의 70%). 값은 서버가 storeItems에서 직접 읽는다(클라 가격 신뢰 안 함).
 //    - 자격: 상점에 현재 판매중인 아이템만(storeItems 존재 + available!==false).
 //      삭제·판매중지된 아이템(선물·뽑기로 받은 것 포함)은 되팔기 불가 → 국고 고갈 통제.
-//    - 무한증식 불가: **기준가 = min(지금 상점가, 학생이 마지막에 낸 단가)** 의 70% 만 준다.
-//      ⚠️ 2026-08-27 정정: 여기엔 "VAT 포함 구매가(110%)보다 싸다" 고 적혀 있었는데 **사실이 아니다.**
-//      학생이 내는 돈은 표시가격 그대로고(VAT 는 관리자 세수 계산일 뿐) 되팔기는 70% 였다.
-//      즉 물가가 1/0.7 ≈ 1.43배를 넘으면 그때부터 차익거래가 열려 있었다(물가 폭등 이벤트 ×2 로
-//      이미 도달 가능). 근거가 틀린 주석을 남겨 두면 다음 사람이 그 근거로 또 안심한다.
+//    - 무한증식: 물가가 올라 버는 것은 허용(2026-12-31 사용자 결정), 품절 싹쓸이로 스스로 올린 값은 제외.
 //    - 안전망: 클라 lock + 서버 idempotency + increment + 거래로그(audit) + 국고 통계.
 //    - 상점 재고(stock)는 건드리지 않음(국고 연동 = 현금만; 자동보충 가격로직과 분리).
-const TREASURY_BUYBACK_RATIO = 0.7;
+const { buybackQuote } = require("./buybackRules");
 exports.sellItemToTreasury = onCall(
   { region: "asia-northeast3" },
   async (request) => {
     const { uid, classCode } = await checkAuthAndGetUserData(request);
-    const { itemId, quantity = 1, idempotencyKey } = request.data;
+    const { itemId, quantity = 1, idempotencyKey, expectedUnitPrice } = request.data;
 
     if (!itemId || typeof itemId !== "string") {
       throw new HttpsError("invalid-argument", "유효한 아이템 ID가 필요합니다.");
@@ -6773,31 +6752,19 @@ exports.sellItemToTreasury = onCall(
           );
         }
 
-        // 되팔기 단가 = **기준가 × 70%** (최소 1원).
-        //   기준가 = min(지금 상점가, 이 학생이 마지막에 낸 단가).
-        //   ⚠️ 종전엔 '지금 상점가' 하나만 봤다. 그러면 물가가 오른 뒤 되팔 때
-        //      0.7 × (오른 가격) 이 원래 낸 돈을 넘어 **국고가 돈을 발행한다.**
-        //      물가 조정 버튼(+10%)을 네 번만 눌러도 넘는 선이라, 물가 관리 기능이
-        //      곧 무담보 차익 배포기가 된다(2026-08-27).
-        //   구버전 인벤토리·선물·뽑기 아이템엔 이 필드가 없다 → 종전 동작 그대로.
-        //   구매 이력이 없으면(선물·뽑기·경매·마켓으로 받은 것) **물가 기준선**으로 떨어진다.
-        //   기준선 = 그 아이템이 일괄 물가조정을 처음 받기 직전의 가격(storeItems.basePrice).
-        //   기준선도 없으면(한 번도 물가를 안 움직인 학급) 종전대로 지금 상점가다 —
-        //   물가가 안 움직였으면 인상분을 캐낼 것도 없다.
-        const paidUnitRaw = Number(invData.lastPurchaseUnitPrice);
-        const baselineRaw = Number(storeData.basePrice);
-        const fallbackBasis =
-          Number.isFinite(baselineRaw) && baselineRaw > 0
-            ? Math.min(storePrice, baselineRaw)
-            : storePrice;
-        const basisPrice =
-          Number.isFinite(paidUnitRaw) && paidUnitRaw > 0
-            ? Math.min(storePrice, paidUnitRaw)
-            : fallbackBasis;
-        const unitPrice = Math.max(
-          1,
-          Math.round(basisPrice * TREASURY_BUYBACK_RATIO),
-        );
+        // 되팔기 단가 — 규칙과 까닭은 buybackRules.js 하나에만 적는다.
+        const { unitPrice } = buybackQuote({
+          storePrice,
+          fairPrice: storeData.fairPrice,
+          basePrice: storeData.basePrice,
+          paidUnitPrice: invData.lastPurchaseUnitPrice,
+        });
+        // 화면이 안내한 단가보다 적게 줄 상황(그새 값이 내림·묵은 화면)이면 팔지 않고 새 값을 알린다.
+        if (Number.isFinite(expectedUnitPrice) && unitPrice < expectedUnitPrice) {
+          throw new Error(
+            `그사이 값이 바뀌었어요. 지금은 1개에 ${unitPrice.toLocaleString()}원이에요. 확인하고 다시 눌러 주세요.`,
+          );
+        }
         const totalGain = unitPrice * quantity;
         const itemName = storeData.name || invData.name || "아이템";
         // 판매자 == 국고 보유자(관리자/교사 본인)면 순변동 0 — 같은 문서에 +/- 이중
