@@ -12,6 +12,7 @@ import ComplaintStatus from "./ComplaintStatus";
 import TrialRoom, { cleanupStaleTrialRooms } from "./TrialRoom";
 import { usePolling } from "../../hooks/usePolling";
 import { numberedStudentName, sortByStudentNumber } from "../../utils/studentOrder";
+import { useRealNames, teacherStudentName } from "../../services/realNames";
 import { useBackClose } from "../../hooks/useBackClose";
 
 import { logger } from "../../utils/logger";
@@ -200,6 +201,7 @@ const SettlementModal = ({
  onCancel,
  getUserNameById,
 }) => {
+ const realNames = useRealNames(); // 선생님에게만 뜬다
  const [amount, setAmount] = useState("");
  const [senderId, setSenderId] = useState(complaint.defendantId || "");
  const [recipientId, setRecipientId] = useState(complaint.complainantId || "");
@@ -270,7 +272,7 @@ const SettlementModal = ({
  .filter((u) => u.id !== recipientId)
  .map((user) => (
  <option key={user.id} value={user.id}>
- {numberedStudentName(user)}
+ {teacherStudentName(user, realNames)}
  </option>
  ))}
  </select>
@@ -290,7 +292,7 @@ const SettlementModal = ({
  .filter((u) => u.id !== senderId)
  .map((user) => (
  <option key={user.id} value={user.id}>
- {numberedStudentName(user)}
+ {teacherStudentName(user, realNames)}
  </option>
  ))}
  </select>

@@ -38,6 +38,7 @@ import { logger } from "../utils/logger";
 import { invalidateCache as invalidateFetchCache } from "../utils/fetchCache";
 import { toast } from "../utils/toast";
 import { sortByStudentNumber } from "../utils/studentOrder";
+import { clearRealNames } from "../services/realNames";
 const AuthContext = createContext(null);
 
 export const useAuth = () => {
@@ -821,6 +822,7 @@ export const AuthProvider = ({ children }) => {
       // 🔥 [읽기 절감 1단계] 세션 쿼리 캐시 전체 비움 — 다음 로그인 사용자에게
       // 이전 세션 데이터가 재서빙되지 않도록(학급 격리 안전핀)
       invalidateFetchCache('');
+      clearRealNames(); // 선생님 전용 실명 — 다음 사람 화면에 남지 않게
       // 담벼락 쓰던 글 초안 — 공용 기기에서 다음 사람에게 남지 않게(2026-10-01 교차검증)
       try {
         Object.keys(localStorage).filter((k) => k.startsWith("alchan:wallDraft:")).forEach((k) => localStorage.removeItem(k));

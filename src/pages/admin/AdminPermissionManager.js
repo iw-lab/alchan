@@ -16,6 +16,7 @@ import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
 import { compareByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
 import StudentNo from "../../components/ui/StudentNo";
+import RealName from "../../components/ui/RealName";
 
 // 위임 가능한 권한 목록
 const PERMISSION_TYPES = [
@@ -229,7 +230,7 @@ const AdminPermissionManager = () => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-sm text-slate-800">
-                        {plainStudentName(student)}
+                        <RealName member={student} className="mr-1" />{plainStudentName(student)}
                       </span>
                       {student.job && (
                         <span

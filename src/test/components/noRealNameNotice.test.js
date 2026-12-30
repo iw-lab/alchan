@@ -46,9 +46,8 @@ describe("학생 추가·수정 화면은 실명을 받지 않는다", () => {
   });
   it("⭐ 처리방침의 시행일이 문서 안에서 하나다", () => {
     const p = read("src/pages/legal/PrivacyPolicy.js");
-    const top = p.match(/시행일: (\d+년 \d+월 \d+일)/)[1];
-    expect(p).toContain(`${top}부터 적용됩니다`);
-    expect(p).toContain(`· 시행일 ${top}`);
+    expect(p).toContain("{effective}부터 적용됩니다");
+    expect(p).toContain("· 시행일 {effective}");
   });
 });
 

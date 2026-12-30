@@ -25,9 +25,6 @@ const printStyles = `
  background: white !important;
  border-color: #333 !important;
  }
- .consent-page {
- page-break-after: always;
- }
  body { margin: 0; padding: 0; }
 }
 `;
@@ -117,7 +114,7 @@ const ConsentForm = () => {
  <div className="text-right text-sm mb-6" style={{ color: '#64748b' }}>
  <p><span className="text-yellow-600 no-print">○○</span><span className="print-only">○○</span>초등학교</p>
  <p>제 <span className="text-yellow-600 no-print">____</span><span className="print-only">____</span> 호</p>
- <p>2026년 <span className="text-yellow-600 no-print">__</span><span className="print-only">__</span>월 <span className="text-yellow-600 no-print">__</span><span className="print-only">__</span>일</p>
+ <p>20&nbsp;&nbsp;&nbsp;&nbsp;년 <span className="text-yellow-600 no-print">__</span><span className="print-only">__</span>월 <span className="text-yellow-600 no-print">__</span><span className="print-only">__</span>일</p>
  </div>
 
  {/* 인사말 */}
@@ -158,13 +155,14 @@ const ConsentForm = () => {
  <tr>
  <td className="border border-slate-200 px-4 py-2 font-medium">수집 항목</td>
  <td className="border border-slate-200 px-4 py-2">
- 닉네임(학생이 직접 설정한 가명), 학급 코드, 서비스 이용 기록(로그인 시간, 가상 경제 활동 내역)<br/>
- <span style={{fontSize:'0.75rem', color:'#a0a0c0'}}>※ 실명·생년월일·주소·전화번호 등 민감 정보는 수집하지 않습니다.</span>
+ <strong>필수</strong>: 별명(학생이 고름), 출석번호, 학급 코드, 서비스 이용 기록(로그인 시간, 가상 경제 활동 내역), 학생이 쓴 글<br/>
+ <strong>선택</strong>: 이름 (2027년 2월 1일부터 · 담임교사만 봄)<br/>
+ <span style={{fontSize:'0.75rem', color:'#a0a0c0'}}>※ 생년월일·주소·전화번호는 수집하지 않습니다. 다른 학생에게는 번호와 별명만 보입니다.</span>
  </td>
  </tr>
  <tr>
  <td className="border border-slate-200 px-4 py-2 font-medium">수집 목적</td>
- <td className="border border-slate-200 px-4 py-2">학급 경제 교육 활동 (가상 화폐 관리, 직업 체험, 세금·저축·투자 등 경제 활동 기록)</td>
+ <td className="border border-slate-200 px-4 py-2">학급 경제 교육 활동 (가상 화폐 관리, 직업 체험, 세금·저축·투자 등 경제 활동 기록). 이름은 담임교사가 상금·벌금 등을 줄 학생을 정확히 확인하는 데만 씁니다.</td>
  </tr>
  <tr>
  <td className="border border-slate-200 px-4 py-2 font-medium">보유 기간</td>
@@ -199,7 +197,7 @@ const ConsentForm = () => {
  </li>
  <li className="flex gap-2">
  <span>•</span>
- <span>개인정보는 해당 학급 담임교사만 접근할 수 있으며, 다른 학급과 공유되지 않습니다.</span>
+ <span>이름은 담임교사만 볼 수 있습니다. 같은 학급 학생끼리는 번호·별명·직업·학급 활동 글을 볼 수 있으며, 다른 학급과 공유되지 않습니다.</span>
  </li>
  <li className="flex gap-2">
  <span>•</span>
@@ -207,7 +205,7 @@ const ConsentForm = () => {
  </li>
  <li className="flex gap-2">
  <span>•</span>
- <span>동의를 거부하실 수 있으며, 이 경우 앱 활용 없이 대체 활동으로 진행됩니다.</span>
+ <span>동의를 거부하실 수 있습니다. 필수 항목을 거부하시면 대체 활동으로 진행하고, 이름만 거부하시면 번호와 별명으로 똑같이 참여합니다.</span>
  </li>
  <li className="flex gap-2">
  <span>•</span>
@@ -255,9 +253,9 @@ const ConsentForm = () => {
  <div className="flex items-start gap-3 p-3 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }}>
  <div className="w-5 h-5 mt-0.5 border-2 border-gray-400 rounded flex-shrink-0" />
  <div className="text-sm" style={{ color: '#334155' }}>
- <strong>동의합니다.</strong>
+ <strong>필수 항목 수집·이용에 동의합니다.</strong>
  <p className="text-xs mt-1" style={{ color: '#64748b' }}>
- '알찬' 앱 사용을 위한 개인정보(닉네임, 학급코드) 수집·이용에 동의합니다.
+ '알찬' 앱 사용을 위한 별명, 출석번호, 학급 코드, 이용 기록, 학생이 쓴 글
  </p>
  </div>
  </div>
@@ -265,10 +263,18 @@ const ConsentForm = () => {
  <div className="flex items-start gap-3 p-3 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }}>
  <div className="w-5 h-5 mt-0.5 border-2 border-gray-400 rounded flex-shrink-0" />
  <div className="text-sm" style={{ color: '#334155' }}>
- <strong>동의하지 않습니다.</strong>
+ <strong>필수 항목 수집·이용에 동의하지 않습니다.</strong>
  <p className="text-xs mt-1" style={{ color: '#64748b' }}>
  대체 활동으로 참여하겠습니다.
  </p>
+ </div>
+ </div>
+
+ <div className="p-3 rounded-lg text-sm" style={{ color: '#334155' }}>
+ <strong>[선택] 이름 수집·이용</strong> (담임교사만 봄 · 학년도 종료 시 삭제)
+ <div className="flex flex-wrap gap-6 mt-2">
+ <span className="flex items-center gap-2"><span className="inline-block w-5 h-5 border-2 border-gray-400 rounded" />동의합니다</span>
+ <span className="flex items-center gap-2"><span className="inline-block w-5 h-5 border-2 border-gray-400 rounded" />동의하지 않습니다 (번호와 별명으로 참여)</span>
  </div>
  </div>
  </div>
@@ -303,7 +309,7 @@ const ConsentForm = () => {
  </div>
 
  <div className="text-right mt-6">
- <p>2026년 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일</p>
+ <p>20&nbsp;&nbsp;&nbsp;&nbsp;년 &nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;일</p>
  </div>
 
  <div className="text-center mt-4 font-semibold">

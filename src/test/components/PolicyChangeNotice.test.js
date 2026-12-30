@@ -7,8 +7,9 @@ import { MemoryRouter } from "react-router-dom";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 let auth = {};
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => auth }));
+import { NEXT_POLICY } from "../../utils/policyVersion";
 import PolicyChangeNotice, { NOTICE } from "../../components/PolicyChangeNotice";
-const DEC10 = Date.parse("2026-12-10T09:00:00+09:00");
+const DEC10 = Date.parse("2026-12-31T09:00:00+09:00");
 const show = (now = DEC10) => render(<MemoryRouter><PolicyChangeNotice now={now} /></MemoryRouter>);
 
 describe("처리방침 변경 고지 띠", () => {
@@ -28,11 +29,11 @@ describe("처리방침 변경 고지 띠", () => {
     expect(show().queryByTestId("policy-change-notice")).toBeNull();
   });
 
-  it("⭐ 12/22 까지 보이고 12/23 0시(KST)부터 저절로 사라진다", () => {
+  it("⭐ 2/8 까지 보이고 2/9 0시(KST)부터 저절로 사라진다", () => {
     auth = { user: { uid: "s2" }, userDoc: { classCode: "C1" } };
-    expect(show(Date.parse("2026-12-22T23:59:00+09:00")).queryByTestId("policy-change-notice")).toBeTruthy();
+    expect(show(Date.parse("2027-02-08T23:59:00+09:00")).queryByTestId("policy-change-notice")).toBeTruthy();
     cleanup();
-    expect(show(Date.parse("2026-12-23T00:00:00+09:00")).queryByTestId("policy-change-notice")).toBeNull();
+    expect(show(Date.parse("2027-02-09T00:00:00+09:00")).queryByTestId("policy-change-notice")).toBeNull();
   });
 
   it("닫으면 다시 안 뜬다", () => {
@@ -43,9 +44,11 @@ describe("처리방침 변경 고지 띠", () => {
 
   it("⭐ 고지 시행일이 처리방침 시행일과 같고, 고지 기간이 시행 7일 전을 덮는다", () => {
     const policy = readFileSync(resolve(process.cwd(), "src/pages/legal/PrivacyPolicy.js"), "utf8");
-    expect(policy).toContain("시행일: 2026년 12월 15일");
-    expect(NOTICE.version).toBe("2026-12-15");
-    expect(NOTICE.untilMs).toBeGreaterThan(Date.parse("2026-12-15T23:59:59+09:00"));
+    expect(policy).toContain("시행일: ${NEXT_POLICY.label}");
+    expect(NOTICE.version).toBe(NEXT_POLICY.version);
+    expect(NOTICE.untilMs).toBeGreaterThan(NEXT_POLICY.ms + 7 * 86400e3);
+    // 수집 항목 추가는 처리방침 12조대로 30일 전에 알린다
+    expect(NEXT_POLICY.ms - Date.parse("2026-12-31T00:00:00+09:00")).toBeGreaterThan(30 * 86400e3);
   });
 
   it("⭐ 레이아웃 알림 자리에 붙어 있다", () => {

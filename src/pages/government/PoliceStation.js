@@ -13,6 +13,7 @@ import ReportResults from "./ReportResults";
 import PoliceAdminSettings from "./PoliceAdminSettings";
 import { usePolling } from "../../hooks/usePolling";
 import { numberedStudentName, sortByStudentNumber } from "../../utils/studentOrder";
+import { useRealNames, teacherStudentName } from "../../services/realNames";
 import { useBackClose } from "../../hooks/useBackClose";
 
 import { logger } from "../../utils/logger";
@@ -187,6 +188,7 @@ const SettlementModal = ({
  onCancel,
  getUserNameById,
 }) => {
+ const realNames = useRealNames(); // 선생님에게만 뜬다
  const safeComplaint = complaint || {};
 
  const [amount, setAmount] = useState(safeComplaint.amount?.toString() || "");
@@ -301,7 +303,7 @@ const SettlementModal = ({
  <option value="">-- 선택 --</option>
  {availableSenders.map((user) => (
  <option key={user.id} value={user.id}>
- {numberedStudentName(user)}
+ {teacherStudentName(user, realNames)}
  </option>
  ))}
  </select>
@@ -320,7 +322,7 @@ const SettlementModal = ({
  <option value="">-- 선택 --</option>
  {availableRecipients.map((user) => (
  <option key={user.id} value={user.id}>
- {numberedStudentName(user)}
+ {teacherStudentName(user, realNames)}
  </option>
  ))}
  </select>

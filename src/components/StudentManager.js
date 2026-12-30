@@ -52,6 +52,9 @@ import { toast } from "../utils/toast";
 import { confirmDialog } from "../utils/confirmDialog";
 import { sortByStudentNumber, plainStudentName } from "../utils/studentOrder";
 import StudentNo from "./ui/StudentNo";
+import RealName from "./ui/RealName";
+import RealNameRoster from "./RealNameRoster";
+import { useRealNames, realNameOf, forgetRealNames } from "../services/realNames";
 import LoginCardsSheet from "./LoginCardsSheet";
 import { markGuideFlag } from "../utils/todayTip";
 import { makeAlias, buildDisplayName, stripNumberPrefix } from "../utils/alias";
@@ -105,6 +108,8 @@ const StudentManager = () => {
   const [results, setResults] = useState({ success: [], failed: [] });
   const [copiedId, setCopiedId] = useState(null);
   const [printingCards, setPrintingCards] = useState(false);
+  const [showRoster, setShowRoster] = useState(false);
+  const realNames = useRealNames(); // 선생님 본인만 읽는 실명
 
   // 학생 목록 로드 함수
   const loadStudents = useCallback(async (forceRefresh = false) => {
@@ -159,10 +164,11 @@ const StudentManager = () => {
     return ordered.filter(
       (s) =>
         s.name?.toLowerCase().includes(term) ||
+        realNameOf(s, realNames).includes(term) ||
         s.studentNumber?.toString().includes(term) ||
         s.email?.toLowerCase().includes(term),
     );
-  }, [students, searchTerm]);
+  }, [students, searchTerm, realNames]);
 
   // 단일 학생 추가 (Cloud Function 사용)
   const handleAddStudent = async () => {
@@ -331,6 +337,7 @@ const StudentManager = () => {
     setProcessing(true);
     try {
       const { data } = await httpsCallable(firebaseFunctions, "deleteAccounts", { timeout: 300000 })({ targetUids });
+      forgetRealNames(data.deleted);
       setSelectedStudents(new Set(data.failed.map((f) => f.uid))); // 못 지운 학생은 골라 둔 채 — 바로 다시 누를 수 있게
       if (data.failed.length > 0) {
         toast.error(`${data.deleted.length}명 삭제 완료, ${data.failed.length}명 실패\n${data.failed[0].reason}`);
@@ -439,6 +446,9 @@ const StudentManager = () => {
               onClick={() => setShowBulkModal(true)}
             >
               일괄 추가
+            </Button>
+            <Button variant="outline" size="sm" icon={Lock} onClick={() => setShowRoster(true)}>
+              실명 명단
             </Button>
             <Button
               size="sm"
@@ -559,7 +569,7 @@ const StudentManager = () => {
                     <StudentNo member={student} />
                   </TableCell>
                   <TableCell className="font-semibold">
-                    {plainStudentName(student)}
+                    <RealName member={student} className="mr-1.5" />{plainStudentName(student)}
                   </TableCell>
                   <TableCell className="hidden lg:table-cell text-gray-500 text-sm">
                     {student.email}
@@ -597,6 +607,10 @@ const StudentManager = () => {
         </Card>
       )}
 
+      {showRoster && (
+        <RealNameRoster students={students} uid={userDoc?.uid || userDoc?.id} classCode={classCode} onClose={() => setShowRoster(false)} />
+      )}
+
       {/* 단일 추가 모달 */}
       <Modal
         isOpen={showAddModal}
@@ -620,7 +634,7 @@ const StudentManager = () => {
       >
         <div className="space-y-4">
           <Alert variant="info">
-            학생의 실제 이름은 받지 않아요. 번호로 구분하고, 별명은 학생이 첫 로그인 때 골라요.
+            여기에는 실제 이름을 넣지 않아요. 별명은 학생이 첫 로그인 때 고르고, 실명은 선생님만 보는 «실명 명단»에 적어요.
           </Alert>
           <Input
             label="번호 (출석번호)"
@@ -740,7 +754,7 @@ const StudentManager = () => {
               예: <code>alchan01</code> / <code>alchan01</code> (아이디 =
               비밀번호)
               <br />
-              개인정보(이름)를 수집하지 않아 안전합니다.
+              학생 화면에는 이름이 나오지 않아요.
             </Alert>
             <div className="space-y-3">
               <div>

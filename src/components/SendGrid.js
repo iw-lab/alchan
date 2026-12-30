@@ -2,6 +2,7 @@
 // 칸이 비어 있으면 위에서 정한 기본 값이 가고, 적으면 그 학생만 그 값으로 간다. 네모를 고르면 «고른 N명에게»로 한 번에.
 import React from "react";
 import StudentNo from "./ui/StudentNo";
+import RealName from "./ui/RealName";
 import { plainStudentName } from "../utils/studentOrder";
 
 // 최대 4칸. 한 칸이 132px 보다 좁아지는 화면(폰)에서만 칸 수가 줄어든다.
@@ -29,7 +30,7 @@ export default function SendGrid({
             <label className="send-pick flex min-h-[44px] min-w-0 cursor-pointer items-center gap-2">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={picked} onChange={() => onToggle(user.id)} />
               <StudentNo member={user} size="xl" />
-              <b className="min-w-0 break-keep text-[15px] [overflow-wrap:anywhere] leading-tight text-slate-900">{name}</b>
+              <b className="min-w-0 break-keep text-[15px] [overflow-wrap:anywhere] leading-tight text-slate-900"><RealName member={user} className="block" />{name}</b>
             </label>
             {sub && <span className="truncate text-xs text-slate-500">{sub}</span>}
             <span className="text-xs font-semibold tabular-nums text-slate-600 [overflow-wrap:anywhere]">{balanceText(user)}</span>

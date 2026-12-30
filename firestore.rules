@@ -2321,6 +2321,22 @@ service cloud.firestore {
     }
 
     // ========================================================
+    // 🔒 학생 실명 명단 (teacherRosters) — 그 선생님 «본인»만(2026-12-30 사용자 «실명은 나만 보면 돼»)
+    //    학급이 아니라 선생님 uid 에 묶는다: 학생도, 다른 선생님도, 슈퍼관리자도 남의 명단은 못 읽는다.
+    //    저장은 새 처리방침 시행(2027-02-01 0시 KST = src/utils/policyVersion.js)부터.
+    // ========================================================
+    match /teacherRosters/{teacherUid} {
+      allow get, delete: if isOwner(teacherUid) && isAdmin();
+      allow create, update: if isOwner(teacherUid) && isAdmin() &&
+        request.time >= timestamp.value(1801407600000) &&
+        request.resource.data.keys().hasOnly(['classCode', 'names', 'consentConfirmed', 'updatedAt']) &&
+        isSameClass(request.resource.data.classCode) &&
+        request.resource.data.consentConfirmed == true &&
+        request.resource.data.names is map && request.resource.data.names.size() <= 100;
+      allow list: if false;
+    }
+
+    // ========================================================
     // 🤝 함께구매 (groupPurchases)
     // ========================================================
     match /groupPurchases/{purchaseId} {

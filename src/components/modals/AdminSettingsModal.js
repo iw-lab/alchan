@@ -63,6 +63,7 @@ import { randomId } from "../../utils/randomId";
 import { promptDialog } from "../../utils/promptDialog";
 import { compareByStudentNumber, plainStudentName } from "../../utils/studentOrder";
 import StudentNo from "../ui/StudentNo";
+import RealName from "../ui/RealName";
 
 // 🔒 교사가 학생에게 잠글(숨길) 수 있는 메뉴 항목 목록.
 // 카테고리(isCategory)·관리자전용(adminOnly/superAdminOnly)·위임전용(delegatedOnly)은 제외 —
@@ -2960,7 +2961,7 @@ const AdminSettingsModal = ({
                                 <StudentNo member={student} />
                                 <div className="flex-1 min-w-0">
                                   <div className="font-bold text-slate-800 text-sm truncate">
-                                    {plainStudentName({ name: student.nickname || student.name })}
+                                    <RealName member={student} className="mr-1" />{plainStudentName({ name: student.nickname || student.name })}
                                   </div>
                                   <div className="text-xs text-slate-400 truncate">
                                     {student.email || "-"} · {student.classCode || "미지정"}
@@ -3481,7 +3482,7 @@ const AdminSettingsModal = ({
                         <div className="px-4 py-3 border-b flex items-center justify-between gap-2" style={{ borderColor: "#f1f5f9" }}>
                           <StudentNo member={member} />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold truncate" style={{ color: "#0f172a" }}>{plainStudentName(member)}</p>
+                            <p className="text-sm font-bold truncate" style={{ color: "#0f172a" }}><RealName member={member} className="mr-1" />{plainStudentName(member)}</p>
                             <p className="text-xs mt-0.5 truncate" style={{ color: "#64748b" }}>{member.email}</p>
                           </div>
                           <span

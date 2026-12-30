@@ -98,8 +98,8 @@ const auth = (uid, token = {}) => ({ uid, token });
  * @param opts.before 기존 문서 data (update/delete 용) — 최상위 resource
  * @param opts.after  쓰려는 문서 data (create/update 용) — request.resource
  */
-function tc(expect, label, { path, method, as, before, after, token, actors = [], gets = [], fnMocks = [] }) {
-  const request = { auth: auth(as, token), path: `${DB}${path}`, method, time: NOW };
+function tc(expect, label, { path, method, as, before, after, token, actors = [], gets = [], fnMocks = [], time = NOW }) {
+  const request = { auth: auth(as, token), path: `${DB}${path}`, method, time };
   if (after) request.resource = { __name__: `${DB}${path}`, data: after };
   const c = {
     __label: label,
@@ -122,7 +122,19 @@ function tc(expect, label, { path, method, as, before, after, token, actors = []
 
 const S = DOCS.stu1; // 학생1 기존 문서 (update 의 before)
 
+const FEB = "2027-02-01T00:00:00Z", ROSTER = { classCode: "C1", names: { stu1: "가나다" }, consentConfirmed: true, updatedAt: "t" };
 const CASES = [
+  // ── 🔒 학생 실명 명단(2026-12-30): 그 선생님 본인만. 저장은 새 처리방침 시행일부터.
+  tc("ALLOW", "🐤 선생님이 자기 실명 명단을 읽는다", { path: "/teacherRosters/tch1", method: "get", as: "tch1", before: ROSTER }),
+  tc("ALLOW", "🐤 선생님이 시행일 뒤 명단을 저장한다", { path: "/teacherRosters/tch1", method: "create", as: "tch1", after: ROSTER, time: FEB }),
+  tc("DENY", "시행일 1초 전에는 저장하지 못한다", { path: "/teacherRosters/tch1", method: "create", as: "tch1", after: ROSTER, time: "2027-01-31T14:59:59Z" }),
+  tc("DENY", "동의 확인 없이 저장한다", { path: "/teacherRosters/tch1", method: "create", as: "tch1", after: { ...ROSTER, consentConfirmed: false }, time: FEB }),
+  tc("DENY", "다른 칸을 끼워 저장한다", { path: "/teacherRosters/tch1", method: "create", as: "tch1", after: { ...ROSTER, phone: "x" }, time: FEB }),
+  tc("DENY", "학생이 담임의 실명 명단을 읽는다", { path: "/teacherRosters/tch1", method: "get", as: "stu1", before: ROSTER }),
+  tc("DENY", "다른 선생님이 실명 명단을 읽는다", { path: "/teacherRosters/tch1", method: "get", as: "tch2", before: ROSTER }),
+  tc("DENY", "슈퍼관리자가 남의 실명 명단을 읽는다", { path: "/teacherRosters/tch1", method: "get", as: "sup1", before: ROSTER }),
+  tc("DENY", "학생이 자기 uid 로 명단을 만든다", { path: "/teacherRosters/stu1", method: "create", as: "stu1", after: ROSTER, time: FEB }),
+  tc("DENY", "미승인 선생님이 명단을 만든다", { path: "/teacherRosters/tchPending", method: "create", as: "tchPending", after: ROSTER, time: FEB }),
   // ── 쓰는 코드가 없는 컬렉션은 열어 두지 않는다(2026-11-25): errorLogs 는 기록하는 화면·서버가 한 곳도 없는데
   //    로그인한 누구나 무한정 쓸 수 있었다 — 규칙 블록을 지워 기본 거부로 돌렸다.
   tc("DENY", "학생이 쓰이지 않는 errorLogs 에 아무 문서나 쌓는다", {

@@ -55,6 +55,7 @@ import { getStreakInfo, DailyRewardBanner } from "./DailyReward";
 import EconomicEventBanner from "./EconomicEventBanner";
 import AutoPriceNotice from "./AutoPriceNotice";
 import PolicyChangeNotice from "./PolicyChangeNotice";
+import { loadRealNames } from "../services/realNames";
 import KkamjiDueBanner from "./KkamjiDueBanner";
 import { EconomicEventProvider } from "../hooks/useActiveEconomicEvent";
 const EconomicEventPopup = lazyWithRetry(() => import("./EconomicEventPopup"));
@@ -308,6 +309,9 @@ export default function AlchanLayout() {
   // 금융 상품(대출·적금·예금)을 **한 번만** 읽어 아래 세 훅이 나눠 쓴다.
   // 예전엔 세 훅이 같은 서브컬렉션을 각자 조회했고(적금은 두 번 읽혔다), 게다가
   // 탭 전환마다 다시 읽었다. 사정은 useStudentProducts.js 헤더에 적어 뒀다.
+  // 🔒 담임 전용 실명 명단 — 선생님이면 세션에 한 번 읽고, 계정이 바뀌거나 나가면 비운다
+  const isApprovedTeacher = userDoc?.isAdmin === true || userDoc?.isSuperAdmin === true;
+  useEffect(() => { loadRealNames(user?.uid, isApprovedTeacher); }, [user?.uid, isApprovedTeacher]);
   const studentProducts = useStudentProducts(userDoc);
   // 만기 도달 대출 자동 강제 상환 (학생 전용 — 어떤 페이지든 진입/복귀 시 처리)
   useAutoLoanRepay(userDoc, refreshUserDocument, studentProducts);

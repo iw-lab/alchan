@@ -12,6 +12,7 @@ import { PageHeader, Card, Button } from "../../components/ui/index";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { sortByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
+import { useRealNames, teacherStudentName } from "../../services/realNames";
 import { matchRows, shortWon } from "../../utils/taxSettlement";
 import { maskNamesInPhoto, canvasToBase64 } from "../../utils/maskPhoto";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
@@ -212,6 +213,7 @@ export default function TaxSettlement() {
     }
   }, [ready, usedTwice, sum, unmatched.length, goNegative.length, sheet, label, refreshAllUsers]);
 
+  const realNames = useRealNames();
   const nameOf = (id) => { const s = byId.get(id); return s ? `${studentNumberOf(s) ?? "–"}번 ${plainStudentName(s)}` : ""; };
 
   if (!userDoc) return null;
@@ -313,7 +315,7 @@ export default function TaxSettlement() {
                             aria-label={`${l.row.no ?? "?"}번 줄 학생 고르기`}
                           >
                             <option value="">— 고르기 —</option>
-                            {students.map((s) => <option key={s.id} value={s.id}>{nameOf(s.id)}</option>)}
+                            {students.map((s) => <option key={s.id} value={s.id}>{teacherStudentName(s, realNames)}</option>)}
                           </select>
                         </div>
                         {(HOW[l.how] || usedTwice.has(l.studentId)) && <div className="mt-1 text-xs text-amber-700">{usedTwice.has(l.studentId) ? "같은 학생이 두 줄에 있음" : HOW[l.how]}</div>}
@@ -368,7 +370,7 @@ export default function TaxSettlement() {
                                 aria-label={`${l.row.no ?? "?"}번 줄 학생 고르기`}
                               >
                                 <option value="">— 고르기 —</option>
-                                {students.map((s) => <option key={s.id} value={s.id}>{nameOf(s.id)}</option>)}
+                                {students.map((s) => <option key={s.id} value={s.id}>{teacherStudentName(s, realNames)}</option>)}
                               </select>
                               {(HOW[l.how] || usedTwice.has(l.studentId)) && (
                                 <div className="mt-0.5 text-xs text-amber-700">{usedTwice.has(l.studentId) ? "같은 학생이 두 줄에 있음" : HOW[l.how]}</div>

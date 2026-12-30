@@ -15,12 +15,28 @@ async function wipeRecords(userRef) {
   for (const col of await userRef.listCollections()) await db.recursiveDelete(col);
 }
 
+// 담임의 실명 명단에서 이 학생 이름을 뺀다. 선생님 본인이면 명단을 통째로 지운다.
+async function wipeRealName(uid) {
+  const field = new admin.firestore.FieldPath("names", uid);
+  await db.collection("teacherRosters").doc(uid).delete();
+  // 학급으로 찾지 않는다 — 반을 옮긴 학생은 «이전 담임» 명단에 이름이 남아 있다(교차검증 2계열)
+  const rosters = await db.collection("teacherRosters").where(field, "!=", null).get();
+  for (const r of rosters.docs) {
+    try {
+      await r.ref.update(field, admin.firestore.FieldValue.delete());
+    } catch (e) {
+      if (e.code !== 5) throw e; // NOT_FOUND — 그 사이 선생님이 명단을 통째로 지웠다
+    }
+  }
+}
+
 /**
  * 계정 하나를 완전히 지운다. 어디서 멈춰도 다시 부르면 이어서 지워진다.
  * @param {string} uid 대상
  */
 async function wipeAccount(uid) {
   const userRef = db.collection("users").doc(uid);
+  await wipeRealName(uid);
   await wipeRecords(userRef);
   try {
     await admin.auth().deleteUser(uid);
@@ -29,6 +45,7 @@ async function wipeAccount(uid) {
   }
   await wipeRecords(userRef); // 지우는 사이 접속 중이던 화면이 새로 쓴 것
   await userRef.delete();
+  await wipeRealName(uid); // 탈퇴하는 사이 다른 탭이 저장한 명단 — users 문서가 없으니 이제 규칙이 새 저장을 막는다
 }
 
 // 학급 인원 수는 빼지 않고 다시 센다 — 두 번 눌러도, 중간에 멈췄어도 맞는다. 표시용이라 실패해도 삭제 결과는 그대로다.

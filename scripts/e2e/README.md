@@ -21,6 +21,7 @@ node scripts/e2e/run.mjs --only=board,wall --shots
 E2E_SLOW=6 node scripts/e2e/run.mjs      # 컴퓨터가 바쁠 때(부하 100+) — 모든 기다림을 6배로. 실측: 부하 180 에서 15초 제한이 멀쩡한 단추를 «실패»로 만들었다
 ```
 
+- **실명 명단 실측** `realname-probe.mjs`(run.mjs 다음에) — 시행일이 지난 상황을 흉내 내 담임만 보이는지, 학생 화면·다른 문서로 새지 않는지, 학생을 지우면 이름도 지워지는지 본다.
 - **배치 실측** `layout-probe.mjs` — 폰 2·태블릿 2·PC 2 크기에서 전 화면의 «보이는 결함»(잘림·낱말 꺾임·덮임·화면 CSS 샘·본문 폭·여백·대비)을 센다.
   `node scripts/e2e/seed-rich.mjs` 로 «돈 10억·26명·법안·경매» 씨앗을 넣고 `node scripts/e2e/layout-probe.mjs --strict`(열리는 창까지 = `--open`).
   빌드본을 재려면 정적 서버를 띄우고 `--base http://127.0.0.1:<포트>`. 하나라도 있으면 종료코드 1(`LAYOUT PROBE FAIL`). 2026-11-25 첫 실측 1815 → 0.
