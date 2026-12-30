@@ -16,6 +16,7 @@ import { cachedFetch, invalidateCache as invalidateFetchCache } from "../utils/f
 import { logActivity, ACTIVITY_TYPES } from "../utils/firestoreHelpers";
 
 import { logger } from "../utils/logger";
+import { quoteFor } from "../utils/buyback";
 const ItemContext = createContext(null);
 
 export const useItems = () => {
@@ -726,7 +727,7 @@ export const ItemProvider = ({ children }) => {
   );
 
   const sellItemToTreasury = useCallback(
-    async (itemId, quantity = 1) => {
+    async (itemId, quantity = 1, shownUnitPrice = 0) => {
       if (!userId) return { success: false, message: "로그인 필요" };
       if (!Number.isInteger(quantity) || quantity < 1) {
         return { success: false, message: "수량이 올바르지 않습니다." };
@@ -738,9 +739,7 @@ export const ItemProvider = ({ children }) => {
         userItems.find((u) => u.itemId === itemId || u.id === itemId)?.name ||
         "아이템";
       // 낙관적 표시용 추정 단가(서버가 최종 결정)
-      const estUnit = itemInStore?.price
-        ? Math.max(1, Math.round(itemInStore.price * 0.7))
-        : 0;
+      const estUnit = shownUnitPrice || quoteFor(itemInStore, userItems)?.unitPrice || 0; // 학생이 창에서 본 값이 먼저
       const estGain = estUnit * quantity;
 
       // 낙관적 업데이트: cash 증액 + 인벤토리 수량 차감 (실패 시 롤백)
@@ -765,6 +764,7 @@ export const ItemProvider = ({ children }) => {
         const res = await firebaseFunctions.sellItemToTreasury({
           itemId,
           quantity,
+          ...(estUnit > 0 ? { expectedUnitPrice: estUnit } : {}), // 안내보다 적으면 서버가 팔지 않는다
           idempotencyKey: crypto.randomUUID(),
         });
         const data = res.data || {};
