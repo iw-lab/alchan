@@ -354,6 +354,16 @@ const CASES = [
     before: { ...S, appRewardDaily: { day: "20260821", cash: 100000, coupon: 10 } },
     after: { ...S, appRewardDaily: { day: "20260821", cash: 0, coupon: 0 } },
   }),
+  tc("DENY", "학생이 «받을 월세»를 스스로 심는다 (claimRent 로 현금 만들기)", {
+    path: "/users/stu1", method: "update", as: "stu1", before: { ...S }, after: { ...S, rentInbox: { total: 99999999, items: { 1: 99999999 } } },
+  }),
+  tc("DENY", "가입하면서 «받을 월세»를 심는다", {
+    path: "/users/ghost", method: "create", as: "ghost",
+    after: { name: "침입자", classCode: "미지정", cash: 0, coupons: 0, rentInbox: { total: 99999999 } },
+  }),
+  tc("ALLOW", "🐤 학생이 월세 알림을 닫는다", {
+    path: "/users/stu1", method: "update", as: "stu1", before: { ...S, rentNotice: { kind: "paid", at: 1 } }, after: { ...S },
+  }),
   tc("DENY", "가입하면서 학습앱 보상 카운터에 음수를 심는다 (한도를 늘린다)", {
     path: "/users/ghost", method: "create", as: "ghost",
     after: { name: "침입자", classCode: "미지정", cash: 0, coupons: 0,

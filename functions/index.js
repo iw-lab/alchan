@@ -65,7 +65,10 @@ exports.stockPriceSchedulerV2 = scheduler.stockPriceSchedulerV2; // 주식 가�
 exports.hourlySchedulerV2 = scheduler.hourlySchedulerV2; // 자정리셋 + 경제이벤트 + 환율 + 주간 경제(월·금 08:30) + 배당(09:00, 매월 1일)
 exports.midnightReset = scheduler.midnightReset; // 자정 리셋용 엔드포인트 (수동 호출 백업)
 exports.weeklySalary = scheduler.weeklySalary; // 주급 지급용 엔드포인트 (수동 호출 백업)
-const { propertyLabel } = require("./realEstateRules");
+const { propertyLabel, ownLimitReached, occupancyAfterPurchase, DEFAULT_RENT_PERCENT } = require("./realEstateRules");
+const rentService = require("./rentService");
+exports.collectRentNow = rentService.collectRentNow; // 선생님: 월세 걷기
+exports.claimRent = rentService.claimRent; // 집주인: 월세 받기
 exports.weeklyRent = scheduler.weeklyRent; // 월세 징수용 엔드포인트 (수동 호출 백업)
 exports.weeklyPropertyTax = scheduler.weeklyPropertyTax; // 부동산 보유세 (수동 호출 백업)
 exports.reverseLastWeeklySalary = scheduler.reverseLastWeeklySalary; // 🚨 일회성 회수 endpoint (2026-04-13 중복지급 롤백)
@@ -8224,8 +8227,8 @@ exports.purchaseRealEstate = onCall(
         const settingsDoc = await transaction.get(settingsRef);
         const settings = settingsDoc.exists
           ? settingsDoc.data()
-          : { rentPercentage: 1 }; // 기본값 1%
-        const rentPercentage = settings.rentPercentage || 1;
+          : {};
+        const rentPercentage = settings.rentPercentage || DEFAULT_RENT_PERCENT;
 
         logger.info(`[purchaseRealEstate] 월세 비율: ${rentPercentage}%`);
 
@@ -8263,31 +8266,26 @@ exports.purchaseRealEstate = onCall(
           );
         }
 
-        // 🔥 [추가] 4-1. 기존 입주지 확인 및 퇴거 처리
+        // 4-1. 한 사람 소유 한도 · 살던 학생 우선 기간 · 산 뒤 누가 사나
         const allPropertiesSnapshot = await transaction.get(
           db
             .collection("classes")
             .doc(classCode)
             .collection("realEstateProperties"),
         );
-
-        let previousTenantPropertyId = null;
-        allPropertiesSnapshot.forEach((doc) => {
-          const data = doc.data();
-          if (data.tenantId === uid) {
-            previousTenantPropertyId = doc.id;
-            // 기존 입주지에서 퇴거 처리
-            transaction.update(doc.ref, {
-              tenant: null,
-              tenantId: null,
-              tenantName: null,
-              lastRentPayment: null,
-              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            });
-            logger.info(
-              `[purchaseRealEstate] User ${uid} vacated from property ${doc.id}`,
-            );
-          }
+        const others = allPropertiesSnapshot.docs.filter((d) => d.id !== propertyId).map((d) => d.data());
+        if (ownLimitReached(settings, others.filter((d) => d.owner === uid).length)) {
+          throw new Error(`부동산은 한 사람이 ${settings.maxOwned}채까지 살 수 있어요.`);
+        }
+        const firstUntil = settings.tenantFirstUntil?.toMillis?.() || 0;
+        if ((!propertyData.owner || propertyData.owner === "government") && propertyData.tenantId && propertyData.tenantId !== uid && Date.now() < firstUntil) {
+          const d = new Date(firstUntil + 9 * 3600 * 1000);
+          throw new Error(`지금은 살고 있는 학생이 먼저 살 수 있는 기간이에요. ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일부터 살 수 있어요.`);
+        }
+        const occupancy = occupancyAfterPurchase({
+          tenantId: propertyData.tenantId || null,
+          buyerId: uid,
+          buyerLivesElsewhere: others.some((d) => d.tenantId === uid),
         });
 
         // 4-2. 부동산 거래세 계산
@@ -8374,10 +8372,16 @@ exports.purchaseRealEstate = onCall(
           forSale: false,
           salePrice: admin.firestore.FieldValue.delete(),
           rent: rent,
-          tenant: userData.name,
-          tenantId: uid,
-          tenantName: userData.name,
-          lastRentPayment: admin.firestore.FieldValue.serverTimestamp(),
+          ownerId: uid, // 순자산 계산이 이 칸도 본다 — 옛 주인 것이 남으면 두 사람 자산에 잡힌다
+          acquiredFree: false,
+          // 세입자가 있으면 그대로 산다 → 산 학생은 집주인이 되어 월세를 받는다
+          ...(occupancy === "moveIn" ? {
+            tenant: userData.name,
+            tenantId: uid,
+            tenantName: userData.name,
+            rentArrears: admin.firestore.FieldValue.delete(),
+            lastRentPayment: admin.firestore.FieldValue.serverTimestamp(),
+          } : {}),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
 
@@ -8388,7 +8392,7 @@ exports.purchaseRealEstate = onCall(
           transaction,
           uid,
           "부동산 구매",
-          `부동산 #${propertyId}를 ${purchasePrice.toLocaleString()}원에 구매하고 입주했습니다.${taxInfo}`,
+          `부동산 #${propertyId}를 ${purchasePrice.toLocaleString()}원에 구매했습니다.${taxInfo}`,
           {
             propertyId,
             propertyName: propertyLabel(propertyData, propertyId),
@@ -8397,7 +8401,7 @@ exports.purchaseRealEstate = onCall(
             taxRate: realEstateTaxRate,
             previousOwner: propertyData.owner || null,
             previousOwnerName: propertyData.ownerName || null,
-            previousTenantPropertyId,
+            occupancy,
           },
         );
 
@@ -8406,13 +8410,12 @@ exports.purchaseRealEstate = onCall(
 
         return {
           success: true,
-          message: "부동산을 성공적으로 구매하고 입주했습니다.",
+          message: occupancy === "keepTenant" ? "집주인이 됐어요. 월세날마다 월세가 쌓여요." : occupancy === "moveIn" ? "내 집이 생겼어요. 이제 월세를 내지 않아요." : "집을 샀어요. 세입자가 들어오면 월세를 받아요.",
           propertyId,
           purchasePrice,
           taxAmount,
           remainingCash: currentCash - purchasePrice,
-          movedIn: true,
-          vacatedFrom: previousTenantPropertyId,
+          occupancy,
         };
       });
 
@@ -8537,7 +8540,7 @@ exports.respondToRealEstateOffer = onCall({ region: "asia-northeast3" }, async (
         throw new Error(`구매자의 현금이 부족합니다. (필요: ${price.toLocaleString()}원, 보유: ${buyerCash.toLocaleString()}원)`);
       }
 
-      const rentPct = (settingsDoc.exists ? settingsDoc.data().rentPercentage : 1) || 1;
+      const rentPct = (settingsDoc.exists ? settingsDoc.data().rentPercentage : 0) || DEFAULT_RENT_PERCENT;
       const rent = prop.rent || Math.round((prop.price || price) * (rentPct / 100));
       const taxRate = (govDoc.exists ? govDoc.data()?.taxSettings?.realEstateTransactionTaxRate : 0.03) || 0.03;
       const taxAmount = Math.round(price * taxRate);
@@ -8551,18 +8554,17 @@ exports.respondToRealEstateOffer = onCall({ region: "asia-northeast3" }, async (
           .where("propertyId", "==", offer.propertyId).where("status", "==", "pending"),
       );
 
-      // ── WRITES ──
-      let vacatedFrom = null;
-      allProps.forEach((d) => {
-        if (d.id !== offer.propertyId && d.data().tenantId === offer.buyerId) {
-          vacatedFrom = d.id;
-          transaction.update(d.ref, {
-            tenant: null, tenantId: null, tenantName: null, lastRentPayment: null,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          });
-        }
+      const others = allProps.docs.filter((d) => d.id !== offer.propertyId).map((d) => d.data());
+      const reSettings = settingsDoc.exists ? settingsDoc.data() : {};
+      if (ownLimitReached(reSettings, others.filter((d) => d.owner === offer.buyerId).length)) {
+        throw new Error(`사려는 학생이 이미 ${reSettings.maxOwned}채를 가지고 있어 팔 수 없어요.`);
+      }
+      const occupancy = occupancyAfterPurchase({
+        tenantId: prop.tenantId || null, buyerId: offer.buyerId,
+        buyerLivesElsewhere: others.some((d) => d.tenantId === offer.buyerId),
       });
 
+      // ── WRITES ──
       transaction.update(buyerRef, {
         cash: admin.firestore.FieldValue.increment(-price),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -8601,8 +8603,12 @@ exports.respondToRealEstateOffer = onCall({ region: "asia-northeast3" }, async (
       transaction.update(propertyRef, {
         owner: offer.buyerId, ownerName: offer.buyerName, forSale: false,
         salePrice: admin.firestore.FieldValue.delete(), rent,
-        tenant: offer.buyerName, tenantId: offer.buyerId, tenantName: offer.buyerName,
-        lastRentPayment: admin.firestore.FieldValue.serverTimestamp(),
+        ownerId: offer.buyerId, acquiredFree: false,
+        ...(occupancy === "moveIn" ? {
+          tenant: offer.buyerName, tenantId: offer.buyerId, tenantName: offer.buyerName,
+          rentArrears: admin.firestore.FieldValue.delete(),
+          lastRentPayment: admin.firestore.FieldValue.serverTimestamp(),
+        } : {}),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
 
@@ -8614,11 +8620,11 @@ exports.respondToRealEstateOffer = onCall({ region: "asia-northeast3" }, async (
       });
 
       await logActivity(transaction, offer.buyerId, "부동산 구매",
-        `부동산 #${offer.propertyId}를 흥정으로 ${price.toLocaleString()}원에 구매하고 입주했습니다.`,
+        `부동산 #${offer.propertyId}를 흥정으로 ${price.toLocaleString()}원에 구매했습니다.`,
         { propertyId: offer.propertyId, purchasePrice: price, taxAmount, previousOwner: uid });
 
       markIdempotent(transaction, idemKeyRef);
-      return { propertyId: offer.propertyId, price, taxAmount, vacatedFrom };
+      return { propertyId: offer.propertyId, price, taxAmount, occupancy };
     });
     return { success: true, message: "제안을 수락했습니다. 소유권이 이전되었습니다.", ...result };
   } catch (error) {
@@ -8736,6 +8742,8 @@ exports.tenancyAction = onCall(
       .collection("realEstateSettings")
       .doc("settingsDoc");
 
+    const adminSnap = await findApprovedAdminSnap(classCode);
+
     try {
       const result = await db.runTransaction(async (transaction) => {
         // ── 읽기(모든 read 먼저) ──
@@ -8755,6 +8763,7 @@ exports.tenancyAction = onCall(
             tenantId: null,
             tenantName: null,
             lastRentPayment: null,
+            rentArrears: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           });
           markIdempotent(transaction, keyRef);
@@ -8769,7 +8778,7 @@ exports.tenancyAction = onCall(
         // 월세 = property.rent, 없으면 설정 비율로 계산(구 클라·purchaseRealEstate와 동일).
         const settingsDoc = await transaction.get(settingsRef);
         const rentPercentage = settingsDoc.exists
-          ? (Number(settingsDoc.data().rentPercentage) || 1) : 1;
+          ? (Number(settingsDoc.data().rentPercentage) || DEFAULT_RENT_PERCENT) : DEFAULT_RENT_PERCENT;
         const rent = Number.isFinite(Number(p.rent)) && Number(p.rent) > 0
           ? Math.floor(Number(p.rent))
           : Math.round((Number(p.price) || 0) * (rentPercentage / 100));
@@ -8782,7 +8791,10 @@ exports.tenancyAction = onCall(
         // rent가 증발하던 잠재 결함이 있었다 — 이관 시 payRent로 바로잡는다.
         const owner = p.owner;
         const selfOwned = owner === uid;
-        const payRent = selfOwned ? 0 : rent;
+        const isGov = !owner || owner === "government";
+        const isTreasury = !adminSnap.empty && adminSnap.docs[0].id === uid; // 국고(선생님) 자신이면 낼 곳이 자기라 0
+        const payRent = selfOwned || (isGov && isTreasury) ? 0 : rent;
+        if (isGov && payRent > 0 && adminSnap.empty) throw new Error("월세를 받을 선생님(국고) 계정이 없어 입주할 수 없습니다.");
 
         const userDoc = await transaction.get(userRef);
         if (!userDoc.exists) throw new Error("사용자 정보를 찾을 수 없습니다.");
@@ -8806,6 +8818,7 @@ exports.tenancyAction = onCall(
         // 세입자 현금이 증발하지 않도록 입주 자체를 중단(구 클라 fail-closed와 동일, 자금보존).
         let ownerRef = null;
         let payOwner = false;
+        const govRef = isGov && payRent > 0 ? adminSnap.docs[0].ref : null;
         if (owner && owner !== "government" && !selfOwned && payRent > 0) {
           ownerRef = db.collection("users").doc(owner);
           const ownerDoc = await transaction.get(ownerRef);
@@ -8833,8 +8846,10 @@ exports.tenancyAction = onCall(
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           });
         }
-        if (payOwner) {
-          transaction.update(ownerRef, {
+        // 학생 집주인은 «받을 월세»에 쌓이고, 정부 집이면 국고로 간다(전에는 정부 집 첫 월세가 사라졌다)
+        if (payOwner) rentService.addToInbox(transaction, ownerRef, propertyId, payRent);
+        if (govRef) {
+          transaction.update(govRef, {
             cash: admin.firestore.FieldValue.increment(payRent),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           });
@@ -8843,6 +8858,7 @@ exports.tenancyAction = onCall(
           tenant: userData.name || "익명",
           tenantId: uid,
           tenantName: userData.name || "익명",
+          rentArrears: admin.firestore.FieldValue.delete(),
           lastRentPayment: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
@@ -8868,8 +8884,8 @@ exports.tenancyAction = onCall(
               userId: owner,
               userName: p.ownerName || "건물주",
               type: "realEstateRent",
-              description: `${userData.name || "학생"}님 입주 - 월세 수익 (+${payRent.toLocaleString()}원)`,
-              amount: payRent,
+              description: `${userData.name || "학생"}님 입주 - 받을 월세 ${payRent.toLocaleString()}원 (부동산 화면에서 «월세 받기»)`,
+              amount: 0, // 현금은 «월세 받기»를 누를 때 들어온다
               classCode,
               timestamp: admin.firestore.FieldValue.serverTimestamp(),
               createdAt: admin.firestore.FieldValue.serverTimestamp(),

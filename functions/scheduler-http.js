@@ -51,7 +51,7 @@ const {
   completePeriodLock,
   releasePeriodLock,
 } = require("./periodLockStore");
-const { propertyLabel, isRentDormant } = require("./realEstateRules");
+const { runRentDay } = require("./rentService");
 // 금액·가격 가드 단일 진실원(순수) — 같은 구멍에 두 번 뚫려서 모듈로 뽑았다.
 const { MAX_STOCK_PRICE, isValidStockPrice } = require("./moneyGuards");
 // 급여 계산 단일 진실원(index.js batchPaySalaries와 공유).
@@ -631,19 +631,19 @@ exports.weeklyRent = onRequest(
       const forceRun = req.query.force === "true";
       if (forceRun && !requireForceAuth(req, res, "월세 강제 재징수")) return;
       const now = new Date();
-      const weekKey = computeWeekKey(now);
+      const weekKey = kstDateKey(now.getTime()); // 요일이 학급마다 달라 «날짜»로 잠근다
       const lockRef = db.collection("systemState").doc("lastWeeklyRent");
       const claimed = await claimPeriodLock(lockRef, weekKey, {
         forceRun,
         label: "weeklyRent(수동)",
       });
       if (!claimed) {
-        res.json({ success: true, message: "이번 주 이미 월세 징수 완료", skipped: true, weekKey });
+        res.json({ success: true, message: "오늘 이미 월세 작업 완료", skipped: true, weekKey });
         return;
       }
 
       try {
-        await collectWeeklyRentLogic();
+        await collectWeeklyRentLogic(now.getTime(), { force: forceRun });
       } catch (jobError) {
         await releasePeriodLock(lockRef, weekKey, jobError);
         throw jobError;
@@ -2354,214 +2354,26 @@ async function payWeeklySalariesLogic(forceRun = false, weekKeyOverride = null) 
   }
 }
 
-async function collectWeeklyRentLogic() {
-  const failures = []; // 한 건이라도 실패하면 끝에서 던진다 — 삼키면 7개월 멈춰도 «완료»로 보인다
-  logger.info(">>> [스케줄러] 월세 징수 시작");
-  // 🔒 매물 단위 멱등 마커의 키. 전역 락이 실패로 풀린 뒤 재실행되면 이미 걷은 매물을
-  //    또 걷는 것을 막는다(2026-08-11 3차 검증 C8). 매물별 트랜잭션 안에서 검사·기록한다.
-  const rentWeekKey = computeWeekKey(new Date());
+// 월세 본문은 rentService.js. 오늘이 월세날인 학급만 걷고, 내일인 학급에는 예고한다.
+async function collectWeeklyRentLogic(firedAtMs = Date.now(), opts = {}) {
+  return runRentDay(await getAllActiveClassCodes(), firedAtMs, opts);
+}
+
+const kstDateKey = (ms) => new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+// 금요일이 아닌 날 08:30 — 월세 요일을 바꾼 학급과 «내일 월세» 예고. 금요일은 runWeeklyEconomy 가 세금 → 월세 → 물가 순서로 한다.
+async function runRentTick(firedAtMs) {
+  if (await isVacationMode()) return;
+  const ref = db.collection("systemState").doc("lastWeeklyRent");
+  const key = kstDateKey(firedAtMs);
+  if (!(await claimPeriodLock(ref, key, { label: "월세" }))) return;
   try {
-    const classCodes = await getAllActiveClassCodes();
-    let totalCollected = 0;
-    let totalTenantsCount = 0;
-
-    for (const classCode of classCodes) {
-      logger.info(`[월세 징수] ${classCode} 클래스 처리 시작`);
-
-      // 학급의 모든 부동산 조회
-      const propertiesSnapshot = await db
-        .collection("classes")
-        .doc(classCode)
-        .collection("realEstateProperties")
-        .get();
-
-      if (propertiesSnapshot.empty) {
-        logger.info(`[월세 징수] ${classCode}: 부동산이 없습니다.`);
-        continue;
-      }
-
-      let classCollected = 0;
-      let classTenantsCount = 0;
-
-      // 학급 관리자(선생님) 찾기 - 정부 소유 부동산 월세 수령용
-      const adminSnap = await findApprovedAdminSnap(classCode);
-      const adminUid = adminSnap.empty ? null : adminSnap.docs[0].id;
-
-      for (const propertyDoc of propertiesSnapshot.docs) {
-        const property = propertyDoc.data();
-
-        // 세입자가 있는 경우에만 처리
-        if (!property.tenantId || !property.rent) {
-          continue;
-        }
-
-        // 🏠 자가 거주(소유주 == 거주자) 월세 면제 — 자기 집에 자기가 사는 학생은 월세 안 냄
-        //    (정부 소유 owner="government"는 tenantId와 같을 수 없어 임대로 정상 징수됨)
-        if (property.owner && property.owner === property.tenantId) {
-          logger.info(`[월세 징수] 자가 거주 면제: 부동산 #${property.id} (${property.ownerName || ""})`);
-          continue;
-        }
-
-        classTenantsCount++;
-
-        try {
-          await db.runTransaction(async (transaction) => {
-            const now = admin.firestore.Timestamp.now();
-
-            // 🔒 이번 주 이미 걷은 매물인지 **트랜잭션 안에서** 확인한다.
-            //    바깥 스냅샷은 stale 이라 동시 실행·재시도를 못 막는다.
-            const propertyRef = propertyDoc.ref;
-            const freshProperty = await transaction.get(propertyRef);
-            if (!freshProperty.exists) return;
-            if (freshProperty.data().lastRentWeekKey === rentWeekKey) {
-              logger.info(
-                `[월세 징수] 부동산 #${property.id} 이번 주(${rentWeekKey}) 이미 징수됨 — 건너뜀`,
-              );
-              return;
-            }
-
-            // ⚠️ 이 아래는 **전부 fresh 를 쓴다**. 바깥 루프의 `property` 는 트랜잭션 시작 전
-            //    스냅샷이라, 재시도 사이에 계약이 바뀌면(세입자 교체·임대료 조정·소유권 이전)
-            //    옛 세입자에게서 옛 임대료를 걷고 새 계약 문서에 "이번 주 완료" 마커를 심는다
-            //    → 새 세입자의 월세가 영구 누락된다(2026-08-12 codex CRITICAL).
-            //    마커만 fresh 로 보고 나머지를 stale 로 쓰면 트랜잭션을 쓰는 의미가 없다.
-            const fresh = freshProperty.data();
-
-            // 계약 상태가 그 사이 바뀌었으면 이번 회차는 건너뛴다(다음 실행이 새 계약으로 처리).
-            if (!fresh.tenantId || !fresh.rent) return;
-            if (fresh.owner && fresh.owner === fresh.tenantId) return; // 자가 거주 면제
-            if (isRentDormant(fresh.lastRentPayment?.toMillis?.(), now.toMillis())) {
-              logger.warn(`[월세 징수] 부동산 #${propertyDoc.id} 오래 멈춘 계약 — 선생님이 «월세 징수»를 누르면 다시 시작`);
-              return;
-            }
-
-            // 세입자 정보 조회
-            const tenantRef = db.collection("users").doc(fresh.tenantId);
-            const tenantDoc = await transaction.get(tenantRef);
-
-            if (!tenantDoc.exists) {
-              logger.warn(
-                `[월세 징수] 세입자 ${fresh.tenantId} 문서가 없습니다.`,
-              );
-              return;
-            }
-
-            const tenantData = tenantDoc.data();
-            const rentAmount = fresh.rent;
-            if (!Number.isFinite(rentAmount) || rentAmount < 0) throw new Error(`월세 값이 숫자가 아님: ${rentAmount}`);
-
-            // 집주인 정보 조회 (정부 소유 → 관리자에게 지급)
-            let ownerRef = null;
-            const actualOwner = fresh.owner === "government" ? adminUid : fresh.owner;
-            if (actualOwner && actualOwner !== fresh.tenantId) {
-              ownerRef = db.collection("users").doc(actualOwner);
-              const ownerDoc = await transaction.get(ownerRef);
-              if (!ownerDoc.exists) {
-                logger.warn(
-                  `[월세 징수] 집주인/관리자 ${actualOwner} 문서가 없습니다.`,
-                );
-                ownerRef = null;
-              }
-            }
-
-            // 🔒 받을 사람이 없으면 **걷지 않는다**(2026-08-12 codex CRITICAL).
-            //    종전엔 ownerRef 가 null 이어도 세입자 차감과 마커 기록은 그대로 커밋돼,
-            //    그 돈이 아무에게도 안 가고 사라졌다(소각). 게다가 마커 때문에 그 주 재처리도 막혔다.
-            //    정부 소유인데 승인 관리자가 없거나, 개인 집주인 문서가 삭제된 경우가 여기 걸린다.
-            if (!ownerRef) {
-              logger.warn(
-                `[월세 징수] 부동산 #${fresh.id} 수취인 없음 — 이번 회차 건너뜀(소각 방지)`,
-              );
-              return;
-            }
-
-            // 강제 징수: 돈이 부족해도 마이너스로 차감
-            const newTenantCash = tenantData.cash - rentAmount;
-
-            // 세입자 돈 차감 (increment로 안전한 차감 — 절대값 덮어쓰기 금지)
-            transaction.update(tenantRef, {
-              cash: admin.firestore.FieldValue.increment(-rentAmount),
-              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            });
-
-            // 🔒 멱등 마커 — 차감과 **같은 트랜잭션**이라 "걷었는데 마커가 없다"가 불가능하다.
-            transaction.update(propertyRef, {
-              lastRentWeekKey: rentWeekKey,
-              lastRentCollectedAt: admin.firestore.FieldValue.serverTimestamp(),
-            });
-
-            // 세입자 거래 로그
-            const rentTxRef = tenantRef.collection("transactions").doc();
-            transaction.set(rentTxRef, {
-              type: "rentPayment",
-              amount: -rentAmount,
-              description: `[월세 자동 납부] ${propertyLabel(fresh, propertyDoc.id)} 월세 ${rentAmount.toLocaleString()}원 (집주인: ${fresh.ownerName || "정부"})`,
-              propertyId: propertyDoc.id,
-              propertyName: propertyLabel(fresh, propertyDoc.id),
-              ownerName: fresh.ownerName || "정부",
-              rentAmount,
-              timestamp: admin.firestore.FieldValue.serverTimestamp(),
-            });
-
-            // 집주인/관리자에게 월세 지급
-            if (ownerRef) {
-              transaction.update(ownerRef, {
-                cash: admin.firestore.FieldValue.increment(rentAmount),
-                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-              });
-
-              // 집주인 거래 로그
-              const ownerRentTxRef = ownerRef.collection("transactions").doc();
-              transaction.set(ownerRentTxRef, {
-                type: "rentIncome",
-                amount: rentAmount,
-                description: `[월세 수령] ${propertyLabel(fresh, propertyDoc.id)} 월세 ${rentAmount.toLocaleString()}원 (세입자: ${fresh.tenantName || "세입자"})`,
-                propertyId: propertyDoc.id,
-                propertyName: propertyLabel(fresh, propertyDoc.id),
-                tenantName: fresh.tenantName || "세입자",
-                rentAmount,
-                timestamp: admin.firestore.FieldValue.serverTimestamp(),
-              });
-            }
-
-            // 부동산 문서 업데이트
-            transaction.update(propertyDoc.ref, {
-              lastRentPayment: now,
-              updatedAt: now,
-            });
-
-            classCollected += rentAmount;
-            logger.info(
-              `[월세 징수] ${fresh.tenantName} → ${fresh.ownerName || "정부"}: ${rentAmount.toLocaleString()}원 ${
-                newTenantCash < 0 ? "(마이너스 발생)" : ""
-              }`,
-            );
-          });
-        } catch (error) {
-          logger.error(
-            `[월세 징수] 부동산 ${property.id} 처리 중 오류:`,
-            error,
-          );
-          failures.push(`${classCode} #${propertyDoc.id}`);
-        }
-      }
-
-      totalCollected += classCollected;
-      totalTenantsCount += classTenantsCount;
-      logger.info(
-        `[월세 징수] ${classCode} 완료: ${classTenantsCount}명 세입자, 총 ${classCollected.toLocaleString()}원`,
-      );
-    }
-
-    logger.info(
-      `→ 월세 징수 완료: 총 ${totalTenantsCount}명, ${totalCollected.toLocaleString()}원`,
-    );
-    // 걷은 매물은 주 마커가 있어 다시 돌려도 두 번 걷지 않는다
-    if (failures.length > 0) throw new Error(`월세 ${failures.length}건 실패: ${failures.slice(0, 10).join(", ")}`);
-  } catch (error) {
-    logger.error("→ 월세 징수 중 오류:", error);
-    throw error;
+    await collectWeeklyRentLogic(firedAtMs);
+  } catch (e) {
+    await releasePeriodLock(ref, key, e);
+    throw e;
   }
+  await completePeriodLock(ref, key, { timestamp: admin.firestore.FieldValue.serverTimestamp() });
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -3158,7 +2970,7 @@ async function runWeeklyEconomy(firedAtMs = Date.now()) {
         const taxWeekKey = computeWeekKey(now);
         const jobs = [
           { doc: "lastPropertyTax", label: "재산세", run: collectPropertyHoldingTaxesLogic },
-          { doc: "lastWeeklyRent", label: "월세", run: collectWeeklyRentLogic },
+          { doc: "lastWeeklyRent", label: "월세", key: kstDateKey(firedAtMs), run: () => collectWeeklyRentLogic(firedAtMs) },
           // 🏷️ 자동 물가 — 세금·월세가 끝난 뒤의 자산으로 잰다. 학급별 멱등은 runAutoPriceAllClasses 안 트랜잭션이 맡는다.
           { doc: "lastAutoPrice", label: "자동 물가", run: () => runAutoPriceAllClasses(taxWeekKey) },
         ];
@@ -3170,7 +2982,7 @@ async function runWeeklyEconomy(firedAtMs = Date.now()) {
           // 잠금 트랜잭션 자체가 터져도 다음 작업은 돌린다(교차검증 2026-12-08 — 종전엔 루프 밖으로 튀어 월세·물가까지 멈췄다).
           let claimed;
           try {
-            claimed = await claimPeriodLock(ref, taxWeekKey, {
+            claimed = await claimPeriodLock(ref, job.key || taxWeekKey, {
               label: `weeklyEconomyV2 ${job.label}`,
             });
           } catch (lockError) {
@@ -3184,13 +2996,13 @@ async function runWeeklyEconomy(firedAtMs = Date.now()) {
           }
           try {
             await job.run();
-            await completePeriodLock(ref, taxWeekKey, {
+            await completePeriodLock(ref, job.key || taxWeekKey, {
               timestamp: admin.firestore.FieldValue.serverTimestamp(),
             });
             logger.info(`[weeklyEconomyV2] ${job.label} 징수 완료: ${taxWeekKey}`);
           } catch (jobError) {
             logger.error(`[weeklyEconomyV2] ${job.label} 실패:`, jobError);
-            await releasePeriodLock(ref, taxWeekKey, jobError);
+            await releasePeriodLock(ref, job.key || taxWeekKey, jobError);
             jobErrors.push(`${job.label}: ${jobError?.message || jobError}`);
           }
         }
@@ -3233,7 +3045,11 @@ exports.hourlySchedulerV2 = onSchedule(
     const firedAtMs = Date.parse(event?.scheduleTime) || Date.now();
     const plan = scheduleTickPlan(firedAtMs);
     if (plan.halfTick) {
-      if (plan.weeklyEconomy) await runWeeklyEconomy(firedAtMs); // 방학 확인·기간 잠금·실패 재throw 는 그 안에 있다
+      // 주급이 실패해도 월세는 돌고, 실패는 모아서 던진다. 방학 확인·기간 잠금은 각 함수 안에 있다.
+      const errors = [];
+      if (plan.weeklyEconomy) await runWeeklyEconomy(firedAtMs).catch((e) => errors.push(e?.message || e));
+      if (plan.rentTick) await runRentTick(firedAtMs).catch((e) => errors.push(e?.message || e));
+      if (errors.length > 0) throw new Error(errors.join(" / "));
       return;
     }
     try {

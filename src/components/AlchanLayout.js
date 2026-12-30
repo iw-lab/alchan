@@ -70,6 +70,7 @@ const HelpButton = lazyWithRetry(() => import("./HelpButton"));
 const IOSInstallPrompt = lazyWithRetry(() => import("./IOSInstallPrompt"));
 const NicknameSetupPopup = lazyWithRetry(() => import("./NicknameSetupPopup"));
 const WeeklyTaxSummaryPopup = lazyWithRetry(() => import("./WeeklyTaxSummaryPopup"));
+const RentNotice = lazyWithRetry(() => import("./RentNotice"));
 import globalCacheService from "../services/globalCacheService";
 
 // 🔥 핵심 페이지 - Dashboard도 lazy로 전환
@@ -1047,6 +1048,13 @@ export default function AlchanLayout() {
               <WeeklyTaxSummaryPopup userDoc={userDoc} userId={userDoc.uid} />
             </Suspense>
           )}
+
+        {/* 🏠 월세 알림 — 세금 안내·출석 보상을 닫은 다음에 뜬다(겹치지 않게) */}
+        {userDoc?.uid && !userDoc?.isAdmin && !userDoc?.isSuperAdmin && !userDoc?.isTeacher && userDoc?.rentNotice && !userDoc?.pendingTaxSummary && !showDailyRewardPopup && (
+          <Suspense fallback={null}>
+            <RentNotice userDoc={userDoc} userId={userDoc.uid} />
+          </Suspense>
+        )}
 
         {/* 🎁 출석 보상 팝업 모달 */}
         {showDailyRewardPopup && userDoc?.uid && (

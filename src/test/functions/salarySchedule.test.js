@@ -65,6 +65,12 @@ describe("자동 주급 지급 시각", () => {
     }
   });
 
+  it("⭐ 월세 틱은 금요일 빼고 매일 08:30 한 번(금요일은 주간 경제가 세금 다음에 걷는다)", () => {
+    const days = ["2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"];
+    expect(days.map((d) => at(`${d}T08:30:00`).rentTick)).toEqual([true, true, true, true, true, false, true]);
+    expect(at("2027-01-05T08:00:00").rentTick).toBe(false); expect(at("2027-01-05T09:30:00").rentTick).toBe(false);
+  });
+
   it("⭐ 한 해 모든 30분 틱 — 주간 경제 주 2회, 배당 시도 횟수", () => {
     let weekly = 0, dividend = 0;
     const start = new Date("2027-01-01T00:00:00+09:00").getTime();

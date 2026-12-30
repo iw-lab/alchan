@@ -38,6 +38,7 @@ import {
 } from "../../utils/jobPermissions";
 import JobList from "../../components/JobList";
 import TodayTip from "../../components/TodayTip";
+import { RentInboxBanner } from "../../components/RentNotice";
 import EconQuizCard from "../../components/EconQuizCard";
 import TeacherStartGuide from "../../components/TeacherStartGuide";
 import TeacherQuickActions from "../../components/TeacherQuickActions";
@@ -2519,6 +2520,7 @@ function Dashboard({ adminTabMode }) {
  />
  ) : (
  <>
+ <RentInboxBanner userDoc={userDoc} />
  <TodayTip userId={user?.uid} userDoc={userDoc} />
  <EconQuizCard userId={user?.uid} rawStats={userDoc?.econQuiz} classCode={userDoc?.classCode} onReward={refreshUserDocument} />
  </>

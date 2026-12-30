@@ -18,7 +18,7 @@ export function suggestNext(st, seed = 0) {
     if (!s.goalSet) out.push({ id: "goal", text: "갖고 싶은 것을 «저축 목표»로 정해 보세요. 얼마나 모았는지 보여 줘요.", to: "/my-assets", label: "목표 정하기" });
     if (n(s.depositCount) <= 0 && n(s.parkingBalance) > 0) out.push({ id: "deposit", text: "한동안 안 쓸 돈은 예금에 넣으면 파킹통장보다 이자가 커요.", to: "/banking", label: "예금 알아보기" });
     if (n(s.stockValue) <= 0) out.push({ id: "stock", text: "주식을 한 주만 사 보세요. 값이 오르내리는 걸 직접 보는 게 공부예요.", to: "/stock-trading", label: "주식 거래소" });
-    if (n(s.propertyCount) <= 0) out.push({ id: "estate", text: "교실 자리(부동산)를 사면 월세를 받을 수 있어요.", to: "/real-estate", label: "부동산 보기" });
+    if (n(s.propertyCount) <= 0) out.push({ id: "estate", text: "친구가 사는 집을 사면 매주 월세를 받는 집주인이 돼요.", to: "/real-estate", label: "부동산 보기" });
   } else {
     out.push({ id: "assets", text: "내 돈이 어디에 얼마나 있는지 «나의 자산»에서 살펴보세요.", to: "/my-assets", label: "나의 자산" });
     out.push({ id: "book", text: "이번 주에 번 돈과 쓴 돈을 «가계부»로 확인해 보세요.", to: "/my-assets", label: "가계부 보기" });

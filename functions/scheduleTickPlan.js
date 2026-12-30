@@ -24,6 +24,8 @@ function scheduleTickPlan(nowMs) {
     hour,
     day,
     weeklyEconomy: halfTick && hour === 8 && (day === 1 || day === 5),
+    // 월세 요일은 학급이 정한다(예고 때문에 매일). 금요일은 주간 경제가 세금 다음에 함께 한다.
+    rentTick: halfTick && hour === 8 && day !== 5,
     monthlyDividend: !halfTick && hour === 9 && (kst.getUTCDate() <= 7 || day === 5),
   };
 }

@@ -301,7 +301,9 @@ service cloud.firestore {
                          'gameRewardDaily', 'dailyItemUse', 'dailyItemBuy',
                          'dailyDrawCount', 'dailySpinCount', 'role',
                          // 🧠 퀴즈 기록은 상금과 함께 서버(claimQuizReward)만 쓴다(2026-11-13).
-                         'econQuiz'
+                         'econQuiz',
+                         // 🏠 «받을 월세» — claimRent 가 현금으로 바꿔 주는 값이라 학생이 심으면 돈이 생긴다(2026-12-30).
+                         'rentInbox'
                        ]) &&
                        isValidString(request.resource.data.name, 50));
 
@@ -378,7 +380,7 @@ service cloud.firestore {
                         //   "확인"으로 닫을 때 본인이 `deleteField()` 로 지운다
                         //   (WeeklyTaxSummaryPopup.js:26). 막으면 팝업이 안 닫힌다.
                         //   위조해 봐야 자기 화면의 안내 문구가 바뀔 뿐 징수액은 서버가 계산한다.
-                        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isSuperAdmin', 'isTeacher', 'isApproved', 'role', 'selectedJobIds', 'appointedJobIds', 'jobName', 'jobTitle', 'delegatedPermissions', 'dailyItemUse', 'dailyItemBuy', 'dailyDrawCount', 'dailyDrawDate', 'gameRewardDaily', 'cash', 'classCode', 'coupons', 'completedTasks', 'completedJobTasks', 'tasksResetDate', 'email', 'isTestAccount', 'lastSalaryWeekKey', 'lastWeeklyTaxWeekKey', 'lastSalaryDate', 'lastNetSalary', 'lastGrossSalary', 'lastTaxAmount', 'dailySpinDate', 'dailySpinCount', 'lastIncomingTransferAt', 'lastLoanRepaidAt', 'totalSalaryReceived', 'appRewardDaily', 'econQuiz']) &&
+                        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isSuperAdmin', 'isTeacher', 'isApproved', 'role', 'selectedJobIds', 'appointedJobIds', 'jobName', 'jobTitle', 'delegatedPermissions', 'dailyItemUse', 'dailyItemBuy', 'dailyDrawCount', 'dailyDrawDate', 'gameRewardDaily', 'cash', 'classCode', 'coupons', 'completedTasks', 'completedJobTasks', 'tasksResetDate', 'email', 'isTestAccount', 'lastSalaryWeekKey', 'lastWeeklyTaxWeekKey', 'lastSalaryDate', 'lastNetSalary', 'lastGrossSalary', 'lastTaxAmount', 'dailySpinDate', 'dailySpinCount', 'lastIncomingTransferAt', 'lastLoanRepaidAt', 'totalSalaryReceived', 'appRewardDaily', 'econQuiz', 'rentInbox']) &&
                         // 필드 유효성 검증
                         (!('nickname' in request.resource.data) || isValidString(request.resource.data.nickname, 20))) ||
                        (isAdmin() &&

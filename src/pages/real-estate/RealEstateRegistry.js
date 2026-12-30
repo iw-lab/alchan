@@ -40,11 +40,12 @@ import { promptDialog } from "../../utils/promptDialog";
 import { useBackClose } from "../../hooks/useBackClose";
 import { sortByStudentNumber, plainStudentName, numberedStudentName } from "../../utils/studentOrder";
 import StudentNo from "../../components/ui/StudentNo";
+import MyRealEstate from "./MyRealEstate";
+import { money, RECOMMENDED, RENT_DAY_NAMES, rentDayOf } from "../../utils/rent";
 
 const DEFAULT_SETTINGS = {
   totalProperties: 30,
-  basePrice: 50000000,
-  rentPercentage: 1,
+  ...RECOMMENDED, // 1,200만 · 주 10% · 2채 · 금요일 (utils/rent.js)
   layoutColumns: 6,
   lastRentCollection: null,
 };
@@ -136,6 +137,8 @@ const RealEstateRegistry = () => {
             basePrice: fetchedSettings.basePrice.toString(),
             rentPercentage: fetchedSettings.rentPercentage.toString(),
             layoutColumns: fetchedSettings.layoutColumns.toString(),
+            rentDay: String(rentDayOf(fetchedSettings)),
+            maxOwned: String(fetchedSettings.maxOwned ?? 0),
           });
         } else {
           // 설정이 없으면 기본값 사용 (관리자만 생성 가능)
@@ -453,17 +456,8 @@ const RealEstateRegistry = () => {
               ownerName: currentUser.name,
               forSale: false,
               salePrice: null,
-              tenant: currentUser.name,
-              tenantId: currentUser.id,
-              tenantName: currentUser.name,
             }
-          : {
-              ...p,
-              // 다른 부동산에 입주 중이었다면 퇴거 처리
-              tenant: p.tenantId === currentUser.id ? null : p.tenant,
-              tenantId: p.tenantId === currentUser.id ? null : p.tenantId,
-              tenantName: p.tenantId === currentUser.id ? null : p.tenantName,
-            }
+          : p // 누가 사는지는 서버가 정한다(세입자는 그대로) — 곧 다시 읽는다
       )
     );
 
@@ -481,7 +475,7 @@ const RealEstateRegistry = () => {
       if (refreshUserDocument) refreshUserDocument();
       setShowQuickAction(null);
       setSelectedProperty(null);
-      toast.success(`부동산 #${propertyId}를 성공적으로 구매했습니다.`);
+      toast.success(`${propertyId}번 집을 샀어요. ${result.data?.message || ""}`);
     } catch (error) {
       logger.error('[RealEstate] 구매 실패:', error);
 
@@ -841,6 +835,7 @@ const RealEstateRegistry = () => {
     const newBasePrice = parseInt(adminInputs.basePrice);
     const newRentPercentage = parseFloat(adminInputs.rentPercentage);
     const newLayoutColumns = parseInt(adminInputs.layoutColumns);
+    const newMaxOwned = Math.max(0, parseInt(adminInputs.maxOwned) || 0);
     if (
       isNaN(newTotal) ||
       isNaN(newBasePrice) ||
@@ -862,6 +857,10 @@ const RealEstateRegistry = () => {
       basePrice: newBasePrice,
       rentPercentage: newRentPercentage,
       layoutColumns: newLayoutColumns,
+      rentDay: rentDayOf({ rentDay: adminInputs.rentDay }),
+      maxOwned: newMaxOwned,
+      // 값을 내린 날부터 일주일은 살고 있는 학생이 먼저 산다
+      ...(newBasePrice < settings.basePrice ? { tenantFirstUntil: Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000) } : {}),
       updatedAt: serverTimestamp(),
     };
     try {
@@ -1229,7 +1228,7 @@ const RealEstateRegistry = () => {
     }
 
     // 🔥 [중요] 현재 설정값 확인
-    const currentRentPercentage = settings.rentPercentage || 1;
+    const currentRentPercentage = settings.rentPercentage || RECOMMENDED.rentPercentage;
     logger.log(`[FixRent] 현재 월세 비율: ${currentRentPercentage}%`);
 
     if (!(await confirmDialog(
@@ -1278,221 +1277,25 @@ const RealEstateRegistry = () => {
     }
   };
 
+  // 월세 걷기 — 본문은 서버(functions/rentService.js). 6일 안에 낸 학생은 건너뛰어 두 번 눌러도 두 번 걷히지 않는다.
   const handleCollectRent = async () => {
-    if (!classCode || !currentUser || !isAdmin()) {
-      toast.error("월세 징수 권한이 없거나 학급 정보가 없습니다.");
-      return;
-    }
-    if (
-      !(await confirmDialog(
-        `학급 [${classCode}]의 모든 세입자로부터 월세를 강제 징수하시겠습니까? (잔액 부족 시 가진 현금을 모두 징수)`
-      , { danger: true, confirmText: "징수하기" }))
-    )
-      return;
-
+    if (!classCode || !currentUser || !isAdmin()) { toast.error("선생님만 월세를 걷을 수 있어요."); return; }
+    if (!(await confirmDialog(
+      "지금 월세를 걷을까요?\n\n돈이 모자란 학생은 가진 만큼만 내고 나머지는 «밀린 월세»로 남아요. 최근 6일 안에 낸 학생은 건너뛰어요.",
+      { confirmText: "월세 걷기" },
+    ))) return;
     setOperationLoading(true);
-    let successCount = 0;
-    let failCount = 0;
-    let unpaidUsers = []; // 미납자 명단 (전액 납부 못한 경우)
-    const now = serverTimestamp();
-    const propCollRef = collection(
-      db,
-      "classes",
-      classCode,
-      "realEstateProperties"
-    );
-    const rentedPropertiesQuery = query(
-      propCollRef,
-      where("tenantId", "!=", null)
-    );
-
     try {
-      const rentedPropertiesSnapshot = await getDocs(rentedPropertiesQuery);
-      if (rentedPropertiesSnapshot.empty) {
-        toast.error("월세를 징수할 세입자가 있는 부동산이 없습니다.");
-        setOperationLoading(false);
-        return;
-      }
-
-      for (const propDoc of rentedPropertiesSnapshot.docs) {
-        const property = propDoc.data();
-
-        if (property.tenantId && property.rent > 0) {
-          try {
-            // Firestore 트랜잭션을 사용하여 데이터 일관성 보장
-            // 🔥 중요: 트랜잭션 내에서 모든 읽기(get)를 먼저 수행하고, 그 다음 모든 쓰기(update)를 수행해야 함
-            const result = await runTransaction(db, async (transaction) => {
-              // ===== 1단계: 모든 읽기 작업 수행 =====
-              const tenantDocRef = doc(db, "users", property.tenantId);
-              const tenantSnap = await transaction.get(tenantDocRef);
-
-              if (!tenantSnap.exists()) {
-                // 세입자를 찾을 수 없으면 계약 해지 처리
-                logger.warn(`세입자 ID ${property.tenantId}를 찾을 수 없습니다. 계약을 자동으로 해지합니다.`);
-                transaction.update(propDoc.ref, {
-                  tenantId: null,
-                  tenant: null,
-                  tenantName: null,
-                  lastRentPayment: null,
-                  updatedAt: now,
-                });
-                return {
-                  status: "tenant_not_found",
-                  propertyId: property.id,
-                  tenantId: property.tenantId
-                };
-              }
-
-              const tenantData = tenantSnap.data();
-              const rentAmount = property.rent;
-
-              // 집주인 문서 미리 읽기 (정부 소유 → 관리자에게 지급)
-              let ownerSnap = null;
-              const actualOwner = property.owner === "government" ? currentUser?.id : property.owner;
-              if (actualOwner && actualOwner !== property.tenantId) {
-                const ownerDocRef = doc(db, "users", actualOwner);
-                ownerSnap = await transaction.get(ownerDocRef);
-              }
-
-              // ===== 2단계: 모든 쓰기 작업 수행 =====
-              // 강제 징수: 마이너스 허용 (잔액 부족해도 전액 징수)
-              const isNegative = tenantData.cash < rentAmount;
-
-              transaction.update(tenantDocRef, {
-                cash: increment(-rentAmount),
-                updatedAt: now,
-              });
-
-              // 집주인에게 전액 지급
-              if (ownerSnap && ownerSnap.exists()) {
-                transaction.update(ownerSnap.ref, {
-                  cash: increment(rentAmount),
-                  updatedAt: now,
-                });
-              }
-
-              transaction.update(propDoc.ref, {
-                lastRentPayment: now,
-                updatedAt: now,
-              });
-
-              // 🔥 학생 거래 내역 로그 (정기 월세 징수)
-              const _logExpireAt = new Date();
-              _logExpireAt.setDate(_logExpireAt.getDate() + 90);
-              const tenantLog = doc(collection(db, "activity_logs"));
-              const _tenantNameLog = tenantData.name || tenantData.nickname || "임차인";
-              const _tenantClass = tenantData.classCode || classCode || null;
-              const _addr = property.address || "부동산";
-              transaction.set(tenantLog, {
-                userId: property.tenantId,
-                userName: _tenantNameLog,
-                type: "realEstateRent",
-                description: `${_addr} 월세 ${isNegative ? "강제 " : ""}납부 (-${rentAmount.toLocaleString()}${getCurrencyUnit()})`,
-                amount: -rentAmount,
-                classCode: _tenantClass,
-                timestamp: serverTimestamp(),
-                createdAt: serverTimestamp(),
-                expireAt: Timestamp.fromDate(_logExpireAt),
-              });
-              if (ownerSnap && ownerSnap.exists()) {
-                const _ownerData = ownerSnap.data();
-                const ownerLog = doc(collection(db, "activity_logs"));
-                transaction.set(ownerLog, {
-                  userId: ownerSnap.id,
-                  userName: _ownerData.name || _ownerData.nickname || "건물주",
-                  type: "realEstateRent",
-                  description: `${_addr} 월세 수익 (+${rentAmount.toLocaleString()}${getCurrencyUnit()}, ${_tenantNameLog})`,
-                  amount: rentAmount,
-                  classCode: _ownerData.classCode || _tenantClass,
-                  timestamp: serverTimestamp(),
-                  createdAt: serverTimestamp(),
-                  expireAt: Timestamp.fromDate(_logExpireAt),
-                });
-              }
-
-              const tenantNameLocal = tenantData.name || `ID: ${property.tenantId}`;
-              const ownerNameLocal = ownerSnap?.exists() ? (ownerSnap.data().name || "집주인") : null;
-
-              if (isNegative) {
-                return {
-                  status: "unpaid",
-                  name: tenantNameLocal,
-                  tenantId: property.tenantId,
-                  ownerId: ownerSnap?.exists() ? ownerSnap.id : null,
-                  ownerName: ownerNameLocal,
-                  rentAmount,
-                  propertyLabel: property.name || `부동산 #${property.id}`,
-                  paidAmount: tenantData.cash > 0 ? tenantData.cash : 0,
-                };
-              }
-              return {
-                status: "success",
-                name: tenantNameLocal,
-                tenantId: property.tenantId,
-                ownerId: ownerSnap?.exists() ? ownerSnap.id : null,
-                ownerName: ownerNameLocal,
-                rentAmount,
-                propertyLabel: property.name || `부동산 #${property.id}`,
-              };
-            });
-
-            // 트랜잭션 결과에 따라 카운터 및 미납자 명단 처리
-            if (result.status === "unpaid") {
-              unpaidUsers.push(result.name);
-            } else if (result.status === "tenant_not_found") {
-              logger.log(`부동산 ID ${result.propertyId}의 계약이 해지되었습니다 (세입자 ${result.tenantId} 미존재)`);
-              // 계약 해지는 실패로 카운트하지 않음 (자동 처리)
-            } else {
-              successCount++;
-            }
-
-            // 활동 로그 기록 (학생들이 '내 자산'에서 확인할 수 있도록)
-            if (result.status === "success" || result.status === "unpaid") {
-              const tenantDesc = result.status === "unpaid"
-                ? `${result.propertyLabel} 월세 ${result.rentAmount.toLocaleString()}${getCurrencyUnit()}이 징수되었습니다. (잔액 부족으로 미납 처리)`
-                : `${result.propertyLabel} 월세 ${result.rentAmount.toLocaleString()}${getCurrencyUnit()}이 징수되었습니다.`;
-              addActivityLog(result.tenantId, "월세 납부", tenantDesc).catch(
-                (err) => logger.error("월세 납부 로그 기록 실패:", err)
-              );
-              if (result.ownerId && result.ownerId !== result.tenantId) {
-                const ownerDesc = `${result.propertyLabel} 세입자 ${result.name}님으로부터 월세 ${result.rentAmount.toLocaleString()}${getCurrencyUnit()}을 받았습니다.`;
-                addActivityLog(result.ownerId, "월세 수입", ownerDesc).catch(
-                  (err) => logger.error("월세 수입 로그 기록 실패:", err)
-                );
-              }
-            }
-          } catch (transactionError) {
-            logger.error(
-              `부동산 ID ${property.id} 월세 징수 트랜잭션 실패:`,
-              transactionError
-            );
-            failCount++;
-          }
-        }
-      }
-
-      const settingsRefInstance = doc(
-        db,
-        "classes",
-        classCode,
-        "realEstateSettings",
-        "settingsDoc"
+      const { data } = await httpsCallable(functions, "collectRentNow")({});
+      const extra = [data.short && `모자란 학생 ${data.short}명`, data.skipped && `건너뜀 ${data.skipped}명`, data.failed && `실패 ${data.failed}명`].filter(Boolean).join(" · ");
+      (data.failed ? toast.error : data.count ? toast.success : toast.info)(
+        `${data.count ? `${data.count}명에게 월세 ${money(data.total)}을 걷었어요.` : "이번에 걷은 월세가 없어요."}${extra ? `\n${extra}` : ""}`,
       );
-      await updateDoc(settingsRefInstance, {
-        lastRentCollection: now,
-        updatedAt: now,
-      });
-
-      let resultMessage = `월세 징수 완료: 성공 ${successCount}건, 실패 ${failCount}건, 미납(잔액부족) ${unpaidUsers.length}건.`;
-      if (unpaidUsers.length > 0) {
-        resultMessage += `\n\n[미납 학생 명단]\n${unpaidUsers.join(", ")}`;
-      }
-      toast.info(resultMessage);
-
+      await refreshProperties();
       if (refreshUserDocument) refreshUserDocument();
     } catch (error) {
-      logger.error("월세 징수 중 전체 오류:", error);
-      toast.error("월세 징수 중 심각한 오류 발생: " + error.message);
+      logger.error("[RealEstate] 월세 걷기 오류:", error);
+      toast.error(`월세를 걷지 못했어요: ${error.message}`);
     } finally {
       setOperationLoading(false);
     }
@@ -1502,7 +1305,8 @@ const RealEstateRegistry = () => {
     const layoutProperties = properties.slice(0, settings.totalProperties);
     return (
       <div className="property-layout">
-        <h3>🏢 부동산 배치도</h3>
+        <h3>🏢 전체 부동산</h3>
+        <p className="stats-note" style={{ textAlign: "center", margin: "0 0 0.75rem" }}>집을 누르면 값과 월세를 보고 살 수 있어요 · 월세날 {RENT_DAY_NAMES[rentDayOf(settings)]}요일</p>
         <div
           className="layout-grid"
           style={{
@@ -1674,7 +1478,7 @@ const RealEstateRegistry = () => {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="quick-modal-header">
-            <h3>⚡ 빠른 액션 #{property.id}</h3>
+            <h3>🏠 {property.id}번 집</h3>
             <button
               className="close-btn"
               onClick={() => setShowQuickAction(null)}
@@ -1718,6 +1522,13 @@ const RealEstateRegistry = () => {
                 </div>
               )}
             </div>
+            {(isGovProperty || property.forSale) && !isOwner && (
+              <p className="mb-3 text-[15px] text-slate-800">
+                {isTenantOfThisProperty ? "이 집을 사면 이제 월세를 내지 않아요."
+                  : property.tenantId ? <>이 집을 사면 <b>매주 {money(property.rent)}</b>을 받는 집주인이 돼요. 지금 사는 친구는 그대로 살아요.</>
+                    : "지금은 빈집이에요. 세입자가 들어오면 매주 월세를 받아요."}
+              </p>
+            )}
             <div className="quick-actions">
               {(isGovProperty || property.forSale) &&
                 !isOwner && (
@@ -2010,51 +1821,11 @@ const RealEstateRegistry = () => {
             <h1>🏢 부동산 거래소</h1>
           </div>
         </div>
-        <div className="stats-container">
-          <div className="stats-bar">
-            <div className="stat-item">
-              <div className="stat-icon">🏘️</div>
-              <div className="stat-content">
-                <div className="stat-value">{settings.totalProperties}</div>
-                <div className="stat-label">전체 부동산</div>
-              </div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-icon">👥</div>
-              <div className="stat-content">
-                <div className="stat-value">
-                  {properties.filter((p) => p.owner !== "government").length}
-                </div>
-                <div className="stat-label">개인 소유</div>
-              </div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-icon">🏠</div>
-              <div className="stat-content">
-                <div className="stat-value">
-                  {properties.filter((p) => p.tenantId).length}
-                </div>
-                <div className="stat-label">임대 중</div>
-              </div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-icon">💰</div>
-              <div className="stat-content">
-                <div className="stat-value">
-                  {properties.filter((p) => p.forSale).length}
-                </div>
-                <div className="stat-label">판매 중</div>
-              </div>
-            </div>
-          </div>
-          {/* 한 부동산이 '개인 소유 + 임대 중 + 판매 중'을 동시에 만족할 수 있어 합이 전체와 다르다.
-              합계가 안 맞는 걸 오류로 오해하기 쉬워 각주를 둔다(2026-07-25 리뷰 C6). */}
-          <p className="stats-note">
-            ※ 개인 소유 · 임대 중 · 판매 중은 중복 집계됩니다 (한 부동산이 여러 상태일 수 있어요)
-          </p>
-        </div>
         <div className="exchange-content">
           {renderPropertyLayout()}
+          {!isAdmin() && currentUser && !propertiesLoading && (
+            <MyRealEstate user={currentUser} properties={properties} settings={settings} onOpen={setShowQuickAction} onClaimed={refreshUserDocument} />
+          )}
           {isAdmin() && (
             <div className="admin-controls">
                 <button
@@ -2069,7 +1840,7 @@ const RealEstateRegistry = () => {
                 onClick={handleCollectRent}
                 disabled={operationLoading}
               >
-                💸 월세 징수
+                💸 월세 걷기
               </button>
               <button
                 className="admin-btn settings"
@@ -2150,8 +1921,10 @@ const RealEstateRegistry = () => {
             );
           })()}
           <div className="properties-section">
-            <h2>📊 부동산 목록</h2>
-            {renderPropertyGrid()}
+            <details>
+              <summary className="cursor-pointer min-h-[44px] inline-flex items-center font-bold text-slate-800">목록으로 자세히 보기</summary>
+              {renderPropertyGrid()}
+            </details>
           </div>
         </div>
 
@@ -2350,6 +2123,25 @@ const RealEstateRegistry = () => {
                 <label>월세 비율 (%)</label>
                 <input type="number" min="0" max="20" step="0.1" value={adminInputs.rentPercentage} onChange={(e) => setAdminInputs(prev => ({ ...prev, rentPercentage: e.target.value }))} />
               </div>
+              <div style={{display:'flex',gap:'12px'}}>
+                <div className="form-group" style={{flex:1}}>
+                  <label htmlFor="re-rent-day">월세날 (아침 8시 30분)</label>
+                  <select id="re-rent-day" value={adminInputs.rentDay} onChange={(e) => setAdminInputs(prev => ({ ...prev, rentDay: e.target.value }))}>
+                    {[1, 2, 3, 4, 5].map(d => <option key={d} value={String(d)}>{RENT_DAY_NAMES[d]}요일</option>)}
+                  </select>
+                </div>
+                <div className="form-group" style={{flex:1}}>
+                  <label htmlFor="re-max-owned">한 학생이 살 수 있는 집</label>
+                  <select id="re-max-owned" value={adminInputs.maxOwned} onChange={(e) => setAdminInputs(prev => ({ ...prev, maxOwned: e.target.value }))}>
+                    {[1, 2, 3, 5].map(n => <option key={n} value={String(n)}>{n}채까지</option>)}
+                    <option value="0">제한 없음</option>
+                  </select>
+                </div>
+              </div>
+              <button type="button" className="admin-btn settings" style={{ marginBottom: 12 }}
+                onClick={() => setAdminInputs(prev => ({ ...prev, ...Object.fromEntries(Object.entries(RECOMMENDED).map(([k, v]) => [k, String(v)])) }))}>
+                추천값 넣기 (1200만 · 월세 10% · 2채 · 금요일)
+              </button>
               <p style={{fontSize:'0.8rem',color:'#4f46e5',margin:'0 0 8px'}}>💡 설정 저장 시 부동산 개수가 변경되면 자동으로 초기화 여부를 묻습니다. 가격/월세 변경은 기존 부동산에 즉시 반영됩니다.</p>
               <div className="non-tenant-list">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>

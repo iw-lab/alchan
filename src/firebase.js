@@ -69,6 +69,7 @@ export {
   updateDoc,
   firebaseUpdateDoc,
   deleteDoc,
+  deleteField,
   query,
   where,
   serverTimestamp,
