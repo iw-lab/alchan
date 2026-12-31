@@ -9,6 +9,7 @@ import { sortByStudentNumber } from "../../utils/studentOrder";
 import PupilTag from "../../components/PupilTag";
 import { KKAMJI_MANAGER_TITLES } from "../../utils/jobPermissions";
 import { GOV, fetchKkamji, kkamjiAction } from "../../utils/kkamji";
+import useKkamji, { useKkamjiFailed } from "../../hooks/useKkamji";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 import KkamjiMove from "./KkamjiMove";
 
@@ -24,7 +25,8 @@ export default function KkamjiAdmin() {
   const isTeacher = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
   const isManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
   const classCode = userDoc?.classCode;
-  const [state, setState] = useState(null);
+  const state = useKkamji(classCode); // 실시간 — 은행장이 다른 기기에서 등록해도 바로 바뀐다
+  const failed = useKkamjiFailed(classCode);
   const [price, setPrice] = useState("");
   const [sheets, setSheets] = useState({}); // 학생별 입력 장수(비면 1)
   const [tab, setTab] = useState("mine"); // mine = 깜지 등록 · fine = 깜지벌금 · move = 보내기/가져오기 · cash = 깜지 인출(종이로 돌려주기)
@@ -32,14 +34,14 @@ export default function KkamjiAdmin() {
 
   const load = useCallback(async () => {
     try {
-      const s = await fetchKkamji(classCode);
-      setState(s);
-      if (s) setPrice(String(s.price));
+      await fetchKkamji(classCode);
     } catch (e) {
       toast.error(e?.message || "깜지코인을 불러오지 못했어요.");
     }
   }, [classCode]);
-  useEffect(() => { load(); }, [load]);
+  // 값 칸은 «정해진 값이 실제로 바뀔 때»만 따라간다 — 남이 등록했다고 적던 숫자가 지워지지 않게
+  const savedPrice = state?.price;
+  useEffect(() => { if (savedPrice) setPrice(String(savedPrice)); }, [savedPrice]);
 
   const students = useMemo(
     () => [{ id: GOV, name: "정부" }, ...sortByStudentNumber((allClassMembers || []).filter((m) => !m.isAdmin && !m.isSuperAdmin && !m.isTeacher))],
@@ -63,6 +65,9 @@ export default function KkamjiAdmin() {
   };
 
   if (!isTeacher && !isManager) return <div className="p-4 text-sm text-slate-600">권한이 없습니다. 선생님과 선생님이 임명한 대통령·알찬은행장만 볼 수 있어요.</div>;
+  if (!state && failed) return (
+    <button type="button" className={`${plain} m-4`} onClick={load}>다시 불러오기</button>
+  );
   if (!state) return <div className="p-4 text-sm text-slate-500">깜지코인을 불러오는 중…</div>;
   const p = toInt(price);
   const papersOut = state.papersOut || 0;

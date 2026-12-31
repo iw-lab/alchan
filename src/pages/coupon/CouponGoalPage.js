@@ -29,6 +29,7 @@ import GiftCouponModal from "../../components/modals/GiftCouponModal";
 import DonationHistoryModal from "../../components/modals/DonationHistoryModal";
 import { AlchanLoading } from "../../components/AlchanLayout";
 import { getCachedFirestoreData, setCachedFirestoreData } from "../../utils/firestoreHelpers";
+import { watchDoc } from "../../firebase/db/liveDoc";
 
 import {
   openPickOn,
@@ -36,8 +37,10 @@ import {
   listenForPickOnResult,
   buildEntriesFromDonations,
   PICKON_DEFAULT_TAX,
+  parsePrize,
+  prizeSplit,
 } from "../../utils/pickOn";
-import { formatMoney } from "../../utils/numberFormatter";
+import { formatMoney, getCurrencyUnit } from "../../utils/numberFormatter";
 import { logger } from "../../utils/logger";
 import { Target } from "lucide-react";
 import { toast } from "../../utils/toast";
@@ -246,6 +249,24 @@ export default function CouponGoalPage() {
     }
   }, [authLoading, user, currentUserClassCode, currentGoalId]);
 
+  // 📡 이 화면을 보는 동안은 실시간 — 다른 기기에서 응모하면 진행률·응모 내역·추첨 명단에 바로 들어온다.
+  const liveGoalRef = useRef(null); // 마지막으로 받은 서버 값
+  useEffect(() => {
+    if (authLoading || !userId || !currentGoalId) return undefined;
+    liveGoalRef.current = null;
+    return watchDoc(
+      "goals",
+      currentGoalId,
+      (goalData) => {
+        const goal = goalData || {}; // 목표가 없는(지워진) 학급 = 기본값 — 옛 응모 내역으로 추첨하지 않게
+        liveGoalRef.current = goal;
+        processGoalData(goal);
+        setCachedFirestoreData(`goal_${currentGoalId}`, userId, goal);
+      },
+      (error) => logger.warn("[CouponGoalPage] 목표 실시간 듣기 실패:", error),
+    );
+  }, [authLoading, userId, currentGoalId, processGoalData]);
+
   // 🔥 [제거] userDoc.myContribution 사용 중단 - donations 배열에서 직접 계산
   // useEffect(() => {
   //   if (userDoc) {
@@ -322,8 +343,12 @@ export default function CouponGoalPage() {
       if (optimisticUpdate) {
         optimisticUpdate({ coupons: donationAmount });
       }
-      setMyContribution((prev) => prev - donationAmount);
-      setGoalProgress((prev) => prev - donationAmount);
+      if (liveGoalRef.current) {
+        processGoalData(liveGoalRef.current); // 기다리는 사이 남의 응모가 들어왔을 수 있다 — 빼지 말고 서버 값으로
+      } else {
+        setMyContribution((prev) => prev - donationAmount);
+        setGoalProgress((prev) => prev - donationAmount);
+      }
 
       return false;
     } finally {
@@ -446,15 +471,10 @@ export default function CouponGoalPage() {
     );
     if (raw === null) return; // 취소
     // ⚠️ 숫자 아닌 글자를 지워서 통과시키면 안 된다 — "1.5"가 15가 되고 "1e9"가 19가 된다.
-    //    쉼표·공백·단위만 걷어내고, 그래도 숫자가 아니면 되묻는다.
-    const cleaned = String(raw).trim().replace(/[,\s]/g, "").replace(/[가-힣]+$/, "");
-    if (cleaned && !/^\d+$/.test(cleaned)) {
-      toast.error("상금은 숫자만 입력해 주세요.");
-      return;
-    }
-    const prize = cleaned ? Number(cleaned) : 0;
-    if (!Number.isSafeInteger(prize) || prize < 0 || prize > 10000000000) {
-      toast.error("상금이 올바르지 않습니다.");
+    //    «5만»·«1억» 은 그 뜻대로 읽고, 모르는 글자가 있으면 되묻는다.
+    const prize = String(raw).trim() ? parsePrize(raw, getCurrencyUnit()) : 0;
+    if (prize === null) {
+      toast.error("상금을 숫자로 적어 주세요(100억까지). 예: 50000 또는 5만");
       return;
     }
     try {
@@ -492,8 +512,7 @@ export default function CouponGoalPage() {
       } catch { /* 저장 못 해도 계속 */ }
     }
     // 세금은 버림, 실지급은 남는 금액. 상금이 있으면 최소 1은 나가게 한다.
-    const tax = Math.floor((prize * taxRate) / 100);
-    const net = prize ? Math.max(1, prize - tax) : 0;
+    const { tax, net } = prizeSplit(prize, taxRate);
 
     // 2) 마지막 확인 — 돈이 나가는 것을 여기서 한 번만 확실히 알린다
     const money = prize
@@ -501,8 +520,8 @@ export default function CouponGoalPage() {
         (tax > 0 ? ` · 세금 ${taxRate}% ${formatMoney(tax)}` : " · 세금 없음") +
         `\n   → 당첨자 1명마다 실제 지급 ${formatMoney(net)} (선생님의 국고에서 나갑니다)`
         + `\n   (추첨 화면에서 당첨자 수를 늘리면 당첨자 모두에게 같은 금액이 나갑니다.)` +
-        `\n\n🔁 추첨 화면에서 '다시 추첨'을 누르면 판마다 같은 금액이 또 지급됩니다.`
-        + `\n   (2·3등처럼 금액을 바꾸려면 이 화면에서 랜덤뽑기를 다시 누르세요.)`
+        `\n\n🔁 추첨 화면에서 '다시 추첨'을 누르면 판마다 상금이 또 지급됩니다.`
+        + `\n   (상금은 추첨 화면의 «알찬 상금» 칸에서 판마다 바꿀 수 있습니다. 0을 적으면 안 줍니다.)`
       : "\n\n(상금 지급 없이 추첨만 합니다.)";
     // 목표 달성 전에도 뽑을 수 있게 열어 뒀다(선생님만 보인다). 다만 그 사실은 알린다 —
     // 아직 안 낸 학생이 있는 상태라 확률이 실제 목표 달성 때와 다르다.
@@ -544,6 +563,9 @@ export default function CouponGoalPage() {
       mode: "race",
       winnerRule: "last",
       winnerCount: 1,
+      prize,
+      taxRate,
+      unit: getCurrencyUnit(),
     });
     if (!r.ok) {
       toast.error("팝업이 차단되었습니다. 브라우저에서 이 사이트의 팝업을 허용해 주세요.");
@@ -552,7 +574,9 @@ export default function CouponGoalPage() {
 
     let payQueue = Promise.resolve(); // 판 단위 지급 순서
     // 당첨자 한 명에게 지급. 실패하면 그 학생만 다시 묻고, 다음 학생으로 넘어간다.
-    const payOne = async (w, round) => {
+    // prize = 그 판의 상금(뽑기ON 안에서 고쳤으면 고친 값)
+    const payOne = async (w, round, prize) => {
+      const { tax, net } = prizeSplit(prize, taxRate);
       const { userId: winnerId, name } = w;
       if (!winnerId) {
         toast.error(
@@ -615,14 +639,24 @@ export default function CouponGoalPage() {
     prizeWatchRef.current = listenForPickOnResult({
       rid: r.rid,
       entries,
-      onResult: async ({ winners, mismatch, round }) => {
+      onResult: async ({ winners, mismatch, badPrize, round, prize: sent }) => {
         // 판마다 지급한다 — 리스너는 살려 둔다(교사가 '다시 추첨'을 누를 수 있다).
         // 같은 판이 두 번 오는 것은 listenForPickOnResult 가 이미 막는다.
+        if (badPrize) {
+          toast.error("추첨 화면에서 온 상금이 올바르지 않아 이번 판은 지급하지 않았습니다. 상금을 고쳐 다시 추첨해 주세요.");
+          return;
+        }
         if (mismatch) {
           toast.error(
             `당첨자가 ${winners[0]?.name || ""}으로 왔는데 명단의 자리와 맞지 않아 이번 판은 아무에게도 지급하지 않았습니다. ` +
               `추첨 화면에서 명단을 바꾸셨다면 다시 추첨해 주세요.`,
           );
+          return;
+        }
+        const roundPrize = sent ?? prize;
+        if (roundPrize === 0) {
+          prizePaidRef.current = true; // 결과는 받았다 — 새 추첨을 시작할 때 겁주지 않는다
+          toast.success("이번 판은 상금 없이 추첨만 했습니다.");
           return;
         }
         // 🎯 당첨자가 여럿이면(추첨 화면에서 «당첨자 수»를 바꾼 경우) **한 명씩 차례로** 준다.
@@ -633,7 +667,7 @@ export default function CouponGoalPage() {
         // 섞이면 국고가 모자랄 때 앞 판 당첨자가 뒷 판에 밀려 못 받는다(교차검증 지적).
         const run = payQueue.then(async () => {
           for (const w of winners) {
-            await payOne(w, round);
+            await payOne(w, round, roundPrize);
           }
         });
         payQueue = run.catch(() => {});

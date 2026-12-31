@@ -1,7 +1,7 @@
 // 뽑기ON → 알찬 결과 받기. 2026-11-26 선생님 신고: «당첨자 1명은 상금이 들어가는데
 // 5명으로 하면 안 들어간다» — 받는 쪽이 winners[0] 만 읽어 나머지 4명을 버렸다.
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { listenForPickOnResult } from "../../utils/pickOn";
+import { listenForPickOnResult, openPickOnForPrize, parsePrize, prizeSplit } from "../../utils/pickOn";
 
 const ORIGIN = "https://iwpick.pages.dev";
 const entries = ["가윤", "나래", "다솜", "라희", "마루", "바다", "사랑"].map((name, i) => ({
@@ -83,6 +83,56 @@ describe("뽑기ON 결과 — 당첨자 여럿", () => {
     send({ type: "iwpick:result", rid: "r1-2", winners: ["나래", "마루"], indexes: [1, 4] });
     expect(onResult).toHaveBeenCalledTimes(2);
     expect(onResult.mock.calls[1][0]).toMatchObject({ round: "r1-2" });
+  });
+});
+
+// 2026-12-31 선생님 «상금을 50000이라고 하고 들어갔는데 바꾸고 싶을 수 있잖아 — 뽑기온 안에서 수정 가능하게»
+describe("뽑기ON 안에서 고친 상금", () => {
+  const msg = { type: "iwpick:result", rid: "r1", winners: ["가윤"], indexes: [0] };
+  it("고친 상금을 그 판의 상금으로 넘긴다(0 = 이번 판은 안 줌)", () => {
+    const onResult = listen();
+    send({ ...msg, prize: 30000 });
+    send({ ...msg, rid: "r1-2", prize: 0 });
+    expect(onResult.mock.calls.map((c) => c[0].prize)).toEqual([30000, 0]);
+  });
+  it("상금이 안 오면(옛 뽑기ON) null — 처음 정한 상금을 쓴다", () => {
+    const onResult = listen();
+    send(msg);
+    expect(onResult.mock.calls[0][0]).toMatchObject({ mismatch: false, prize: null });
+  });
+  it.each([["음수", -1], ["소수", 1.5], ["글자", "30000"], ["null", null], ["100억 초과", 10000000001], ["NaN", NaN]])("%s 상금 → 그 판은 지급하지 않는다", (_, prize) => {
+    const onResult = listen();
+    const src = send({ ...msg, prize });
+    const r = onResult.mock.calls[0][0];
+    expect(r).toMatchObject({ mismatch: true, badPrize: true });
+    expect(r.winners.every((w) => !w.userId)).toBe(true);
+    expect(src.postMessage).toHaveBeenCalledWith({ type: "iwpick:ack", rid: "r1", refused: true }, ORIGIN);
+  });
+  it("링크에 처음 상금·세율·단위를 싣는다", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue({});
+    const { url } = openPickOnForPrize(entries, { prize: 50000, taxRate: 33, unit: "알찬" });
+    open.mockRestore();
+    const b64 = url.split("#d=")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+    expect(d).toMatchObject({ p: 50000, x: 33, u: "알찬" });
+  });
+  it("세금은 버림 · 상금이 있으면 최소 1", () => {
+    expect(prizeSplit(50000, 33)).toEqual({ tax: 16500, net: 33500 });
+    expect(prizeSplit(10, 100).net).toBe(1);
+    expect(prizeSplit(0, 33)).toEqual({ tax: 0, net: 0 });
+  });
+  it("«5만»은 5원이 아니라 50,000 · 모르는 글자는 되묻는다", () => {
+    const ok = { "50,000": 50000, "5만": 50000, "5만원": 50000, "1억 2000만": 120000000, "50000알찬": 50000, "3만 5000": 35000, 0: 0, "100억": 1e10 };
+    for (const [t, n] of Object.entries(ok)) expect(parsePrize(t, "알찬")).toBe(n);
+    for (const t of ["", "1.5", "1e9", "-3", "오만", "5천", "101억", "만", "5개", "원"]) expect(parsePrize(t, "알찬")).toBeNull();
+  });
+  it("화면은 판마다 온 상금으로 지급하고, 0 이면 주지 않는다", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/pages/coupon/CouponGoalPage.js", "utf8");
+    expect(src).toMatch(/const roundPrize = sent \?\? prize;/);
+    expect(src).toMatch(/if \(roundPrize === 0\)[\s\S]{0,260}return;/);
+    expect(src).toMatch(/payOne\(w, round, roundPrize\)/);
+    expect(src).toMatch(/payOne = async \(w, round, prize\) => \{\s*const \{ tax, net \} = prizeSplit\(prize, taxRate\)/);
   });
 });
 

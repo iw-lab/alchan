@@ -781,6 +781,51 @@ if (want("coupon")) {
     note("coupon-sell-cash", dc);
     expect(dc > 0, "판매 대금 미입금");
   });
+  // 2026-12-31 선생님 «상금을 50000이라고 하고 들어갔는데 뽑기온 안에서 수정 가능하게» + «등록하면 다른 곳에서 볼 수 있게»
+  await step("coupon: 응모가 다른 기기 화면에 바로 · 뽑기ON 안에서 상금 5만 → 3만 → 1만 → 0, 고친 금액이 학생 현금에(UI)", async () => {
+    const pickon = process.env.E2E_PICKON; // 배포 전 뽑기ON 을 재려면 그 주소(없으면 배포본)
+    if (pickon) await T.ctx.route("https://iwpick.pages.dev/**", async (r) => {
+      const u = new URL(r.request().url());
+      await r.fulfill({ response: await r.fetch({ url: pickon.replace(/\/$/, "") + u.pathname + u.search }) });
+    });
+    await go(T, "/coupon-goal");
+    const seen = () => T.page.evaluate(() => document.body.innerText);
+    await go(S[0], "/coupon-goal");
+    const goal = async () => (await fdb.doc(`goals/${st.classCode}_goal`).get()).data()?.progress || 0;
+    const g0 = await goal(), url = T.page.url();
+    await S[0].page.getByRole("button", { name: "쿠폰 응모" }).click();
+    await S[0].page.getByPlaceholder("응모할 쿠폰 수량을 입력하세요").fill("4");
+    await S[0].page.getByRole("button", { name: "응모하기" }).click();
+    await waitFor(async () => (await goal()) === g0 + 4, { msg: "목표 +4" });
+    await waitFor(async () => new RegExp(`(^|\\D)${g0 + 4}(\\D|$)`).test(await seen()), { msg: "선생님 화면에 새 응모 수" });
+    expect(T.page.url() === url, "화면이 옮겨졌다");
+
+    const people = st.students.map((x) => x.uid);
+    const wallet = async () => Object.fromEntries(await Promise.all([teacherUid, ...people].map(async (u) => [u, (await userDoc(u)).cash || 0])));
+    const ask = async (text) => {
+      const host = T.page.getByTestId("prompt-host");
+      await host.waitFor({ timeout: 10000 * SLOW }); await sleep(700);
+      await host.locator("input,textarea").first().fill(text);
+      await host.getByRole("button", { name: "다음" }).click();
+    };
+    await T.page.getByRole("button", { name: /랜덤뽑기/ }).click();
+    await ask("5만"); await ask("33");
+    const popup = T.ctx.waitForEvent("page");
+    await confirmModal(T.page);
+    const pop = await popup;
+    await waitFor(async () => (await pop.inputValue("#prize")) === "50,000", { msg: "뽑기ON 에 처음 상금 5만", timeout: 20000 * SLOW });
+    await pop.click('.mode[data-mode="survival"]');
+    for (const [box, btn, prize, net] of [["#prize", "#btn-start", "30000", 20100], ["#next-prize", "#btn-again", "10000", 6700], ["#next-prize", "#btn-again", "0", 0]]) {
+      const w0 = await wallet();
+      await pop.fill(box, prize); await pop.click(btn);
+      await pop.locator("#result").waitFor({ state: "visible", timeout: 120000 * SLOW });
+      if (net) await waitFor(async () => (await wallet())[teacherUid] === w0[teacherUid] - net, { msg: `상금 ${prize} → 국고 −${net}`, timeout: 20000 * SLOW });
+      else await sleep(4000);
+      const w1 = await wallet(), diff = people.map((u) => w1[u] - w0[u]).filter(Boolean);
+      expect(w1[teacherUid] === w0[teacherUid] - net && (net ? diff.length === 1 && diff[0] === net : diff.length === 0), `상금 ${prize}: 학생 증가 ${JSON.stringify(diff)} · 국고 ${w1[teacherUid] - w0[teacherUid]}`);
+    }
+    await pop.screenshot({ path: `${OUT}/pickon-prize.png` }); await pop.close();
+  });
 }
 
 // ══ 시나리오: 경매 (등록 → 입찰 → 상향 입찰 환불 → 정산) ═══════════════
@@ -989,6 +1034,25 @@ if (want("kkamji")) {
     }
     await T.page.getByTestId("kkamji-tab-mine").click();
     await shot(T, "teacher");
+  });
+  await step("kkamji: 선생님이 등록하면 학생 화면이 그대로 있어도 바로 보인다(실시간)", async () => {
+    await openMarket(S[0]); await go(S[1], "/my-items");
+    const p = S[0].page, row = T.page.getByTestId(`kkamji-row-${A.uid}`);
+    await p.getByTestId("kkamji-mine").getByText("4장").waitFor({ timeout: 10000 * SLOW });
+    const url = p.url();
+    for (const [n, name, want] of [["1", /등록/, "5장"], ["1", "취소", "4장"]]) {
+      await waitFor(async () => row.getByRole("button", { name }).isEnabled(), { msg: "버튼 풀림" });
+      await row.getByRole("textbox").fill(n); await row.getByRole("button", { name }).click();
+      if (name === "취소") await confirmModal(T.page);
+      await p.getByTestId("kkamji-mine").getByText(want).waitFor({ timeout: 8000 * SLOW });
+      await waitFor(async () => (await p.locator('[data-testid="header-kkamji"]:visible').innerText()).includes(want), { msg: `헤더 ${want}` });
+    }
+    expect(p.url() === url, "화면이 옮겨졌다");
+    // 다른 학생이 다른 화면에 있어도 깜지벌금 알림이 바로 뜬다
+    await fdb.doc(`kkamji/${st.classCode}`).set({ due: { [B.uid]: 1 } }, { merge: true });
+    await S[1].page.getByTestId("kkamji-due-banner").waitFor({ timeout: 8000 * SLOW });
+    await fdb.doc(`kkamji/${st.classCode}`).set({ due: { [B.uid]: 0 } }, { merge: true });
+    await S[1].page.getByTestId("kkamji-due-banner").waitFor({ state: "detached", timeout: 8000 * SLOW });
   });
   await step("kkamji: 국고에 1장 팔기 · 낸 벌금 깜지로 돌려받기(UI)", async () => {
     await fdb.collection("activity_logs").add({ userId: A.uid, classCode: st.classCode, type: "벌금 납부", description: "복도에서 뛰기", amount: 0, metadata: { amount: 700000 }, timestamp: new Date() });

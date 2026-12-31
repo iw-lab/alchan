@@ -107,6 +107,9 @@ function buildPickOnUrl({
   winnerCount = 1,
   ret = "",
   rid = "",
+  prize = 0,
+  taxRate = 0,
+  unit = "원",
 }) {
   const payload = {
     t: String(title).slice(0, 60),
@@ -116,6 +119,8 @@ function buildPickOnUrl({
     c: Math.max(1, Math.min(Number(winnerCount) || 1, 20)),
     // 결과를 돌려받을 주소와 이번 추첨 번호. 상금 지급을 쓸 때만 넣는다.
     ...(ret ? { r: String(ret), i: String(rid) } : {}),
+    // 💰 뽑기ON 안에서 판마다 고칠 수 있게 처음 상금·세율을 알려 준다
+    ...(ret && prize ? { p: prize, x: taxRate, u: unit } : {}),
   };
   return PICKON_URL + "#d=" + b64urlEncode(JSON.stringify(payload));
 }
@@ -141,13 +146,31 @@ export function openPickOn(entries, opts = {}) {
 // 안전장치는 세 겹이다.
 //  ① origin 대조 — 추첨 사이트가 아닌 곳에서 온 메시지는 버린다.
 //  ② rid 대조 — 이번에 연 그 추첨의 결과만 받는다(오래된 창·중복 창 차단).
-//  ③ 금액은 메시지에서 읽지 않는다 — 이 페이지가 아는 값으로만 지급한다.
-//     메시지가 정할 수 있는 것은 '누가 1등인가'뿐이고, 실제 이체는 서버 함수가
-//     학급·잔액·멱등을 다시 검사한다.
+//  ③ 금액 — 선생님이 뽑기ON 안에서 고친 «이번 판 상금»(세금 떼기 전)만 받는다(2026-12-31 선생님 요청).
+//     0~100억 정수가 아니면 그 판 전체를 거절하고, 금액이 안 오면(옛 뽑기ON) 여기서 정한 값을 쓴다.
+//     세금·실지급은 여기서 다시 계산하고, 실제 이체는 서버 함수가 학급·멱등을 다시 검사한다.
 const PICKON_ORIGIN = new URL(PICKON_URL).origin;
 
 // 상금에 매기는 기본 세율(%). 교사가 추첨할 때마다 바꿀 수 있고, 마지막 값이 기억된다.
 export const PICKON_DEFAULT_TAX = 33;
+export const PICKON_MAX_PRIZE = 10000000000;
+
+/** 상금 글자 → 정수. «50,000» «5만» «1억 2000만» «50000원» 을 읽고, 모르는 글자가 있으면 null.
+ *  (2026-12-31 실측: 한글을 통째로 떼어 내던 때는 «5만»이 5원이 됐다) */
+export function parsePrize(text, unit = "원") {
+  let s = String(text ?? "").replace(/[,\s]/g, "");
+  for (const u of [unit, "원"]) if (u && s.endsWith(u)) { s = s.slice(0, -u.length); break; }
+  const m = /^(?:(\d{1,3})억)?(?:(\d{1,7})만)?(\d{1,11})?$/.exec(s);
+  if (!s || !m) return null;
+  const n = Number(m[1] || 0) * 1e8 + Number(m[2] || 0) * 1e4 + Number(m[3] || 0);
+  return n <= PICKON_MAX_PRIZE ? n : null;
+}
+
+/** 상금·세율 → 뗄 세금(버림)과 실제 지급액. 뽑기ON src/prize.js 와 같은 식이다. */
+export function prizeSplit(prize, taxRate) {
+  const tax = Math.floor((prize * taxRate) / 100);
+  return { tax, net: prize ? Math.max(1, prize - tax) : 0 };
+}
 
 function newDrawId() {
   const a = new Uint8Array(9);
@@ -179,7 +202,8 @@ export function openPickOnForPrize(entries, opts = {}) {
  * @param {string} rid          openPickOnForPrize 가 준 번호
  * @param {Array}  entries      보낸 명단(이름 순서가 그대로여야 한다)
  * (예전의 nameToUserId 는 더 쓰지 않는다 — 이름으로 사람을 찾지 않는다. 넘겨도 무시한다.)
- * @param {Function} onResult   ({ round, mismatch, winners: [{ userId, name, rank }] }) => void
+ * @param {Function} onResult   ({ round, mismatch, prize, winners: [{ userId, name, rank }] }) => void
+ *   prize = 뽑기ON 에서 고친 이번 판 상금(0 = 안 줌). null 이면 안 왔다 → 처음 정한 상금을 쓴다.
  *   당첨자가 여럿이면(뽑기ON 화면에서 «당첨자 수»를 바꾼 경우) **전원**이 winners 에 담긴다.
  *   ⚠️ 2026-11-26 사고: 예전엔 winners[0] 만 읽어 5명 뽑으면 1명만 상금을 받았다.
  */
@@ -199,14 +223,18 @@ export function listenForPickOnResult({ rid, entries, onResult }) {
     const idxs = Array.isArray(d.indexes) ? d.indexes : [];
     if (!names.length) return;
 
+    const prize = d.prize === undefined ? null : d.prize;
+    const badPrize = d.prize !== undefined && !(Number.isSafeInteger(prize) && prize >= 0 && prize <= PICKON_MAX_PRIZE);
+
     // 당첨자 **전원**을 먼저 확인한 뒤에 넘긴다(한 명이라도 어긋나면 그 판 전체를 멈춘다).
     const refuse = (name, rank) => {
       // 거절했다는 것도 알려 준다 — 안 알리면 "응답 없음"과 구분이 안 된다
       try {
         ev.source?.postMessage({ type: "iwpick:ack", rid: got, refused: true }, ev.origin);
       } catch { /* 못 알려도 거절은 유효하다 */ }
-      onResult({ round: got, mismatch: true, winners: [{ userId: "", name, rank }] });
+      onResult({ round: got, mismatch: true, badPrize, winners: [{ userId: "", name, rank }] });
     };
+    if (badPrize) return refuse(String(names[0] || ""), 1);
     // 뽑기ON 의 당첨자 수 상한은 20 이다. 넘게 오면 일부만 주고 «잘 받았다»고 답하지 않는다.
     if (names.length > 20) return refuse(String(names[20] || ""), 21);
     const winners = [];
@@ -239,7 +267,7 @@ export function listenForPickOnResult({ rid, entries, onResult }) {
     try {
       ev.source?.postMessage({ type: "iwpick:ack", rid: got }, ev.origin);
     } catch { /* 못 알려도 지급은 계속한다 */ }
-    onResult({ round: got, mismatch: false, winners });
+    onResult({ round: got, mismatch: false, prize, winners });
   };
   window.addEventListener("message", handler);
   return () => window.removeEventListener("message", handler);

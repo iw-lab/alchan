@@ -1,9 +1,10 @@
 // ⛏️ 알찬 금융 → 깜지코인(들어가는 길은 여기 하나).
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 import { toast } from "../../utils/toast";
+import useKkamji, { useKkamjiFailed } from "../../hooks/useKkamji";
 import { fetchKkamji } from "../../utils/kkamji";
 import { KKAMJI_MANAGER_TITLES } from "../../utils/jobPermissions";
 import KkamjiMarket from "./KkamjiMarket";
@@ -13,18 +14,15 @@ export default function KkamjiPage() {
   const isManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
   const canManage = isManager || userDoc?.isAdmin || userDoc?.isSuperAdmin;
   const classCode = userDoc?.classCode;
-  const [state, setState] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const state = useKkamji(classCode); // 실시간 — 다른 기기에서 등록해도 바로 바뀐다
+  const failed = useKkamjiFailed(classCode);
   const load = useCallback(async () => {
-    setFailed(false);
     try {
-      setState(await fetchKkamji(classCode));
+      await fetchKkamji(classCode);
     } catch (e) {
-      setFailed(true);
       toast.error(e?.message || "깜지코인을 불러오지 못했어요.");
     }
   }, [classCode]);
-  useEffect(() => { load(); }, [load]);
 
   if (!state && failed) return (
     <button type="button" className="m-4 min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700" onClick={load}>다시 불러오기</button>
