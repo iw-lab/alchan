@@ -1,4 +1,5 @@
 // scripts/e2e/rent-probe.mjs — 부동산을 화면으로 돌려 본다(에뮬레이터 전용, run.mjs 다음에): 선생님 추천값 저장 → 구매 → 월세 걷기 → 받기 → 알림.
+import { fillClassCode } from "./_login.mjs";
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 const ROOT = new URL("../../", import.meta.url).pathname, BASE = "http://127.0.0.1:5199", OUT = process.env.E2E_OUT || "/tmp/alchan-e2e"; mkdirSync(OUT, { recursive: true });
@@ -21,7 +22,7 @@ const login = async (no, vp = { width: 1440, height: 900 }) => {
   for (const name of [/^오늘은 닫기$/, /^나중에$/, /^받기! 🎉$/, /^확인했어요( ✓)?$/]) await p.addLocatorHandler(p.getByRole("button", { name }).first(), (l) => l.evaluate((e) => e.click(), null, { timeout: 3000 }).catch(() => {}), { noWaitAfter: true });
   await p.goto(BASE + "/login");
   if (!no) { await p.getByRole("button", { name: "선생님" }).first().click(); await p.getByPlaceholder("이메일을 입력하세요").fill(T.email); await p.getByPlaceholder("비밀번호를 입력하세요").fill("teach1234"); }
-  else { await p.getByPlaceholder("예: alchan01").fill(String(no)); await p.getByPlaceholder("비워도 됩니다").fill(C); await p.getByPlaceholder("비밀번호를 입력하세요").fill(`pass${String(no).repeat(4)}`); }
+  else { await p.getByPlaceholder("예: alchan01").fill(String(no)); await fillClassCode(p, C); await p.getByPlaceholder("비밀번호를 입력하세요").fill(`pass${String(no).repeat(4)}`); }
   await p.getByRole("button", { name: /^로그인/ }).click(); await p.waitForURL((u) => !u.pathname.startsWith("/login")); return p;
 };
 const go = async (p, path) => { await p.goto(BASE + path); await p.waitForTimeout(6000); await p.evaluate(() => document.querySelectorAll("[data-welcome-popup]").forEach((e) => e.remove())); };

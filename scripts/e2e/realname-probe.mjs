@@ -1,5 +1,6 @@
 // scripts/e2e/realname-probe.mjs — 담임 전용 실명 명단을 «시행일이 지난 상황»으로 돌려 본다(에뮬레이터 전용, run.mjs 다음에).
 // 시행일은 화면(policyVersion.js 응답)과 규칙 양쪽을 과거로 바꿔 흉내 낸다. 끝나면 규칙을 원래대로 되돌린다.
+import { fillClassCode } from "./_login.mjs";
 import { createRequire } from "node:module";
 import { readFileSync, mkdirSync } from "node:fs";
 const ROOT = new URL("../../", import.meta.url).pathname, BASE = "http://127.0.0.1:5199", OUT = process.env.E2E_OUT || "/tmp/alchan-e2e"; mkdirSync(OUT, { recursive: true });
@@ -17,7 +18,7 @@ const login = async (teacher, past = true, vp = { width: 1440, height: 900 }) =>
   if (past) await p.route(/policyVersion\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replaceAll("2027-02-01T00:00:00+09:00", "2026-01-01T00:00:00+09:00") }); });
   await p.goto(BASE + "/login");
   if (teacher) { await p.getByRole("button", { name: "선생님" }).first().click(); await p.getByPlaceholder("이메일을 입력하세요").fill(T.email); await p.getByPlaceholder("비밀번호를 입력하세요").fill("teach1234"); }
-  else { await p.getByPlaceholder("예: alchan01").fill("2"); await p.getByPlaceholder("비워도 됩니다").fill(T.classCode); await p.getByPlaceholder("비밀번호를 입력하세요").fill("pass2222"); }
+  else { await p.getByPlaceholder("예: alchan01").fill("2"); await fillClassCode(p, T.classCode); await p.getByPlaceholder("비밀번호를 입력하세요").fill("pass2222"); }
   await p.getByRole("button", { name: /^로그인/ }).click(); await p.waitForURL((u) => !u.pathname.startsWith("/login")); await p.waitForTimeout(3500); return p;
 };
 const go = async (p, path) => { await p.goto(BASE + path); await p.waitForTimeout(4500); await p.evaluate(() => document.querySelectorAll("[data-welcome-popup]").forEach((e) => e.remove())); };

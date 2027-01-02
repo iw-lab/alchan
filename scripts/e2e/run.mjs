@@ -6,6 +6,7 @@
 // 판정: 화면마다 console.error · pageerror · 4xx/5xx 응답 · «권한» 오류 문구를 모으고,
 //       시나리오마다 Firestore 를 직접 읽어 «화면이 한 일»이 실제로 저장됐는지 대조한다.
 //       하나라도 어긋나면 종료코드 1, 전부 맞으면 «E2E PASS» 와 함께 0.
+import { fillClassCode } from "./_login.mjs";
 import { chromium } from "@playwright/test";
 import { createRequire } from "node:module";
 import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
@@ -159,7 +160,7 @@ async function loginStudent(s, id, classCode, password) {
   const page = s.page;
   await page.goto(`${BASE}/login`);
   await page.getByPlaceholder("예: alchan01").fill(id);
-  await page.getByPlaceholder("비워도 됩니다").fill(classCode || "");
+  await fillClassCode(page, classCode || "");
   await page.getByPlaceholder("비밀번호를 입력하세요").fill(password);
   await page.getByRole("button", { name: /^로그인/ }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 * SLOW });

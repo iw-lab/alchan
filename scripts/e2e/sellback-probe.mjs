@@ -1,4 +1,5 @@
 // scripts/e2e/sellback-probe.mjs — 학생 화면에서 «국고에 팔기»를 눌러 안내한 돈 = 들어온 돈인지 본다(에뮬레이터 전용, run.mjs 다음에).
+import { fillClassCode } from "./_login.mjs";
 import { createRequire } from "node:module";
 const ROOT = new URL("../../", import.meta.url).pathname, BASE = "http://127.0.0.1:5199", OUT = process.env.E2E_OUT || "/tmp/alchan-e2e";
 process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8080";
@@ -15,7 +16,7 @@ const cash = async () => (await db.doc(`users/${S.uid}`).get()).data().cash, b =
 try {
   const p = await (await b.newContext({ locale: "ko-KR", viewport: { width: 390, height: 844 } })).newPage(); p.setDefaultTimeout(90000); p.on("pageerror", (e) => errs.push(e.message));
   for (const name of [/^오늘은 닫기$/, /^나중에$/, /^받기! 🎉$/, /^확인했어요( ✓)?$/]) await p.addLocatorHandler(p.getByRole("button", { name }).first(), (l) => l.evaluate((e) => e.click(), null, { timeout: 3000 }).catch(() => {}), { noWaitAfter: true });
-  await p.goto(BASE + "/login"); await p.getByPlaceholder("예: alchan01").fill(String(S.studentNumber)); await p.getByPlaceholder("비워도 됩니다").fill(C); await p.getByPlaceholder("비밀번호를 입력하세요").fill(`pass${String(S.studentNumber).repeat(4)}`);
+  await p.goto(BASE + "/login"); await p.getByPlaceholder("예: alchan01").fill(String(S.studentNumber)); await fillClassCode(p, C); await p.getByPlaceholder("비밀번호를 입력하세요").fill(`pass${String(S.studentNumber).repeat(4)}`);
   await p.getByRole("button", { name: /^로그인/ }).click(); await p.waitForURL((u) => !u.pathname.startsWith("/login"));
   await p.goto(BASE + "/my-items"); await p.waitForTimeout(6000); await p.evaluate(() => document.querySelectorAll("[data-welcome-popup]").forEach((e) => e.remove()));
   for (const id of ["장사과자", "품절과자"]) {

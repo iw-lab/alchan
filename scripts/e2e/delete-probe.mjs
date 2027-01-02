@@ -1,5 +1,6 @@
 // scripts/e2e/delete-probe.mjs — 학생 삭제·선생님 본인 탈퇴가 «로그인 계정 + users 문서 + 하위 기록»을 전부 지우는지(에뮬레이터 전용).
 // 먼저 run.mjs 로 교사 1·학생 4 를 만든다. 실행: node scripts/e2e/delete-probe.mjs [--base http://127.0.0.1:5199]
+import { fillClassCode } from "./_login.mjs";
 import { createRequire } from "node:module";
 const ROOT = new URL("../../", import.meta.url).pathname;
 const i = process.argv.indexOf("--base"), BASE = i < 0 ? "http://127.0.0.1:5199" : process.argv[i + 1];
@@ -28,7 +29,7 @@ const login = async (teacher, id, pw) => {
   const p = await (await b.newContext({ locale: "ko-KR", viewport: { width: 1440, height: 900 } })).newPage(); p.setDefaultTimeout(60000);
   await p.goto(BASE + "/login");
   if (teacher) { await p.getByRole("button", { name: "선생님" }).first().click(); await p.getByPlaceholder("이메일을 입력하세요").fill(id); }
-  else { await p.getByPlaceholder("예: alchan01").fill(id); await p.getByPlaceholder("비워도 됩니다").fill(T.classCode); }
+  else { await p.getByPlaceholder("예: alchan01").fill(id); await fillClassCode(p, T.classCode); }
   await p.getByPlaceholder("비밀번호를 입력하세요").fill(pw); await p.getByRole("button", { name: /^로그인/ }).click();
   await p.waitForURL((u) => !u.pathname.startsWith("/login")); await p.waitForTimeout(4000); return p;
 };

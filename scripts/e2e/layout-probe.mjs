@@ -14,6 +14,7 @@
 //   tiny     11.5px 미만 글자                                — 경고
 // --open   화면마다 단추를 하나씩 눌러 «열리는 것»(창·서랍·바뀐 본문)까지 같은 잣대로 잰다. 창 안에서는 vcut(창이 화면보다 길어 아래 단추에 못 닿음)도 잰다.
 // 실행: node scripts/e2e/layout-probe.mjs [--base http://127.0.0.1:5199] [--vp phone,tabP] [--role student|teacher] [--only /banking,/court] [--out DIR] [--strict]
+import { fillClassCode } from "./_login.mjs";
 import { createRequire } from "node:module";
 import { writeFileSync, mkdirSync } from "node:fs";
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -102,7 +103,7 @@ const probe = ({ touch, scoped }) => {
 const b = await chromium.launch({ headless: true }); const rows = [];
 const SLOW = 120000;
 const logins = {
-  student: async (p) => { await p.goto(BASE + "/login"); await p.getByPlaceholder("예: alchan01").fill("2"); await p.getByPlaceholder("비워도 됩니다").fill(code); await p.getByPlaceholder("비밀번호를 입력하세요").fill("pass2222"); await p.getByRole("button", { name: /^로그인/ }).click(); },
+  student: async (p) => { await p.goto(BASE + "/login"); await p.getByPlaceholder("예: alchan01").fill("2"); await fillClassCode(p, code); await p.getByPlaceholder("비밀번호를 입력하세요").fill("pass2222"); await p.getByRole("button", { name: /^로그인/ }).click(); },
   teacher: async (p) => { await p.goto(BASE + "/login"); await p.getByRole("button", { name: "선생님" }).first().click(); await p.getByPlaceholder("이메일을 입력하세요").fill(T.email); await p.getByPlaceholder("비밀번호를 입력하세요").fill("teach1234"); await p.getByRole("button", { name: /^로그인/ }).click(); },
 };
 // 로그인은 역할마다 한 번 — 화면 크기마다 새로 로그인하면 로그인 시도 제한에 걸린다.
