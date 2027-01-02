@@ -1,0 +1,1 @@
+const i="친구",n=(i,n,r="친구")=>{if(!i||!Array.isArray(n))return r;const e=n.find(n=>n&&(n.id===i||n.uid===i));if(!e)return r;return String(e.name||e.nickname||"").trim()||((i=>!0===(null==i?void 0:i.isAdmin)||!0===(null==i?void 0:i.isSuperAdmin)||!0===(null==i?void 0:i.isTeacher))(e)?"선생님":r)};export{i as U,n as c};

@@ -17,27 +17,27 @@
   "dir": "ltr",
   "icons": [
     {
-      "src": "icons/icon-192x192.png",
+      "src": "icons/icon-192x192.png?v=20270102",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512x512.png",
+      "src": "icons/icon-512x512.png?v=20270102",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-maskable-512x512.png",
+      "src": "icons/icon-maskable-512x512.png?v=20270102",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "images/brand/favicon-96.png?v=20270102",
+      "sizes": "96x96",
+      "type": "image/png",
       "purpose": "any"
     }
   ],
@@ -49,9 +49,9 @@
       "url": "/dashboard/tasks",
       "icons": [
         {
-          "src": "icons/icon.svg",
-          "sizes": "any",
-          "type": "image/svg+xml"
+          "src": "icons/icon-192x192.png?v=20270102",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -62,9 +62,9 @@
       "url": "/my-assets",
       "icons": [
         {
-          "src": "icons/icon.svg",
-          "sizes": "any",
-          "type": "image/svg+xml"
+          "src": "icons/icon-192x192.png?v=20270102",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }
