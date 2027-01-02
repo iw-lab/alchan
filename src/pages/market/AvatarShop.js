@@ -9,6 +9,8 @@ import {
   STORE_TEXT,
 } from "../../utils/storeButtonText";
 import { useStoreJobState } from "./useStoreJobState";
+import { PageHeader } from "../../components/PageWrapper";
+import ShortMoney from "../../components/ShortMoney";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   db,
@@ -302,21 +304,12 @@ export default function AvatarShop() {
 
   return (
     <div className="w-full px-4 md:px-6 lg:px-8 py-6 space-y-6">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-500/30 flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-indigo-500" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">아바타 상점</h1>
-            <p className="text-xs text-slate-500">알찬 화폐로 나만의 아바타를 꾸며봐요!</p>
-          </div>
-        </div>
-        <div className="text-sm font-bold text-slate-800">
-          💰 {formatKoreanNumber(userDoc?.cash || 0)}{getCurrencyUnit()}
-        </div>
-      </div>
+      <PageHeader
+        menuId="avatarShop"
+        action={
+          <ShortMoney value={userDoc?.cash || 0} className="text-sm font-bold text-slate-800 whitespace-nowrap" />
+        }
+      />
 
       {showPaydayHint && (
         <p
@@ -388,7 +381,7 @@ export default function AvatarShop() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex shrink-0 items-center gap-1.5 px-3 min-h-[40px] rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+              className={`flex shrink-0 items-center gap-1.5 px-3 min-h-[44px] rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                 isActive
                   ? "bg-indigo-600 text-white border border-indigo-700 shadow-sm"
                   : "bg-slate-100 text-slate-600 border border-transparent hover:bg-slate-200"
@@ -407,7 +400,7 @@ export default function AvatarShop() {
           <button
             key={r.id}
             onClick={() => setRarityFilter(r.id)}
-            className="px-2.5 py-1 rounded-full text-xs font-bold border-2 transition-all"
+            className="px-3 min-h-[44px] rounded-full text-sm font-bold border-2 transition-all"
             style={{
               borderColor: rarityFilter === r.id ? r.color : "transparent",
               background: rarityFilter === r.id ? `${r.color}20` : "#f1f5f9",
@@ -510,7 +503,7 @@ export default function AvatarShop() {
 
                 {/* 내용 */}
                 <div className="p-3 flex flex-col gap-2 flex-1">
-                  <h3 className="text-sm font-bold text-slate-800 truncate" title={item.name}>
+                  <h3 className="text-base font-bold text-slate-800 truncate" title={item.name}>
                     <button
                       type="button"
                       aria-expanded={isOpen}
@@ -519,7 +512,7 @@ export default function AvatarShop() {
                         setOpenItemId(isOpen ? null : item.id);
                       }}
                       className="max-w-full truncate text-left bg-transparent border-0 p-0"
-                      style={{ minHeight: 0, minWidth: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
+                      style={{ minHeight: "44px", minWidth: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
                     >
                       {item.name}
                     </button>
@@ -527,25 +520,25 @@ export default function AvatarShop() {
                   {isOpen ? (
                     <div className="flex flex-col gap-1">
                       {item.description && (
-                        <p className="text-xs text-slate-700 whitespace-pre-wrap">{item.description}</p>
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{item.description}</p>
                       )}
                       {!owned && buttonState.shortfall > 0 && (
-                        <p className="text-[11.5px] text-amber-800">
+                        <p className="text-xs text-amber-800">
                           {formatKoreanNumber(buttonState.shortfall)}{getCurrencyUnit()} 더 있으면 살 수 있어요
                         </p>
                       )}
                     </div>
                   ) : (
                     item.description && (
-                      <p className="text-xs text-slate-500 line-clamp-2">{item.description}</p>
+                      <p className="text-sm text-slate-500 line-clamp-1">{item.description}</p>
                     )
                   )}
                   <div className="flex items-center justify-between mt-auto">
                     <div className="text-sm font-bold flex items-center gap-1" style={{ color: rar.color }}>
-                      💰 {formatKoreanNumber(displayPrice)}{getCurrencyUnit()}
+                      {formatKoreanNumber(displayPrice)}{getCurrencyUnit()}
                       {hasOverride && (
                         <span
-                          className="text-[11.5px] px-1 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300"
+                          className="text-xs px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300"
                           title={`기본가: ${formatKoreanNumber(item.price)}${getCurrencyUnit()}`}
                         >
                           학급
@@ -558,8 +551,9 @@ export default function AvatarShop() {
                           e.stopPropagation();
                           openPriceEditor(item);
                         }}
-                        className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-indigo-600"
+                        className="p-1 rounded hover:bg-slate-100 text-slate-600 hover:text-indigo-600"
                         title="가격 수정 (관리자)"
+                        aria-label="가격 수정"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -570,14 +564,14 @@ export default function AvatarShop() {
                     equipped ? (
                       <button
                         onClick={(e) => { e.stopPropagation(); handleUnequip(item.slot); }}
-                        className="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                        className="w-full min-h-[44px] py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold"
                       >
                         해제하기
                       </button>
                     ) : (
                       <button
                         onClick={(e) => { e.stopPropagation(); handleEquip(item); }}
-                        className="w-full py-2 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold"
+                        className="w-full min-h-[44px] py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold"
                       >
                         착용하기
                       </button>
@@ -588,7 +582,7 @@ export default function AvatarShop() {
                       onClick={(e) => { e.stopPropagation(); handleStoreButton(item, buttonState); }}
                       disabled={!buttonState.enabled || purchasing === item.id}
                       data-kind={buttonState.kind}
-                      className={`w-full py-2 rounded-lg text-xs font-bold transition-all disabled:cursor-not-allowed flex items-center justify-center gap-1 ${
+                      className={`w-full min-h-[44px] py-2 rounded-xl text-sm font-bold transition-all disabled:cursor-not-allowed flex items-center justify-center gap-1 ${
                         canBuy ? "text-white disabled:opacity-50" : "tone-tint tone-amber"
                       }`}
                       style={

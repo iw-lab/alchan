@@ -26,6 +26,8 @@ import { usePageCss } from "../../hooks/usePageCss";
 import { logger } from "../../utils/logger";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import ShortMoney from "../../components/ShortMoney";
 import {
   isNetAssetsNegative,
   NEGATIVE_ASSETS_MESSAGE,
@@ -506,13 +508,14 @@ export default function Auction() {
         <div className={`notification notification-${notification.type}`}>{notification.message}</div>
       )}
 
-      <header className="auction-header">
-        <h1>경매장</h1>
-        <div className="auction-balance">
-          <span>보유 잔고: </span>
-          <span className="balance-amount">{formatPrice(balance)}</span>
-        </div>
-      </header>
+      <PageHeader
+        menuId="auction"
+        action={
+          <span className="text-sm text-slate-700 whitespace-nowrap">
+            보유 <ShortMoney value={balance} className="font-bold text-slate-900" />
+          </span>
+        }
+      />
 
       <nav className="tab-container">
         <button className={`tab ${activeTab === "ongoing" ? "active" : ""}`} onClick={() => setActiveTab("ongoing")}>진행중</button>

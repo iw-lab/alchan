@@ -2,7 +2,9 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, getDocs, query, limit } from "firebase/firestore";
-import { Settings, ShoppingCart } from "lucide-react";
+import { Settings, ShoppingCart, Pencil, Trash2 } from "lucide-react";
+import { PageHeader } from "../../components/PageWrapper";
+import { itemLook } from "../../utils/itemIcon";
 import { db } from "../../firebase";
 import { useAuth } from "../../contexts/AuthContext";
 import { useItems } from "../../contexts/ItemContext"; // ItemContext가 classCode를 사용하도록 수정되어야 함
@@ -25,6 +27,14 @@ import {
   isNetAssetsNegative,
   NEGATIVE_ASSETS_MESSAGE,
 } from "../../utils/netAssets";
+
+// 맨 위 거르기(spec 2-4) — 판정은 storeButtonText 한 곳(한 개씩 살 때 기준이라 개수를 바꿔도 카드가 안 사라진다)
+const STORE_FILTERS = [
+  { id: "all", label: "모두" },
+  { id: "now", label: "지금 살 수 있는 것" },
+  { id: "payday", label: "주급 받으면 살 수 있는 것" },
+];
+const FILTER_KIND = { now: "buy", payday: "afterPayday" };
 
 const StockBadge = ({ stock, autoRestock }) => {
   if (stock === undefined || stock === null) return null;
@@ -87,6 +97,7 @@ const ItemStore = () => {
   const [manageMode, setManageMode] = useState(false);
   // 물건 이름을 누르면 설명 전체·모자란 금액을 펼친다(카드에는 모자란 금액을 크게 적지 않는다)
   const [openItemId, setOpenItemId] = useState(null);
+  const [storeFilter, setStoreFilter] = useState("all");
   const navigate = useNavigate();
 
   const isCurrentUserAdmin = isAdmin();
@@ -387,6 +398,11 @@ const ItemStore = () => {
     !isCurrentUserAdmin &&
     noneAffordable(shopItems.map((item) => getButtonState(item, 1)));
 
+  const visibleItems =
+    storeFilter === "all"
+      ? shopItems
+      : shopItems.filter((item) => getButtonState(item, 1).kind === FILTER_KIND[storeFilter]);
+
   const canOpenAdminPanel = isCurrentUserAdmin && currentUserClassCode;
 
   // 뒤로가기 = 관리자 패널(AdminItemPage 전체화면) 닫기(기존 onClose와 동일)
@@ -401,53 +417,39 @@ const ItemStore = () => {
         showAdminPanel && canOpenAdminPanel ? "admin-mode" : ""
       }`}
     >
-      <div className="page-header-container">
-        <h2 className="page-title">
-          {showAdminPanel && canOpenAdminPanel
-            ? "관리자 페이지"
-            : "아이템 상점"}
-        </h2>
-        {isCurrentUserAdmin && !showAdminPanel && currentUserClassCode && (
-          <button
-            type="button"
-            onClick={() => setManageMode((on) => !on)}
-            className="admin-icon-button"
-            aria-pressed={manageMode}
-            data-testid="store-manage-toggle"
-            title={manageMode ? "수정·삭제 단추 숨기기" : "수정·삭제 단추 보이기"}
-            style={manageMode ? undefined : { background: "#ffffff", color: "#4338ca", border: "1px solid #c7d2fe" }}
-          >
-            관리
-          </button>
-        )}
-        {isCurrentUserAdmin && (
-          <button
-            onClick={() => {
-              if (!currentUserClassCode) {
-                showNotification(
-                  "error",
-                  "관리자의 학급 코드가 없어 관리자 패널을 열 수 없습니다.",
-                );
-                return;
-              }
-              setShowAdminPanel((prev) => !prev);
-              if (showAdminPanel) setEditingItem(null);
-            }}
-            className="admin-icon-button"
-            title={showAdminPanel ? "상점 보기" : "아이템 상점 설정"}
-          >
-            {showAdminPanel && canOpenAdminPanel ? (
-              <>
-                <ShoppingCart size={16} aria-hidden="true" /> 상점 보기
-              </>
-            ) : (
-              <>
-                <Settings size={16} aria-hidden="true" /> 아이템 상점 설정
-              </>
-            )}
-          </button>
-        )}
-      </div>
+      <PageHeader
+        menuId="itemStore"
+        actions={
+          isCurrentUserAdmin
+            ? [
+                !showAdminPanel && currentUserClassCode
+                  ? {
+                      label: "관리",
+                      pressed: manageMode,
+                      testId: "store-manage-toggle",
+                      title: manageMode ? "수정·삭제 단추 숨기기" : "수정·삭제 단추 보이기",
+                      onClick: () => setManageMode((on) => !on),
+                    }
+                  : null,
+                {
+                  label: showAdminPanel && canOpenAdminPanel ? "상점 보기" : "아이템 상점 설정",
+                  icon: showAdminPanel && canOpenAdminPanel ? ShoppingCart : Settings,
+                  onClick: () => {
+                    if (!currentUserClassCode) {
+                      showNotification(
+                        "error",
+                        "관리자의 학급 코드가 없어 관리자 패널을 열 수 없습니다.",
+                      );
+                      return;
+                    }
+                    setShowAdminPanel((prev) => !prev);
+                    if (showAdminPanel) setEditingItem(null);
+                  },
+                },
+              ]
+            : []
+        }
+      />
 
       {notification && (
         <div
@@ -528,9 +530,34 @@ const ItemStore = () => {
                     {STORE_TEXT.paydayHint}
                   </p>
                 )}
+                <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="물건 거르기">
+                  {STORE_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={storeFilter === f.id}
+                      data-testid={`store-filter-${f.id}`}
+                      onClick={() => setStoreFilter(f.id)}
+                      className={`min-h-[44px] rounded-xl px-4 text-sm border transition-colors ${
+                        storeFilter === f.id
+                          ? "bg-amber-700 text-white border-amber-800"
+                          : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="content-card-section">
+                  {visibleItems.length === 0 ? (
+                    <p className="text-sm text-slate-700 text-center py-6" data-testid="store-filter-none">
+                      {storeFilter === "now"
+                        ? "지금 살 수 있는 물건이 없어요."
+                        : "주급 받으면 살 수 있는 물건이 없어요."}
+                    </p>
+                  ) : (
                   <div className="items-grid">
-                    {shopItems.map((item) => {
+                    {visibleItems.map((item) => {
                       const buttonState = getButtonState(item);
                       const isBuyLook =
                         buttonState.action === "buy" ||
@@ -538,11 +565,24 @@ const ItemStore = () => {
                         buttonState.kind === "unknown";
                       const isOpen = openItemId === item.id;
                       const hasDescription = !!(item.description && item.description.trim());
+                      const picUrl = item.imageUrl || item.image || "";
+                      const look = itemLook(item.name);
+                      const LookIcon = look.icon;
                       return (
                       <div
                         key={item.id}
                         className="store-item-card shop-item-card compact-card"
                       >
+                        <div className={`shop-pic tone-${look.tone}`}>
+                          {picUrl ? (
+                            <img src={picUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
+                          ) : (
+                            <LookIcon className="shop-pic-mark" strokeWidth={1.75} aria-hidden="true" />
+                          )}
+                          <span className="shop-pic-stock">
+                            <StockBadge stock={item.stock} autoRestock={item.initialStock > 0} />
+                          </span>
+                        </div>
                         <div className="item-content">
                           <div className="item-header-compact">
                             <h3 className="item-name-compact">
@@ -556,8 +596,10 @@ const ItemStore = () => {
                                   border: "none",
                                   padding: 0,
                                   margin: 0,
-                                  minHeight: 0,
+                                  minHeight: "44px",
                                   minWidth: 0,
+                                  display: "flex",
+                                  alignItems: "center",
                                   color: "inherit",
                                   font: "inherit",
                                   textAlign: "left",
@@ -567,17 +609,16 @@ const ItemStore = () => {
                                 {item.name}
                               </button>
                             </h3>
-                            <StockBadge stock={item.stock} autoRestock={item.initialStock > 0} />
                           </div>
                           {isOpen ? (
                             <div className="shop-more-box" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                               {hasDescription && (
-                                <p style={{ margin: 0, fontSize: "0.85rem", color: "#334155", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
+                                <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
                                   {item.description}
                                 </p>
                               )}
                               {buttonState.shortfall > 0 && (
-                                <p style={{ margin: 0, fontSize: "0.75rem", color: "#92400e" }}>
+                                <p style={{ margin: 0, fontSize: "12px", color: "#92400e" }}>
                                   {formatKoreanCurrency(buttonState.shortfall)} 더 있으면 살 수 있어요
                                 </p>
                               )}
@@ -589,47 +630,11 @@ const ItemStore = () => {
                               </p>
                             )
                           )}
-                          <div
-                            className="item-actions-primary"
-                            style={{
-                              display: "flex",
-                              flexDirection: "row",
-                              flexWrap: "wrap",
-                              alignItems: "center",
-                              gap: "10px",
-                              marginTop: "auto",
-                              paddingTop: "4px",
-                              borderTop: "none",
-                            }}
-                          >
-                            <span
-                              className="item-price"
-                              style={{
-                                flex: "1 1 auto",
-                                fontSize: "0.95rem",
-                                fontWeight: 800,
-                                color: "#1e293b",
-                                whiteSpace: "nowrap",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                minWidth: 0,
-                                display: "block",
-                                margin: 0,
-                                padding: 0,
-                              }}
-                            >
-                              {formatShopPrice(item.price)}
-                            </span>
-                            <div
-                              className="quantity-and-buy-container"
-                              style={{
-                                display: "flex",
-                                gap: "6px",
-                                flex: "0 0 auto",
-                                alignItems: "center",
-                                width: "auto",
-                              }}
-                            >
+                          <span className="item-price">
+                            {formatShopPrice(item.price)}
+                          </span>
+                          <div className="item-actions-primary">
+                            <div className="quantity-and-buy-container">
                               <input
                                 type="number"
                                 min="1"
@@ -651,18 +656,6 @@ const ItemStore = () => {
                                     : "shop-wait-button tone-tint tone-amber"
                                 }
                                 data-kind={buttonState.kind}
-                                style={
-                                  isBuyLook
-                                    ? undefined
-                                    : {
-                                        color: "var(--tone)",
-                                        borderRadius: "8px",
-                                        padding: "8px 12px",
-                                        fontSize: "0.85rem",
-                                        whiteSpace: "nowrap",
-                                        cursor: buttonState.enabled ? "pointer" : "default",
-                                      }
-                                }
                                 disabled={
                                   !user ||
                                   purchasingIds.has(item.id) ||
@@ -680,16 +673,16 @@ const ItemStore = () => {
                                 className="edit-item-button"
                                 title="아이템 수정"
                               >
+                                <Pencil size={14} aria-hidden="true" />
                                 수정
-                                <span className="admin-button-icon">✏️</span>
                               </button>
                               <button
                                 onClick={() => handleDeleteConfirm(item)}
                                 className="delete-item-button"
                                 title="아이템 삭제"
                               >
+                                <Trash2 size={14} aria-hidden="true" />
                                 삭제
-                                <span className="admin-button-icon">🗑️</span>
                               </button>
                             </div>
                           )}
@@ -698,6 +691,7 @@ const ItemStore = () => {
                       );
                     })}
                   </div>
+                  )}
                 </div>
               </div>
             ) : (

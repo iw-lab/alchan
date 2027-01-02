@@ -93,10 +93,11 @@
 }
 
 /* --- 아이템 그리드: 한 줄 배치 가능한 너비 보장 --- */
+/* 360 폭에서도 두 줄로 나란히(spec 2-4) — 칸 너비는 «반에서 간격 뺀 만큼»과 220px 중 작은 쪽 */
 .shop-content .items-grid {
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important;
-  gap: 14px !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 8px), 220px), 1fr)) !important;
+  gap: clamp(8px, 2vw, 16px) !important;
 }
 
 /* --- 아이템 카드 --- */
@@ -734,7 +735,7 @@
   padding: 0 !important;
   background: #ffffff !important;
   border: 1px solid #e2e8f0 !important;
-  border-radius: 14px !important;
+  border-radius: 16px !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
   overflow: hidden !important;
@@ -749,10 +750,10 @@
 }
 
 .compact-card .item-content {
-  padding: 16px !important;
+  padding: clamp(12px, 3vw, 16px) !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
+  gap: 8px !important;
   flex-grow: 1 !important;
   width: 100%;
   min-width: 0;
@@ -762,7 +763,7 @@
 .compact-card .item-header-compact {
   display: flex !important;
   flex-direction: row !important;
-  align-items: flex-start !important;
+  align-items: center !important;
   justify-content: space-between !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -773,7 +774,7 @@
 }
 
 .compact-card .item-name-compact {
-  font-size: 1.0625rem !important;
+  font-size: 1rem !important;
   font-weight: 700 !important;
   color: #3730a3 !important;
   margin: 0 !important;
@@ -817,20 +818,20 @@
 /* 설명 (있을 때만) */
 .compact-card .item-description-compact {
   display: -webkit-box !important;
-  font-size: 0.8rem !important;
+  font-size: 0.875rem !important;
   color: #64748b !important;
   margin: 0 !important;
   line-height: 1.4 !important;
-  -webkit-line-clamp: 2 !important;
+  -webkit-line-clamp: 1 !important;
   -webkit-box-orient: vertical !important;
   overflow: hidden !important;
 }
 
 /* 가격 + 수량 + 구매 버튼: 한 줄 */
 .compact-card .item-actions-primary {
-  padding-top: 4px !important;
+  padding-top: 0 !important;
   border-top: none !important;
-  margin-top: auto !important;
+  margin-top: 0 !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -838,15 +839,16 @@
   width: 100% !important;
 }
 
+/* 값은 카드 아래쪽에 붙는다 — 설명 길이가 달라도 값·단추 줄이 나란히 */
 .compact-card .item-price {
-  font-size: 0.95rem !important;
+  font-size: 1rem !important;
   font-weight: 800 !important;
   color: #1e293b !important;
   text-shadow: none !important;
-  margin: 0 !important;
+  margin: auto 0 0 !important;
   padding: 0 !important;
   white-space: nowrap !important;
-  flex: 1 1 0 !important;
+  flex: 0 0 auto !important;
   min-width: 50px !important;
   overflow: visible !important;
   display: block !important;
@@ -854,9 +856,11 @@
 
 .compact-card .quantity-and-buy-container {
   display: flex !important;
-  gap: 6px !important;
-  flex: 0 0 auto !important;
-  align-items: center !important;
+  gap: 8px !important;
+  flex: 1 1 auto !important;
+  align-items: stretch !important;
+  flex-wrap: wrap;
+  width: 100%;
 }
 
 .compact-card .quantity-input {
@@ -866,6 +870,7 @@
   color: #1e293b !important;
   font-weight: 600 !important;
   width: 48px !important;
+  min-height: 44px;
   padding: 7px 6px !important;
   text-align: center !important;
   flex: 0 0 auto !important;
@@ -875,14 +880,83 @@
   background: #4f46e5 !important;
   color: #ffffff !important;
   border: none !important;
-  border-radius: 8px !important;
-  padding: 8px 14px !important;
+  border-radius: 12px !important;
+  padding: 8px 12px !important;
   font-weight: 600 !important;
-  font-size: 0.85rem !important;
+  font-size: 0.875rem !important;
   transition: background 0.15s ease !important;
   box-shadow: none !important;
-  flex: 0 0 auto !important;
-  white-space: nowrap !important;
+  flex: 1 1 64px !important;
+  white-space: normal !important;
+  min-width: 80px;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  line-height: 1.25;
+}
+
+/* 살 수 없는 물건 — 카드는 또렷하게, 단추만 옅은 기능 색(tone-amber). 회색으로 두지 않는다 */
+.compact-card .shop-wait-button {
+  color: var(--tone);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  min-width: 80px;
+  flex: 1 1 64px;
+}
+
+.compact-card .shop-wait-button:disabled {
+  cursor: default;
+}
+
+/* 그림 자리 4:3 — 그림 주소가 없으면 이름 낱말로 고른 선 아이콘 + 기능 색 바탕(utils/itemIcon) */
+.compact-card .shop-pic {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--tone-bg);
+  color: var(--tone);
+  border-bottom: 1px solid var(--tone-line);
+}
+
+.compact-card .shop-pic-mark {
+  width: 40%;
+  height: 40%;
+  max-width: 56px;
+  max-height: 56px;
+}
+
+.compact-card .shop-pic-stock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+@media (max-width: 600px) {
+  /* 좁은 카드에서는 그림을 왼쪽, 재고 표를 오른쪽 아래로 — 가운데 두면 표가 그림을 덮는다 */
+  .compact-card .shop-pic {
+    max-height: 88px;
+    justify-content: flex-start;
+    padding-left: 16px;
+  }
+
+  .compact-card .shop-pic:has(img) {
+    padding-left: 0;
+  }
+
+  .compact-card .shop-pic-stock {
+    top: auto;
+    bottom: 8px;
+  }
+
+  .shop-content .content-card-section {
+    padding: 8px;
+  }
 }
 
 .compact-card .buy-item-button:hover:not(:disabled) {
@@ -911,12 +985,13 @@
   border-radius: 6px !important;
   padding: 6px 10px !important;
   font-weight: 500 !important;
-  font-size: 0.75rem !important;
+  font-size: 0.875rem !important;
   transition: background 0.15s ease !important;
   white-space: nowrap !important;
   width: 100% !important;
   opacity: 1 !important;
   pointer-events: auto !important;
+  gap: 4px;
 }
 
 .compact-card .edit-item-button {

@@ -15,6 +15,9 @@ import {
   getDocs,
   serverTimestamp,
 } from "firebase/firestore";
+import { Pencil, Trash2, ShoppingCart, Plus, Store, ShoppingBag, BarChart3 } from "lucide-react";
+import { PageHeader } from "../../components/PageWrapper";
+import { itemLook } from "../../utils/itemIcon";
 import { db, functions, httpsCallable } from "../../firebase";
 import { useAuth } from "../../contexts/AuthContext";
 import { currentNickname } from "../../utils/displayName";
@@ -492,7 +495,7 @@ const PurchaseModal = ({ isOpen, onClose, product, shop, onConfirm }) => {
         <div className="modal-content">
           <div className="purchase-item-info">
             <div className="item-icon">
-              {product.type === "product" ? "📦" : "🛠️"}
+              <ProductMark name={product.name} />
             </div>
             <div className="item-details">
               <h4>{product.name}</h4>
@@ -554,6 +557,29 @@ const PurchaseModal = ({ isOpen, onClose, product, shop, onConfirm }) => {
   );
 };
 
+// 단추 안 그림은 선 아이콘(spec 2-6) — 글과 한 줄로
+const IconText = ({ icon: Icon, children }) => (
+  <span className="inline-flex items-center justify-center gap-1.5">
+    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+    {children}
+  </span>
+);
+
+// 상품 그림 자리 — 이름 낱말로 고른 선 아이콘 + 기능 색 바탕(utils/itemIcon)
+const ProductMark = ({ name, size = "w-11 h-11" }) => {
+  const look = itemLook(name);
+  const Icon = look.icon;
+  return (
+    <span
+      className={`tone-${look.tone} ${size} inline-flex items-center justify-center rounded-xl shrink-0`}
+      style={{ background: "var(--tone-bg)", color: "var(--tone)", border: "1px solid var(--tone-line)" }}
+      aria-hidden="true"
+    >
+      <Icon className="w-6 h-6" strokeWidth={1.75} />
+    </span>
+  );
+};
+
 // ==================== 상점 카드 컴포넌트 ====================
 const ShopCard = ({ shop, ownerLabel, onClick }) => {
   const category = SHOP_CATEGORIES.find((c) => c.value === shop.category);
@@ -586,7 +612,7 @@ const ProductCard = ({ product, shop, onBuy, isOwner, onEdit, onDelete }) => {
     <div className="product-card">
       <div className="product-card-header">
         <div className="product-icon">
-          {product.type === "product" ? "📦" : "🛠️"}
+          <ProductMark name={product.name} />
         </div>
         <div className="product-info">
           <div className="product-title-row">
@@ -618,13 +644,13 @@ const ProductCard = ({ product, shop, onBuy, isOwner, onEdit, onDelete }) => {
         {isOwner ? (
           <>
             <button onClick={() => onEdit(product)} className="action-btn edit">
-              ✏️ 수정
+              <IconText icon={Pencil}>수정</IconText>
             </button>
             <button
               onClick={() => onDelete(product)}
               className="action-btn delete"
             >
-              🗑️ 삭제
+              <IconText icon={Trash2}>삭제</IconText>
             </button>
           </>
         ) : (
@@ -633,9 +659,11 @@ const ProductCard = ({ product, shop, onBuy, isOwner, onEdit, onDelete }) => {
             disabled={product.type === "product" && product.stock <= 0}
             className="action-btn buy"
           >
-            {product.type === "product" && product.stock <= 0
-              ? "품절"
-              : "🛒 구매하기"}
+            {product.type === "product" && product.stock <= 0 ? (
+              "품절"
+            ) : (
+              <IconText icon={ShoppingCart}>구매하기</IconText>
+            )}
           </button>
         )}
       </div>
@@ -1302,7 +1330,7 @@ const PersonalShop = () => {
                       onClick={() => setShowShopModal(true)}
                       className="edit-shop-btn"
                     >
-                      ✏️ 수정
+                      <IconText icon={Pencil}>수정</IconText>
                     </button>
                   </div>
                   <div className="my-shop-stats">
@@ -1331,7 +1359,7 @@ const PersonalShop = () => {
                     }}
                     className="add-product-btn"
                   >
-                    ➕ 등록하기
+                    <IconText icon={Plus}>등록하기</IconText>
                   </button>
                 </div>
 
@@ -1373,7 +1401,7 @@ const PersonalShop = () => {
                     onClick={() => setShowShopModal(true)}
                     className="create-shop-btn"
                   >
-                    🏪 상점 만들기
+                    <IconText icon={Store}>상점 만들기</IconText>
                   </button>
                 </div>
               </div>
@@ -1485,19 +1513,14 @@ const PersonalShop = () => {
   return (
     <div className="personal-shop-container">
       {/* 헤더 */}
-      <div className="market-header">
-        <h1>개인 상점</h1>
-        <p className="header-subtitle">
-          나만의 상점을 열고 상품/서비스를 판매해보세요!
-        </p>
-      </div>
+      <PageHeader menuId="personalShop" />
 
       {/* 탭 네비게이션 */}
       <div className="market-tabs">
         {[
-          { id: "browse", label: "상점 둘러보기", icon: "🛍️" },
-          { id: "myshop", label: "내 상점", icon: "🏪" },
-          { id: "sales", label: "판매 내역", icon: "📊" },
+          { id: "browse", label: "상점 둘러보기", icon: ShoppingBag },
+          { id: "myshop", label: "내 상점", icon: Store },
+          { id: "sales", label: "판매 내역", icon: BarChart3 },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1507,7 +1530,7 @@ const PersonalShop = () => {
             }}
             className={`tab-button ${activeTab === tab.id ? "active" : ""}`}
           >
-            <span className="tab-icon">{tab.icon}</span>
+            <span className="tab-icon" aria-hidden="true"><tab.icon className="w-4 h-4" /></span>
             <span className="tab-label">{tab.label}</span>
           </button>
         ))}

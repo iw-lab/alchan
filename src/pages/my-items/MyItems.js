@@ -7,6 +7,7 @@ import RandomDrawWheel from "./RandomDrawWheel";
 import pageCss from "./MyItems.css?inline";
 import { usePageCss } from "../../hooks/usePageCss";
 import LoginWarning from "../../components/LoginWarning";
+import { PageHeader } from "../../components/PageWrapper";
 
 import { logger } from "../../utils/logger";
 import {
@@ -604,7 +605,7 @@ const MyItems = () => {
   return (
     <>
       <div className="page-container relative">
-        <h2 className="page-title">내 아이템 관리</h2>
+        <PageHeader menuId="myItems" />
         {!user && <LoginWarning />}
         {notification && (
           <div className={`notification bg-${notification.type}-100`}>
