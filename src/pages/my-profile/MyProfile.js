@@ -31,6 +31,8 @@ import {
  ChevronRight,
 } from "lucide-react";
 import { toast } from "../../utils/toast";
+import { PageHeader } from "../../components/PageWrapper";
+import { UserRound, Square, SquareCheck, Dices, AlertTriangle } from "lucide-react";
 import { useBackClose } from "../../hooks/useBackClose";
 
 export default function MyProfile() {
@@ -249,10 +251,8 @@ export default function MyProfile() {
  return (
  <div className="w-full min-h-full">
  <div className="w-full max-w-4xl mx-auto pb-6">
- {/* 페이지 제목 */}
- <h1 className="text-lg font-bold text-slate-800 mb-4 px-1">
- 내 프로필
- </h1>
+ {/* 제목 줄(2-2) — 내 프로필은 옆 메뉴에 없어 제목을 직접 준다. */}
+ <PageHeader title="내 프로필" icon={UserRound} tone="indigo" />
 
  {/* 프로필 카드 */}
  <div className="bg-white rounded-3xl p-8 mb-6 border border-slate-200 shadow-sm">
@@ -553,7 +553,9 @@ export default function MyProfile() {
  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50")
  }
  >
- <span className="mr-2">{isPicked ? "✅" : "⬜"}</span>
+ {isPicked
+ ? <SquareCheck size={18} aria-hidden="true" className="inline-block align-[-4px] mr-2 text-indigo-700" />
+ : <Square size={18} aria-hidden="true" className="inline-block align-[-4px] mr-2 text-slate-500" />}
  {buildDisplayName(userDoc?.studentNumber, c)}
  </button>
  );
@@ -567,9 +569,10 @@ export default function MyProfile() {
  setError("");
  }}
  disabled={isLoading}
- className="w-full p-2 mb-3 rounded-xl text-indigo-600 text-sm cursor-pointer bg-white border border-dashed border-indigo-300 hover:bg-indigo-50"
+ className="w-full min-h-[44px] p-2 mb-3 rounded-xl text-indigo-700 text-sm cursor-pointer bg-white border border-dashed border-indigo-300 hover:bg-indigo-50"
  >
- 🎲 다시 뽑기
+ <Dices size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />
+ 다시 뽑기
  </button>
  {error && <p className="text-red-500 text-[13px] mb-3">{error}</p>}
  <div className="flex gap-2.5">
@@ -719,8 +722,9 @@ export default function MyProfile() {
  className="bg-white rounded-2xl p-6 max-w-[400px] w-full border-2 border-red-300 shadow-xl"
  onClick={(e) => e.stopPropagation()}
  >
- <h3 className="text-red-500 text-lg font-bold mb-4">
- ⚠️ 계정 삭제
+ <h3 className="text-red-700 text-lg font-bold mb-4">
+ <AlertTriangle size={20} aria-hidden="true" className="inline-block align-[-4px] mr-1" />
+ 계정 삭제
  </h3>
  <p className="text-slate-500 text-[13px] mb-4 leading-relaxed">
  계정을 삭제하면 모든 데이터가 영구적으로 삭제되며 복구할 수

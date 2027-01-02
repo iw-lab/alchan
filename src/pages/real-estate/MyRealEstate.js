@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/index";
 import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
 import { currentNickname } from "../../utils/displayName";
+import { KeyRound } from "lucide-react";
 import { arrearsOf, inboxTotal, isPaused, money, nextRentMs, rentDateText, rentDayOf } from "../../utils/rent";
 
 const names = (items) => items.map((i) => `${i.propertyId}번 집`).join(", ");
@@ -44,7 +45,7 @@ export default function MyRealEstate({ user, members = [], properties, settings,
 
   return (
     <section data-testid="my-real-estate" className="mb-6 rounded-2xl border-2 border-indigo-200 bg-indigo-50 p-4 space-y-4">
-      <h2 className="m-0 text-lg font-extrabold text-slate-900">🔑 내 부동산</h2>
+      <h2 className="m-0 text-lg font-extrabold text-slate-900"><KeyRound size={20} aria-hidden="true" className="inline-block align-[-3px] mr-1" />내 부동산</h2>
 
       {got && (
         <div role="status" className="rounded-xl bg-emerald-700 p-4 text-white">

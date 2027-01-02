@@ -42,6 +42,8 @@ import { sortByStudentNumber, plainStudentName, numberedStudentName } from "../.
 import StudentNo from "../../components/ui/StudentNo";
 import MyRealEstate from "./MyRealEstate";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import { Building2, Home, X, MessageSquare, Coins, Settings, AlertTriangle, Users, Gift, Save, HandCoins, Wrench, Inbox, Send, Info } from "lucide-react";
 import ShortMoney from "../../components/ShortMoney";
 import { money, RECOMMENDED, RENT_DAY_NAMES, rentDayOf } from "../../utils/rent";
 
@@ -1307,7 +1309,7 @@ const RealEstateRegistry = () => {
     const layoutProperties = properties.slice(0, settings.totalProperties);
     return (
       <div className="property-layout">
-        <h3>🏢 전체 부동산</h3>
+        <h3><Building2 size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />전체 부동산</h3>
         <p className="stats-note" style={{ textAlign: "center", margin: "0 0 0.75rem" }}>집을 누르면 값과 월세를 보고 살 수 있어요 · 월세날 {RENT_DAY_NAMES[rentDayOf(settings)]}요일</p>
         <div
           className="layout-grid"
@@ -1477,12 +1479,13 @@ const RealEstateRegistry = () => {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="quick-modal-header">
-            <h3>🏠 {property.id}번 집</h3>
+            <h3><Home size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />{property.id}번 집</h3>
             <button
               className="close-btn"
               onClick={() => setShowQuickAction(null)}
+              aria-label="닫기"
             >
-              ✕
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
           <div className="quick-modal-content">
@@ -1549,7 +1552,7 @@ const RealEstateRegistry = () => {
                   onClick={() => handleOpenOffer(property.id)}
                   disabled={operationLoading}
                 >
-                  💬 {myPendingOffer
+                  <MessageSquare size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />{myPendingOffer
                     ? `제시 수정 (${Number(myPendingOffer.offerPrice || 0).toLocaleString()}${getCurrencyUnit()})`
                     : "가격 제시"}
                 </button>
@@ -1811,11 +1814,8 @@ const RealEstateRegistry = () => {
     <>
       <div className="real-estate-exchange">
         {operationLoading && <div className="loading-overlay">처리 중...</div>}
-        <div className="exchange-header">
-          <div className="header-content">
-            <h1>🏢 부동산 거래소</h1>
-          </div>
-        </div>
+        {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(realEstate). */}
+        <PageHeader menuId="realEstate" />
         <div className="exchange-content">
           {renderPropertyLayout()}
           {!isAdmin() && currentUser && !propertiesLoading && (
@@ -1828,21 +1828,21 @@ const RealEstateRegistry = () => {
                     onClick={() => setShowAdminPanel(true)}
                     style={{ textDecoration: "none" }}
                 >
-                    ⚙️ 관리자 설정
+                    <Settings size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />관리자 설정
                 </button>
               <button
                 className="admin-btn collect"
                 onClick={handleCollectRent}
                 disabled={operationLoading}
               >
-                💸 월세 걷기
+                <HandCoins size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />월세 걷기
               </button>
               <button
                 className="admin-btn settings"
                 onClick={handleFixZeroRent}
                 disabled={operationLoading}
               >
-                🔧 월세 0{getCurrencyUnit()} 수정
+                <Wrench size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />월세 0{getCurrencyUnit()} 수정
               </button>
             </div>
           )}
@@ -1859,7 +1859,7 @@ const RealEstateRegistry = () => {
               <div className="properties-section re-offers-section">
                 {received.length > 0 && (
                   <>
-                    <h2>📥 받은 가격 제안 ({received.length})</h2>
+                    <h2><Inbox size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />받은 가격 제안 ({received.length})</h2>
                     <div className="re-offer-list">
                       {received.map((o) => (
                         <div key={o.id} className="re-offer-card">
@@ -1890,7 +1890,7 @@ const RealEstateRegistry = () => {
                 )}
                 {sent.length > 0 && (
                   <>
-                    <h2>📤 보낸 가격 제안 ({sent.length})</h2>
+                    <h2><Send size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />보낸 가격 제안 ({sent.length})</h2>
                     <div className="re-offer-list">
                       {sent.map((o) => (
                         <div key={o.id} className="re-offer-card">
@@ -1929,9 +1929,9 @@ const RealEstateRegistry = () => {
             <div className="quick-action-modal" onClick={(e) => e.stopPropagation()}>
               <div className="quick-modal-header">
                 <h3>
-                  {priceModal.mode === "sell" ? "💰 판매 가격 설정" : "💬 가격 제시"} #{priceModal.propertyId}
+                  {priceModal.mode === "sell" ? <><Coins size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />판매 가격 설정</> : <><MessageSquare size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />가격 제시</>} #{priceModal.propertyId}
                 </h3>
-                <button className="close-btn" onClick={() => setPriceModal(null)}>✕</button>
+                <button className="close-btn" onClick={() => setPriceModal(null)} aria-label="닫기"><X size={20} aria-hidden="true" /></button>
               </div>
               <div className="quick-modal-content">
                 <p style={{ marginBottom: 8 }}>{priceModal.propertyName}</p>
@@ -1977,12 +1977,13 @@ const RealEstateRegistry = () => {
           >
             <div className="property-modal" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header">
-                <h3>ℹ️ 부동산 #{selectedProperty.id} 상세정보</h3>
+                <h3><Info size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />부동산 #{selectedProperty.id} 상세정보</h3>
                 <button
                   className="close-btn"
                   onClick={() => setSelectedProperty(null)}
+                  aria-label="닫기"
                 >
-                  ✕
+                  <X size={20} aria-hidden="true" />
                 </button>
               </div>
               <div className="modal-content">
@@ -2077,8 +2078,8 @@ const RealEstateRegistry = () => {
             }}
           >
             <div className="panel-header">
-              <h3>⚙️ 관리자 설정</h3>
-              <button className="close-btn" onClick={() => setShowAdminPanel(false)}>✕</button>
+              <h3><Settings size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />관리자 설정</h3>
+              <button className="close-btn" onClick={() => setShowAdminPanel(false)} aria-label="닫기"><X size={20} aria-hidden="true" /></button>
             </div>
             <div className="panel-content">
               <div className="form-group">
@@ -2132,7 +2133,7 @@ const RealEstateRegistry = () => {
               <p style={{fontSize:'0.8rem',color:'#4f46e5',margin:'0 0 8px'}}>💡 설정 저장 시 부동산 개수가 변경되면 자동으로 초기화 여부를 묻습니다. 가격/월세 변경은 기존 부동산에 즉시 반영됩니다.</p>
               <div className="non-tenant-list">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <h4 style={{ margin: 0 }}>⚠️ 미입주 학생 ({nonTenants.length}명){excludedFromAssign.size > 0 && <span style={{color:'#f59e0b',fontSize:'0.85em'}}> / 제외 {excludedFromAssign.size}명</span>}</h4>
+                  <h4 style={{ margin: 0 }}><AlertTriangle size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />미입주 학생 ({nonTenants.length}명){excludedFromAssign.size > 0 && <span style={{color:'#f59e0b',fontSize:'0.85em'}}> / 제외 {excludedFromAssign.size}명</span>}</h4>
                   {nonTenants.length > 0 && (
                     <button
                       onClick={handleAdminAssignAllSeats}
@@ -2153,7 +2154,7 @@ const RealEstateRegistry = () => {
                       onMouseOver={(e) => !operationLoading && (e.target.style.backgroundColor = '#059669')}
                       onMouseOut={(e) => !operationLoading && (e.target.style.backgroundColor = '#10b981')}
                     >
-                      🏘️ {excludedFromAssign.size > 0 ? `선택된 ${nonTenants.length - excludedFromAssign.size}명 배정` : '모두 자동 배정'}
+                      <Users size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />{excludedFromAssign.size > 0 ? `선택된 ${nonTenants.length - excludedFromAssign.size}명 배정` : '모두 자동 배정'}
                     </button>
                   )}
                 </div>
@@ -2203,7 +2204,7 @@ const RealEstateRegistry = () => {
                           onMouseOver={(e) => !operationLoading && (e.target.style.backgroundColor = '#2563eb')}
                           onMouseOut={(e) => !operationLoading && (e.target.style.backgroundColor = '#3b82f6')}
                         >
-                          🏠 배정
+                          <Home size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />배정
                         </button>
                       </li>
                     ))}
@@ -2214,7 +2215,7 @@ const RealEstateRegistry = () => {
               </div>
               {/* 🎁 부동산 무료 분배 */}
               <div className="give-property-section" style={{ marginTop: '20px', padding: '16px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '12px' }}>
-                <h4 style={{ margin: '0 0 12px', color: '#15803d' }}>🎁 부동산 무료 분배</h4>
+                <h4 style={{ margin: '0 0 12px', color: '#15803d' }}><Gift size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />부동산 무료 분배</h4>
                 <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0 0 12px' }}>
                   정부 소유 부동산을 학생에게 무료로 소유권 이전합니다. 임차인이 있으면 받는 학생이 집주인이 되어 월세를 받고, 빈 집이면 받는 학생이 입주합니다.
                 </p>
@@ -2261,7 +2262,7 @@ const RealEstateRegistry = () => {
                           cursor: (operationLoading || !givePropertyId || !giveUserId) ? 'not-allowed' : 'pointer',
                         }}
                       >
-                        🎁 무료로 분배하기
+                        <Gift size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />무료로 분배하기
                       </button>
                     </>
                   );
@@ -2269,7 +2270,7 @@ const RealEstateRegistry = () => {
               </div>
             </div>
             <div className="panel-actions">
-              <button className="btn-primary" onClick={handleSaveSettings} disabled={operationLoading}>💾 설정 저장</button>
+              <button className="btn-primary" onClick={handleSaveSettings} disabled={operationLoading}><Save size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />설정 저장</button>
             </div>
           </div>
         </div>

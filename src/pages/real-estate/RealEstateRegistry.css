@@ -8,22 +8,6 @@
   position: relative;
 }
 
-/* 헤더 - 컴팩트 */
-.exchange-header {
-  padding: 8px 4px 12px;
-  text-align: left;
-  background: none;
-  box-shadow: none;
-  border-bottom: none;
-}
-
-.exchange-header h1 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  margin: 0;
-  color: #1e293b;
-}
-
 /* 통계 바 */
 .stats-container {
   max-width: 100%;

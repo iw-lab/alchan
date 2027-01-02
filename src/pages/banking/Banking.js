@@ -13,7 +13,6 @@ import {
  deleteDoc,
 } from "firebase/firestore";
 import { PageContainer, PageHeader } from "../../components/PageWrapper";
-import { Landmark, ChevronLeft } from "lucide-react";
 import { AlchanLoading } from "../../components/AlchanLayout";
 import { useCurrency } from "../../contexts/CurrencyContext";
 import pageCss from "./Banking.css?inline";
@@ -480,10 +479,12 @@ const Banking = () => {
 
  <div>
  {/* 페이지 헤더 */}
+ {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(banking). 상품 관리 화면에서는 왼쪽 뒤로 단추가 은행으로 돌아간다. */}
  <PageHeader
- title="은행"
+ menuId="banking"
  subtitle="파킹통장 · 예금 · 적금 · 대출"
- icon={Landmark}
+ onBack={activeView === "admin" ? () => setActiveView("parking") : undefined}
+ backLabel="은행으로 돌아가기"
  />
 
  {/* 메시지 표시 */}
@@ -520,15 +521,6 @@ const Banking = () => {
  auth.user &&
  (auth.userDoc?.isAdmin || auth.userDoc?.role === "admin") && (
  <div>
- <div className="flex items-center gap-4 mb-4">
- <button
- onClick={() => setActiveView("parking")}
- className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-50 border border-indigo-300 text-indigo-600 hover:bg-indigo-100 transition-all text-sm font-semibold shadow-sm"
- >
- <ChevronLeft size={16} />
- 은행으로 돌아가기
- </button>
- </div>
  <h2 className="admin-header">
  관리자 - 금융 상품 관리 (일 복리 기준)
  </h2>

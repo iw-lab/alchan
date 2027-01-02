@@ -58,6 +58,8 @@ import {
   clearLocalStorageBatchCache,
 } from "./stockExchangeService";
 import { toast } from "../../utils/toast";
+import { PageHeader } from "../../components/PageWrapper";
+import { Settings as SettingsLine, Palmtree, CalendarDays, Wallet, Briefcase } from "lucide-react";
 import ShortMoney from "../../components/ShortMoney";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { promptDialog } from "../../utils/promptDialog";
@@ -469,7 +471,7 @@ const AdminPanel = React.memo(
         </div>
         <div className="admin-content">
           <div className="admin-section">
-            <h3>📊 실제 주식 관리 (Yahoo Finance)</h3>
+            <h3><BarChart3 size={18} /> 실제 주식 관리 (Yahoo Finance)</h3>
             <div className="mb-5 p-4 bg-emerald-500/10 rounded-lg border border-emerald-500/30">
               <p className="mb-2.5 text-emerald-400 text-[0.9rem]">
                 🌐 실제 주식 데이터를 Yahoo Finance에서 가져옵니다.
@@ -2045,14 +2047,7 @@ const StockExchange = () => {
   if (!isAdmin() && (!classCode || classCode === "미지정")) {
     return (
       <div className="stock-exchange-container">
-        <header className="stock-header">
-          <div className="stock-header-content">
-            <div className="logo-title">
-              <BarChart3 size={22} />
-              <h1>투자 거래소</h1>
-            </div>
-          </div>
-        </header>
+        <PageHeader menuId="stockTrading" />
         <main className="market-section flex justify-center items-center">
           <div className="text-center p-5 bg-white rounded-lg shadow-sm border border-slate-200">
             <h2>학급 미배정 안내</h2>
@@ -2095,49 +2090,30 @@ const StockExchange = () => {
 
   return (
     <div className="stock-exchange-container">
-      <header className="stock-header">
-        <div className="stock-header-content">
-          <div className="logo-title">
-            <BarChart3 size={22} />
-            <h1>투자 거래소 ({classCode})</h1>
-          </div>
-          <div className={`market-status ${marketOpen ? "open" : "closed"}`}>
+      {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(stockTrading)에서 온다. 단추는 관리·방학 모드 둘. */}
+      <PageHeader
+        menuId="stockTrading"
+        badge={
+          <span className={`market-status ${marketOpen ? "open" : "closed"}`}>
             {marketOpen ? "● 개장" : "○ 마감"}
-          </div>
-          <div className="stock-header-actions">
-            <div className="user-info-display">
-              {formatCurrency(userDoc.cash)}
-            </div>
-            {isAdmin() && (
-              <button
-                onClick={() => setShowAdminPanel(true)}
-                className="btn btn-primary"
-              >
-                <Settings size={16} /> 관리
-              </button>
-            )}
-            {/* 🔥 방학 모드 토글 버튼 (슈퍼관리자 전용) */}
-            {userDoc?.isSuperAdmin && (
-              <button
-                onClick={toggleVacationMode}
-                disabled={vacationLoading}
-                className={`btn ml-2 ${vacationMode ? "btn-warning" : "btn-secondary"}`}
-                title={
-                  vacationMode
-                    ? "방학 모드 ON - 스케줄러 중지됨"
-                    : "방학 모드 OFF - 스케줄러 작동 중"
-                }
-              >
-                {vacationLoading
-                  ? "..."
-                  : vacationMode
-                    ? "🏖️ 방학모드 ON"
-                    : "📅 방학모드 OFF"}
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
+          </span>
+        }
+        actions={[
+          isAdmin() && { label: "관리", icon: SettingsLine, onClick: () => setShowAdminPanel(true), testId: "stock-admin" },
+          userDoc?.isSuperAdmin && {
+            label: vacationMode ? "방학 모드 켜짐" : "방학 모드 꺼짐",
+            icon: vacationMode ? Palmtree : CalendarDays,
+            onClick: toggleVacationMode,
+            loading: vacationLoading,
+            pressed: vacationMode,
+            title: vacationMode ? "방학 모드 ON - 스케줄러 중지됨" : "방학 모드 OFF - 스케줄러 작동 중",
+          },
+        ]}
+      />
+      <div className="mb-3 flex items-center gap-2 text-sm text-slate-700">
+        <Wallet size={16} aria-hidden="true" />
+        보유 현금 <b className="text-slate-900">{formatCurrency(userDoc.cash)}</b>
+      </div>
       <main className="market-section">
         <section className="asset-summary">
           <div className="asset-cards">
@@ -2223,7 +2199,7 @@ const StockExchange = () => {
 
         <section className="market-list-section">
           <div className="section-header">
-            <h2 className="section-title">📈 투자 시장</h2>
+            <h2 className="section-title"><TrendingUp size={20} /> 투자 시장</h2>
             <div className="update-indicator">
               <button
                 onClick={handleManualRefresh}
@@ -2398,7 +2374,7 @@ const StockExchange = () => {
         </section>
         <section className="portfolio-section">
           <div className="section-header">
-            <h2 className="section-title">💼 내 포트폴리오</h2>
+            <h2 className="section-title"><Briefcase size={20} aria-hidden="true" /> 내 포트폴리오</h2>
           </div>
           <div className="portfolio-cards">
             {portfolio.length === 0 ? (

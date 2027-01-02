@@ -6,6 +6,7 @@ import { confirmDialog } from "../../utils/confirmDialog";
 import { toast } from "../../utils/toast";
 import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
 import { currentNickname } from "../../utils/displayName";
+import { Gift, Inbox, Landmark, HandCoins, ShoppingCart } from "lucide-react";
 import { logger } from "../../utils/logger";
 import { GOV, kkamjiAction, offerTotal, fineSheets } from "../../utils/kkamji";
 
@@ -78,7 +79,7 @@ export default function KkamjiMarket({ state, reload }) {
 
   const giftCard = (
     <section className={card}>
-      <h3 className="mb-3 text-base font-bold text-slate-800">🎁 {isTeacher ? "학생" : "친구"}에게 주기</h3>
+      <h3 className="mb-3 text-base font-bold text-slate-800"><Gift size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />{isTeacher ? "학생" : "친구"}에게 주기</h3>
       <div className="flex flex-wrap gap-2">
         <select className={`${field} flex-1`} aria-label="받을 친구" value={gift.to} onChange={(e) => setGift({ ...gift, to: e.target.value })}>
           <option value="">친구 고르기</option>
@@ -120,7 +121,7 @@ export default function KkamjiMarket({ state, reload }) {
           </section>
 
           <section className={due > 0 ? "rounded-2xl border-2 border-red-300 bg-red-50 p-4" : card} data-testid="kkamji-submit">
-            <h3 className={`font-bold ${due > 0 ? "text-lg text-red-900" : "text-base text-slate-800"}`}>📥 {due > 0 ? "깜지벌금" : "깜지 제출"} <span className={due > 0 ? "text-red-700" : "text-indigo-700"}>· {due > 0 ? `${due}장 내야 해요` : "낼 깜지 없음"}</span></h3>
+            <h3 className={`font-bold ${due > 0 ? "text-lg text-red-900" : "text-base text-slate-800"}`}><Inbox size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />{due > 0 ? "깜지벌금" : "깜지 제출"} <span className={due > 0 ? "text-red-700" : "text-indigo-700"}>· {due > 0 ? `${due}장 내야 해요` : "낼 깜지 없음"}</span></h3>
             {due > 0 && (
               <>
                 <p className="mt-1 break-keep text-sm text-slate-600">
@@ -139,7 +140,7 @@ export default function KkamjiMarket({ state, reload }) {
 
           <div className="grid gap-4 md:grid-cols-2">
             <section className={card}>
-              <h3 className="mb-3 text-base font-bold text-slate-800">🏛️ 국고에 팔기</h3>
+              <h3 className="mb-3 text-base font-bold text-slate-800"><Landmark size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />국고에 팔기</h3>
               <div className="flex gap-2">
                 <input className={field} inputMode="numeric" aria-label="팔 장수" value={sell} onChange={(e) => setSell(e.target.value)} />
                 <button type="button" className={`${primary} shrink-0`} disabled={busy || sellN < 1 || sellN > mine}
@@ -154,7 +155,7 @@ export default function KkamjiMarket({ state, reload }) {
 
           <section className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-slate-800">💸 낸 벌금 돌려받기 <span className="text-sm font-semibold text-slate-500">(깜지로 환급)</span></h3>
+              <h3 className="text-base font-bold text-slate-800"><HandCoins size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />낸 벌금 돌려받기 <span className="text-sm font-semibold text-slate-500">(깜지로 환급)</span></h3>
               <button type="button" className={plain} disabled={busy} onClick={loadFines}>돌려받을 벌금 보기</button>
             </div>
             <p className="mt-1 break-keep text-sm text-slate-600"><b>돈으로 이미 낸 벌금</b>을 깜지로 바꿔 돈을 돌려받아요. 깜지 1장 = {won(state.price)}이라, 깜지를 내면 그만큼 돈이 다시 들어와요. 최근 30일 벌금만 돼요.</p>
@@ -180,7 +181,7 @@ export default function KkamjiMarket({ state, reload }) {
       )}
 
       <section className={card}>
-        <h3 className="text-base font-bold text-slate-800">🛒 깜지 장터</h3>
+        <h3 className="text-base font-bold text-slate-800"><ShoppingCart size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />깜지 장터</h3>
         <p className="mt-1 break-keep text-sm text-slate-600">친구가 올린 깜지가 팔리면 그 돈은 <b>깜지를 판 친구</b>에게 들어가요. 사는 사람이 부가세 10%를 더 내고, 부가세만 국고로 가요.</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="text-sm text-slate-600">장수

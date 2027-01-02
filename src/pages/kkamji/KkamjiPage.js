@@ -1,6 +1,8 @@
 // ⛏️ 알찬 금융 → 깜지코인(들어가는 길은 여기 하나).
 import React, { useCallback } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { ClipboardPen } from "lucide-react";
+import { PageHeader } from "../../components/PageWrapper";
 import { useAuth } from "../../contexts/AuthContext";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 import { toast } from "../../utils/toast";
@@ -11,6 +13,7 @@ import KkamjiMarket from "./KkamjiMarket";
 
 export default function KkamjiPage() {
   const { userDoc } = useAuth();
+  const navigate = useNavigate();
   const isManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
   const canManage = isManager || userDoc?.isAdmin || userDoc?.isSuperAdmin;
   const classCode = userDoc?.classCode;
@@ -30,10 +33,11 @@ export default function KkamjiPage() {
   if (!state) return <div className="p-4 text-sm text-slate-500">깜지코인을 불러오는 중…</div>;
   return (
     <div className="grid gap-4 p-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-extrabold text-slate-900">⛏️ 깜지코인</h1>
-        {canManage && <Link to="/admin/kkamji" className="inline-flex min-h-[44px] items-center rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white">깜지 등록·관리</Link>}
-      </div>
+      {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(kkamjiMarket). */}
+      <PageHeader
+        menuId="kkamjiMarket"
+        actions={[canManage && { label: "깜지 등록·관리", icon: ClipboardPen, variant: "primary", onClick: () => navigate("/admin/kkamji"), testId: "kkamji-manage" }]}
+      />
       {state.enabled
         ? <KkamjiMarket state={state} reload={load} />
         : <p className="text-sm text-slate-600">선생님이 아직 깜지코인을 켜지 않았어요.</p>}

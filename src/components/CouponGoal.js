@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Ticket,
   Sparkles,
+  Dices,
 } from "lucide-react";
 import { getCurrencyUnit } from "../utils/numberFormatter";
 
@@ -162,17 +163,19 @@ export default function CouponGoal({
             <button
               onClick={randomDrawButton}
               title={goalAchieved ? "응모한 학생들끼리 추첨합니다" : "아직 목표 달성 전입니다 — 지금까지 응모한 학생들끼리만 뽑습니다"}
-              className="text-white border-none rounded-xl px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="text-white border-none rounded-xl px-3 py-1.5 text-sm font-semibold inline-flex items-center gap-1.5"
               style={{
+                // 흰 글자 대비 4.5:1 이상(amber-700 · slate-600)
                 background: goalAchieved
-                  ? "#f59e0b"
-                  : "#64748b",
+                  ? "#b45309"
+                  : "#475569",
                 boxShadow: goalAchieved ? "0 2px 10px rgba(245,158,11,0.45)" : "none",
                 cursor: "pointer",
                 animation: goalAchieved ? "couponPulse 2s infinite" : "none",
               }}
             >
-              🎰 랜덤뽑기
+              <Dices size={16} aria-hidden="true" />
+              랜덤뽑기
             </button>
           )}
           {setNewGoalButton && (

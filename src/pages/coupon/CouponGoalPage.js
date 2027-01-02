@@ -42,7 +42,7 @@ import {
 } from "../../utils/pickOn";
 import { formatMoney, getCurrencyUnit } from "../../utils/numberFormatter";
 import { logger } from "../../utils/logger";
-import { Target } from "lucide-react";
+import { PageHeader } from "../../components/PageWrapper";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { promptDialog } from "../../utils/promptDialog";
@@ -890,10 +890,8 @@ export default function CouponGoalPage() {
   return (
     <div className="w-full min-h-full">
       <div className="w-full pb-4">
-        <h2 className="text-2xl font-bold gradient-text border-b-2 border-indigo-200 pb-3 mb-6 flex items-center gap-2">
-          <Target size={26} className="text-indigo-600" />
-          쿠폰 목표
-        </h2>
+        {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(couponGoal). */}
+        <PageHeader menuId="couponGoal" />
 
         {currentUserClassCode && currentGoalId && (
           <>
