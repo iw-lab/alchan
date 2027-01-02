@@ -23,19 +23,21 @@ vi.mock("../../utils/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() 
 vi.mock("../../utils/numberFormatter", () => ({ getCurrencyUnit: () => "원" }));
 
 import AutoPricePanel from "../../pages/admin/AutoPricePanel";
+// 단추는 값을 받기 전에도 (눌리지 않는 채로) 먼저 그려진다 — 값을 받은 표시인 «꺼짐»까지 기다려야 누른 것이 먹는다.
+const loadedOff = async () => { await screen.findByText(/꺼짐/); const b = screen.getByText("자동 물가 켜기"); expect(b.disabled).toBe(false); return b; };
 const styles = { card: {}, header: {}, headerIcon: {}, title: {}, subtitle: {} };
 
 describe("자동 물가 교사 화면", () => {
   beforeEach(() => { calls.length = 0; state = { enabled: false, anchor: 0, center: null, counted: 0, history: [] }; confirmMock.mockClear(); });
   it("열 때는 계산하지 않고(measure 없음) 꺼짐을 보여준다", async () => {
     render(<AutoPricePanel styles={styles} />);
-    await screen.findByText("자동 물가 켜기");
+    await loadedOff();
     expect(calls).toEqual([["autoPricePreview", { measure: false }]]);
     expect(screen.getByText(/꺼짐/)).toBeTruthy();
   });
   it("켜기는 확인 뒤에만, 켜지면 예정 %를 보여준다", async () => {
     render(<AutoPricePanel styles={styles} />);
-    fireEvent.click(await screen.findByText("자동 물가 켜기"));
+    fireEvent.click(await loadedOff());
     await waitFor(() => expect(calls.some(([n, d]) => n === "autoPriceControl" && d.action === "enable")).toBe(true));
     expect(confirmMock).toHaveBeenCalledTimes(1);
     await screen.findByText("+10%");
@@ -44,7 +46,8 @@ describe("자동 물가 교사 화면", () => {
   it("확인을 취소하면 켜지 않는다", async () => {
     confirmMock.mockResolvedValueOnce(false);
     render(<AutoPricePanel styles={styles} />);
-    fireEvent.click(await screen.findByText("자동 물가 켜기"));
+    fireEvent.click(await loadedOff());
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 50));
     expect(calls.some(([n]) => n === "autoPriceControl")).toBe(false);
   });
