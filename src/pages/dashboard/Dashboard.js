@@ -37,10 +37,13 @@ import {
  getEffectiveJobIds,
 } from "../../utils/jobPermissions";
 import JobList from "../../components/JobList";
-import TodayTip from "../../components/TodayTip";
+import JobPicker from "../../components/JobPicker";
+import TodayTasks from "../../components/TodayTasks";
+import DailyBonus from "../../components/DailyBonus";
+import BalanceCard from "../../components/BalanceCard";
+import StudentShortcuts from "../../components/StudentShortcuts";
+import TeacherApprovals from "../../components/TeacherApprovals";
 import JobStartGuide from "../../components/JobStartGuide";
-import { TASK_REWARD_HINT, TASK_CONFIRM_HINT } from "../../utils/taskRewardRange";
-import EconQuizCard from "../../components/EconQuizCard";
 import TeacherStartGuide from "../../components/TeacherStartGuide";
 import TeacherQuickActions from "../../components/TeacherQuickActions";
 import CommonTaskList from "../../components/CommonTaskList";
@@ -261,398 +264,6 @@ class RealtimeManager {
 // 판정 로직은 src/utils/jobPermissions.js(서버 functions/jobUtils.js와 동일 규약)로 통일.
 const RESTRICTED_JOB_TITLES = APPOINTED_FALLBACK_TITLES;
 
-function SelectMultipleJobsView({
- availableJobs,
- currentSelectedJobIds = [],
- onConfirmSelection,
- onCancel,
- isAdmin,
- onAddJob,
- onDeleteJob,
- onEditJob,
- maxJobs = 5,
- pendingJobIds = [],
- appointedJobIds = [],
-}) {
- // 🧑‍🏫 이미 **임명된** 직업(대통령·판사 등)도 학생이 스스로 그만둘 수 있다(2026-11-14 사용자 결정).
- //    체크를 풀고 저장하면 «그만둘까요?»를 한 번 더 묻고, 그렇다고 한 직업 id 만
- //    `resignAppointedJobIds` 로 서버에 **이름을 대어** 보낸다(서버는 추론하지 않는다).
- const appointedSet = useMemo(
- () => new Set(Array.isArray(appointedJobIds) ? appointedJobIds : []),
- [appointedJobIds],
- );
- // 승인 대기 중인 직업도 **체크된 상태로 시작**한다. 안 그러면 학생이 화면을 다시 열 때마다
- // "신청한 게 사라졌다"고 느끼고 다시 체크하게 되는데, 그러면 상한 계산에 대기분이 이중으로 잡힌다.
- const pendingSet = useMemo(
- () => new Set(Array.isArray(pendingJobIds) ? pendingJobIds : []),
- [pendingJobIds],
- );
- const [tempSelection, setTempSelection] = useState(() => {
- const base = Array.isArray(currentSelectedJobIds) ? [...currentSelectedJobIds] : [];
- // 임명된 직업도 체크된 채로 시작한다. 빠뜨리면 상한 표시가 실제보다 넉넉해 보이고,
- // 학생은 "다 찼는데 왜 저장이 안 되지"를 서버 오류로 처음 알게 된다.
- const held = (Array.isArray(appointedJobIds) ? appointedJobIds : []).filter(
- (id) => !base.includes(id),
- );
- const extra = (Array.isArray(pendingJobIds) ? pendingJobIds : []).filter(
- (id) => !base.includes(id) && !held.includes(id),
- );
- return [...base, ...held, ...extra];
- });
- const [newJobTitle, setNewJobTitle] = useState("");
- const [showAddForm, setShowAddForm] = useState(false);
- const [editingJobId, setEditingJobId] = useState(null);
- const [editingJobTitle, setEditingJobTitle] = useState("");
- const [editingJobAppointedOnly, setEditingJobAppointedOnly] = useState(false);
- const [editingJobDesc, setEditingJobDesc] = useState("");
-
- const activeJobs = useMemo(() => {
- return Array.isArray(availableJobs)
- ? availableJobs.filter((job) => job.active !== false)
- : [];
- }, [availableJobs]);
-
- // 🔧 존재하는(활성+비활성) 직업 id 집합. 삭제된 유령 id를 개수 상한 카운트에서 제외하기 위함.
- // 유령이 selectedJobIds에 남으면 화면엔 안 뜨는데 카운트만 잠식해 "5개 한도인데 4개만 선택" 버그가 났다.
- // 비파괴적: tempSelection에서 유령을 지우지 않고(스테일 캐시로 유효 선택이 파괴되는 것 방지) 카운트에서만 뺀다.
- // 유령은 저장 시(jobs 로드 확인 후) 정리되고, 서버 급여도 유령을 무시한다.
- const existingJobIdSet = useMemo(
- () => new Set((Array.isArray(availableJobs) ? availableJobs : []).map((j) => j.id)),
- [availableJobs],
- );
- // 개수 상한에 세는 "유효 선택 수" = tempSelection 중 실제 존재하는 직업만.
- // (availableJobs 미로드 시엔 전부 유효로 간주해 과도 차단·표시왜곡 방지)
- const countTowardCap = useCallback(
- (ids) =>
- existingJobIdSet.size === 0
- ? ids.length
- : ids.filter((id) => existingJobIdSet.has(id)).length,
- [existingJobIdSet],
- );
-
- const handleCheckboxChange = useCallback(
- (jobId) => {
- // 순수 업데이터 유지(StrictMode 이중호출·부작용 방지) — UI는 disabled로 막고,
- // 여기 가드는 프로그래매틱 우회 대비 방어(조용히 무시).
- setTempSelection((prev) => {
- // 이미 선택 → 해제
- if (prev.includes(jobId)) {
- return prev.filter((id) => id !== jobId);
- }
- // 추가 시 학생(비관리자)만 상한 적용. 선생님은 자유.
- //   ⚠️ 2026-08-27: 지정 전용 직업(대통령 등)도 이제 **체크할 수 있다** — 체크는 곧
- //      '신청'이고, 부여는 선생님 승인에서만 일어난다. 예전엔 여기서 조용히 막았다.
- if (!isAdmin && countTowardCap(prev) >= maxJobs) return prev; // 개수 상한(유령 제외)
- return [...prev, jobId];
- });
- },
- [isAdmin, maxJobs, countTowardCap],
- );
-
- // 🚪 학생이 체크를 푼 임명직 = 그만두려는 직업. 저장 전에 한 번 더 묻는다.
- const resignIds = useMemo(
- () =>
- isAdmin ? [] : [...appointedSet].filter((id) => !tempSelection.includes(id)),
- [isAdmin, appointedSet, tempSelection],
- );
- const [confirmResign, setConfirmResign] = useState(false);
- const titleOf = useCallback(
- (id) =>
- (Array.isArray(availableJobs) ? availableJobs : []).find((j) => j.id === id)
- ?.title || "직업",
- [availableJobs],
- );
- const handleSubmit = useCallback(() => {
- if (resignIds.length > 0 && !confirmResign) {
- setConfirmResign(true);
- return;
- }
- onConfirmSelection(tempSelection, resignIds);
- }, [resignIds, confirmResign, onConfirmSelection, tempSelection]);
-
- const handleAddNewJob = useCallback(() => {
- const title = newJobTitle.trim();
- if (!title) {
- toast.error("직업 이름을 입력해주세요.");
- return;
- }
- if (onAddJob) {
- onAddJob(title);
- }
- setNewJobTitle("");
- setShowAddForm(false);
- }, [newJobTitle, onAddJob]);
-
- const handleStartEdit = useCallback((job) => {
- setEditingJobId(job.id);
- setEditingJobTitle(job.title);
- setEditingJobAppointedOnly(isAppointedOnlyJob(job));
- // 안내는 한 칸으로 고친다 — 기본값의 «뽑는 법»은 description 뒤에 이어 붙여 보여 준다.
- setEditingJobDesc(
- [job.description, job.howToSelect].filter(Boolean).join(" "),
- );
- }, []);
-
- const handleSaveEdit = useCallback(() => {
- const title = editingJobTitle.trim();
- if (!title) {
- toast.error("직업 이름을 입력해주세요.");
- return;
- }
- if (onEditJob) {
- onEditJob(editingJobId, title, editingJobAppointedOnly, editingJobDesc.trim());
- }
- setEditingJobId(null);
- setEditingJobTitle("");
- setEditingJobAppointedOnly(false);
- }, [editingJobId, editingJobTitle, editingJobAppointedOnly, editingJobDesc, onEditJob]);
-
- const handleCancelEdit = useCallback(() => {
- setEditingJobId(null);
- setEditingJobTitle("");
- setEditingJobAppointedOnly(false);
- }, []);
-
- // 화면 표시·상한 판정용 유효 선택 수(유령 제외)
- const selectedValidCount = countTowardCap(tempSelection);
-
- return (
- <div className="glass-card rounded-2xl p-6 max-w-3xl mx-auto my-8">
- <h4 className="text-xl font-semibold text-slate-800 text-center mb-2">
- 직업 선택 (다중 선택 가능)
- </h4>
- <p className="text-sm text-slate-400 text-center mb-1">
- '나의 할일'에 표시할 직업을 선택하세요.
- </p>
- {!isAdmin && (
- <p className="text-xs text-center mb-4 text-indigo-500 font-medium">
- 직업 {selectedValidCount} / {maxJobs}개 선택 (최대 {maxJobs}개)
- </p>
- )}
- {isAdmin && <div className="mb-4" />}
- <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
- {activeJobs.map((job) => (
- <div
- key={job.id}
- className={`p-3 rounded-xl border-2 transition-all flex items-center gap-3 ${
- tempSelection.includes(job.id)
- ? "border-indigo-500 bg-indigo-50"
- : "border-slate-200 bg-white hover:border-indigo-300"
- }`}
- >
- {editingJobId === job.id ? (
- <div className="flex flex-col gap-2 flex-1">
- <div className="flex items-center gap-2">
- <input
- type="text"
- value={editingJobTitle}
- onChange={(e) => setEditingJobTitle(e.target.value)}
- onKeyDown={(e) => {
- if (e.key === "Enter") handleSaveEdit();
- if (e.key === "Escape") handleCancelEdit();
- }}
- className="flex-1 px-2 py-1 bg-gray-100 border border-indigo-400 rounded text-slate-800 text-sm focus:outline-none"
- autoFocus
- />
- <button
- onClick={handleSaveEdit}
- className="p-1 text-green-700 hover:text-green-800 transition-colors shrink-0"
- title="저장"
- >
- <Check className="w-4 h-4" />
- </button>
- <button
- onClick={handleCancelEdit}
- className="p-1 text-slate-500 hover:text-slate-700 transition-colors shrink-0"
- title="취소"
- >
- <X className="w-4 h-4" />
- </button>
- </div>
- <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
- <input
- type="checkbox"
- checked={editingJobAppointedOnly}
- onChange={(e) => setEditingJobAppointedOnly(e.target.checked)}
- className="w-3.5 h-3.5 accent-amber-500"
- />
- 권한직 (청문회로 뽑는 자리 — 직업 승인 화면에 강조돼요)
- </label>
- <textarea
- value={editingJobDesc}
- onChange={(e) => setEditingJobDesc(e.target.value)}
- rows={2}
- maxLength={300}
- placeholder="하는 일·뽑는 법 안내 (학생 직업 선택 화면에 보여요)"
- className="w-full px-2 py-1 bg-gray-100 border border-slate-200 rounded text-slate-700 text-xs focus:outline-none focus:border-indigo-400"
- />
- </div>
- ) : (
- <>
- {(() => {
- const checked = tempSelection.includes(job.id);
- const alreadyAppointed = !isAdmin && appointedSet.has(job.id);
- const capReached =
- !isAdmin && !checked && selectedValidCount >= maxJobs;
- const disabled = capReached;
- return (
- <label
- className={`flex items-center gap-3 flex-1 ${
- disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
- }`}
- >
- <input
- type="checkbox"
- checked={checked}
- disabled={disabled}
- onChange={() => handleCheckboxChange(job.id)}
- className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 disabled:cursor-not-allowed cursor-pointer accent-indigo-600"
- />
- <span
- className={`font-medium ${
- checked ? "text-indigo-800" : "text-slate-800"
- }`}
- >
- {job.title}
- {alreadyAppointed && checked && (
- <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 align-middle">
- 맡는 중
- </span>
- )}
- {alreadyAppointed && !checked && (
- <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 align-middle">
- 그만두기
- </span>
- )}
- {pendingSet.has(job.id) && (
- <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 align-middle">
- 신청 중
- </span>
- )}
- {(job.description || job.howToSelect) && (
- <span className="block mt-0.5 text-xs font-normal leading-snug text-slate-500">
- {job.description}
- {job.description && job.howToSelect ? " " : ""}
- {job.howToSelect && (
- <span className="text-indigo-500">{job.howToSelect}</span>
- )}
- </span>
- )}
- </span>
- </label>
- );
- })()}
- {isAdmin && (
- <div className="flex items-center gap-1 shrink-0">
- <button
- onClick={() => handleStartEdit(job)}
- className="p-1 text-slate-500 hover:text-cyan-400 transition-colors"
- title="직업 수정"
- >
- <Pencil className="w-4 h-4" />
- </button>
- {onDeleteJob && (
- <button
- onClick={() => onDeleteJob(job.id)}
- className="p-1 text-slate-500 hover:text-red-400 transition-colors"
- title="직업 삭제"
- >
- <Trash2 className="w-4 h-4" />
- </button>
- )}
- </div>
- )}
- </>
- )}
- </div>
- ))}
- {activeJobs.length === 0 && !isAdmin && (
- <EmptyState
- icon={Briefcase}
- title="선택 가능한 직업이 없습니다"
- description="관리자가 직업을 등록하면 여기에 표시됩니다."
- />
- )}
- </div>
-
- {/* 관리자용 직업 추가 */}
- {isAdmin && (
- <div className="mt-4 border-t border-slate-200 pt-4">
- {showAddForm ? (
- <div className="flex items-center gap-2">
- <input
- type="text"
- value={newJobTitle}
- onChange={(e) => setNewJobTitle(e.target.value)}
- onKeyDown={(e) => e.key === "Enter" && handleAddNewJob()}
- placeholder="새 직업 이름 입력"
- className="flex-1 px-3 py-2 bg-gray-100 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-400"
- autoFocus
- />
- <ActionButton variant="primary" size="sm" onClick={handleAddNewJob}>
- 추가
- </ActionButton>
- <ActionButton variant="secondary" size="sm" onClick={() => { setShowAddForm(false); setNewJobTitle(""); }}>
- 취소
- </ActionButton>
- </div>
- ) : (
- <button
- onClick={() => setShowAddForm(true)}
- className="w-full p-3 rounded-xl border-2 border-dashed border-indigo-200 text-indigo-700 hover:border-indigo-400 hover:bg-indigo-50 transition-all flex items-center justify-center gap-2"
- >
- <Plus className="w-4 h-4" />
- 직업 추가
- </button>
- )}
- </div>
- )}
-
- {!isAdmin && (
- <p className="mt-5 text-xs text-slate-500">
- 새로 고른 직업은 <b>선생님이 확인한 뒤</b> 붙어요. 체크를 풀면 어떤 직업이든 바로 그만둘 수 있어요.
- {" "}다시 하고 싶으면 새로 신청해서 승인을 받아야 해요.
- </p>
- )}
-
- {confirmResign && resignIds.length > 0 && (
- <div
- role="alertdialog"
- aria-label="직업 그만두기 확인"
- className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
- >
- <p className="font-semibold">
- {resignIds.map(titleOf).join(" · ")} — 정말 그만둘까요?
- </p>
- <p className="mt-1 text-xs text-rose-700">
- 그만두면 그 직업의 권한과 주급이 바로 사라져요. 다시 맡으려면 신청하고 선생님 승인을 받아야 해요.
- </p>
- <div className="mt-3 flex justify-end gap-2">
- <ActionButton variant="secondary" size="sm" onClick={() => setConfirmResign(false)}>
- 돌아가기
- </ActionButton>
- <ActionButton variant="danger" size="sm" onClick={handleSubmit}>
- 그만두기
- </ActionButton>
- </div>
- </div>
- )}
-
- <div className="flex justify-end gap-3 mt-6">
- <ActionButton variant="secondary" onClick={onCancel}>
- 취소
- </ActionButton>
- <ActionButton
- variant="primary"
- onClick={handleSubmit}
- >
- {!isAdmin ? "저장 / 신청하기" : "선택 완료"}
- </ActionButton>
- </div>
- </div>
- );
-}
-
 function Dashboard({ adminTabMode }) {
   usePageCss(pageCss);
  const {
@@ -769,6 +380,8 @@ function Dashboard({ adminTabMode }) {
  );
 
  const [isHandlingTask, setIsHandlingTask] = useState(false);
+ const [walletFlash, setWalletFlash] = useState(0); // 할일을 낸 순간에만 오른다 — 잔액 카드가 한 번 반짝인다
+ const [approvalRefresh, setApprovalRefresh] = useState(0);
 
  const [classCouponGoal, setClassCouponGoal] = useState(1000);
  const [couponValue, setCouponValue] = useState(1000);
@@ -2055,6 +1668,7 @@ function Dashboard({ adminTabMode }) {
  : `task_${taskId}_${Date.now()}`,
  });
  if (result.data.success) {
+ setWalletFlash((n) => n + 1);
  const serverReward = result.data.rewardAmount;
  // 관리자 자동승인인 경우 보상도 낙관적 업데이트(서버가 굴린 금액 기준)
  if (result.data.autoApproved && typeof serverReward === "number") {
@@ -2360,6 +1974,7 @@ function Dashboard({ adminTabMode }) {
 
  // 데이터 강제 로드
  loadTasksData(true);
+ setApprovalRefresh((n) => n + 1);
  }, [loadTasksData, userDoc?.classCode, setupPolling]);
 
  const handleManualTaskReset = useCallback(async () => {
@@ -2474,25 +2089,15 @@ function Dashboard({ adminTabMode }) {
  );
  }
 
- // 닉네임 우선 표시 (닉네임 -> 이름 -> displayName -> "사용자")
- const userNickname =
- userDoc?.name || userDoc?.nickname || user?.displayName || "사용자";
-
  return (
  <div className="min-h-full w-full">
  {/* 페이지 헤더 - 컴팩트 버전 (관리자 탭 모드가 아닐 때만 표시) */}
- {!adminTabMode && (
- <section className={`flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3 ${viewMode === "list" && !adminModalOpen ? "hero-band rounded-2xl px-5 py-4" : ""}`}>
- <div className="flex items-center gap-2">
- <div className="leading-tight">
- <h2 className="text-xl md:text-2xl font-bold">
- 오늘의 할일
+ {/* 학생의 첫 화면은 제목 줄 대신 잔액 카드로 시작한다 */}
+ {!adminTabMode && (isAdmin?.() || viewMode !== "list") && (
+ <section className={`flex flex-wrap items-center justify-between gap-2 mb-3 ${viewMode === "list" && !adminModalOpen ? "hero-band rounded-2xl px-4 py-2.5" : ""}`}>
+ <h2 className="m-0 text-xl font-bold">
+ {viewMode === "selectJob" ? "직업 고르기" : "오늘의 할일"}
  </h2>
- <p className="text-sm opacity-95">
- {userNickname}님, 오늘도 화이팅!
- </p>
- </div>
- </div>
  {isAdmin?.() && viewMode === "list" && !adminModalOpen && (
  <div className="flex flex-wrap items-center gap-1.5">
  {/* 학급 전체에 영향을 주는 단추는 «관리»를 눌러야 나온다 — 새로고침 옆의 «할일 리셋»을 잘못 누를 수 있었다 */}
@@ -2528,26 +2133,28 @@ function Dashboard({ adminTabMode }) {
 
  {viewMode === "list" && !adminModalOpen && !adminTabMode && (
  <>
- {/* 🧭 교사 = 시작 도우미 · 💡 학생 = 오늘의 제안 (둘 다 읽기 0) */}
- {isAdmin?.() && <TeacherQuickActions />}
- {isAdmin?.() ? (
+ {!isAdmin?.() && (
+ <>
+ <BalanceCard cash={userDoc?.cash} coupons={userDoc?.coupons} jobTitle={jobsToShow[0]?.title || ""} flashKey={walletFlash} />
+ <TodayTasks
+ jobs={jobsToShow}
+ commonTasks={commonTasksWithUserProgress}
+ jobGuide={needsJobGuide ? <JobStartGuide pendingTitles={guidePendingTitles} onPick={handleSelectJobClick} /> : null}
+ onPickJob={handleSelectJobClick}
+ onRequestApproval={handleTaskApprovalRequest}
+ />
+ <DailyBonus userId={user?.uid} userDoc={userDoc} onReward={refreshUserDocument} />
+ <StudentShortcuts />
+ </>
+ )}
+ {isAdmin?.() && (
+ <>
+ <TeacherApprovals classCode={userDoc?.classCode} refreshKey={approvalRefresh} />
  <TeacherStartGuide
  classCode={userDoc?.classCode}
  studentCount={(allClassMembers || []).filter((m) => !m.isAdmin && !m.isSuperAdmin).length}
  jobCount={jobs.length}
  />
- ) : (
- <>
- <TodayTip userId={user?.uid} userDoc={userDoc} />
- <EconQuizCard userId={user?.uid} rawStats={userDoc?.econQuiz} classCode={userDoc?.classCode} onReward={refreshUserDocument} />
- </>
- )}
- {/* 받는 것은 학생 화면에서 맨 위에 한 번만 — 카드마다 적으면 시끄럽고 폰에서 카드가 길어진다 */}
- {!isAdmin?.() && (
- <p data-testid="task-reward-hint" className="m-0 mb-2 break-keep px-1 text-sm font-medium text-slate-700">
- {TASK_REWARD_HINT} <span className="whitespace-nowrap">· {TASK_CONFIRM_HINT}</span>
- </p>
- )}
  {/* 나의 직업 할일 섹션 */}
  <div className="glass-card rounded-2xl overflow-hidden mb-4">
  {/* 나의 직업 할일 헤더 - 색상 배경 */}
@@ -2592,9 +2199,6 @@ function Dashboard({ adminTabMode }) {
  ))
  ) : (
  <div className="col-span-full">
- {needsJobGuide ? (
- <JobStartGuide pendingTitles={guidePendingTitles} onPick={handleSelectJobClick} />
- ) : (
  <EmptyState
  icon={Briefcase}
  title="표시할 직업이 없습니다"
@@ -2609,7 +2213,6 @@ function Dashboard({ adminTabMode }) {
  </ActionButton>
  }
  />
- )}
  </div>
  )}
  </div>
@@ -2654,9 +2257,12 @@ function Dashboard({ adminTabMode }) {
  </div>
  </>
  )}
+ {isAdmin?.() && <TeacherQuickActions />}
+ </>
+ )}
 
  {viewMode === "selectJob" && (
- <SelectMultipleJobsView
+ <JobPicker
  availableJobs={jobs}
  currentSelectedJobIds={currentSelectedJobIdsFromUserDoc}
  onConfirmSelection={handleConfirmJobSelection}

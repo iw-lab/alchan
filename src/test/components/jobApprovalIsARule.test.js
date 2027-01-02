@@ -24,7 +24,8 @@ const read = (rel) => readFileSync(resolve(process.cwd(), rel), "utf8");
 const codeOnly = (s) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-const DASH = codeOnly(read("src/pages/dashboard/Dashboard.js"));
+// 직업 고르기 화면은 2027-01 에 JobPicker 로 옮겼다 — 규칙은 두 파일을 함께 본다.
+const DASH = codeOnly(read("src/pages/dashboard/Dashboard.js") + read("src/components/JobPicker.js"));
 const ADMIN = codeOnly(read("src/components/modals/AdminSettingsModal.js"));
 const FN = codeOnly(read("functions/index.js"));
 
@@ -41,14 +42,15 @@ describe("학생 화면에서 '임명' 구분이 사라졌다", () => {
       "approvalRequired",
     );
     // 학생은 언제나 '신청'이다.
-    expect(DASH).toContain('{!isAdmin ? "저장 / 신청하기" : "선택 완료"}');
+    expect(DASH).toMatch(/submitLabel = isAdmin \? "선택 완료" : newCount > 0 \? `\$\{newCount\}개 신청하기`/);
   });
 
   it("⭐ 학생은 어떤 직업이든 스스로 그만둘 수 있다 (2026-11-14 사용자 결정)", () => {
     // 전에는 임명된 권력직이 «선생님만 해제»로 잠겨 있었다. 이제 체크를 풀 수 있고,
     // 대신 한 번 더 묻고(확인 상자) 그만둘 직업 id 를 **이름을 대어** 서버에 보낸다.
     expect(DASH, "잠금 배지가 되살아났다").not.toContain("선생님만 해제");
-    expect(DASH).toContain("const disabled = capReached;");
+    expect(DASH).toMatch(/const full = !isAdmin && !on && pickedCount >= maxJobs;/); // 막는 까닭은 «개수가 찼다» 하나뿐
+    expect(DASH).toContain("disabled={full}");
     expect(DASH).toContain("정말 그만둘까요?");
     expect(DASH).toContain("resignAppointedJobIds:");
   });

@@ -53,7 +53,7 @@ const JobList = memo(function JobList({
             />
           ))
         ) : (
-          <p className="m-0 py-3 text-center text-sm text-slate-600">아직 할일이 없어요.</p>
+          <p className="m-0 py-3 text-center text-sm text-slate-600">{job.allDone ? "이 직업의 할일을 다 끝냈어요." : "아직 할일이 없어요."}</p>
         )}
         {isAdmin && (
           // 인자는 여기서 붙인다(부모는 안정된 handleAddTaskClick 을 그대로 넘긴다).

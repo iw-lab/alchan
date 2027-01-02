@@ -23,6 +23,7 @@ import { httpsCallable } from "firebase/functions";
 import { CheckCircle, XCircle, Clock, Filter, CheckSquare, Square } from "lucide-react";
 import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
+import { processApprovals } from "../../utils/bulkTaskApproval";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { Link } from "react-router-dom";
 
@@ -251,19 +252,8 @@ const AdminApprovalPanel = () => {
       if (!(await confirmDialog(`선택한 ${selectedIds.size}건을 일괄 ${label}하시겠습니까?`, { confirmText: `${label}하기` }))) return;
 
       setBulkProcessing(true);
-      let success = 0;
-      let fail = 0;
-
-      for (const id of selectedIds) {
-        try {
-          const result = await processTaskApproval({ approvalId: id, action });
-          if (result.data.success) success++;
-          else fail++;
-        } catch (error) {
-          logger.error(`[AdminApprovalPanel] 일괄 ${label} 실패 (${id}):`, error);
-          fail++;
-        }
-      }
+      const { doneIds, failed: fail } = await processApprovals(selectedIds, action, processTaskApproval);
+      const success = doneIds.length;
 
       setSelectedIds(new Set());
       setBulkProcessing(false);
