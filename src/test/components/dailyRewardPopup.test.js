@@ -88,6 +88,6 @@ describe("출석 보상 팝업", () => {
   it("레이아웃이 닫기 신호를 실제로 받는다", () => {
     const src = readFileSync("src/components/AlchanLayout.js", "utf8");
     const tag = src.slice(src.indexOf("<DailyRewardBanner"), src.indexOf("/>", src.indexOf("<DailyRewardBanner")));
-    expect(tag).toMatch(/onHide=\{\(\) => setShowDailyRewardPopup\(false\)\}/);
+    expect(tag).toMatch(/onHide=\{\(\) => closePopup\("daily"\)\}/);
   });
 });

@@ -49,7 +49,7 @@ import { useAutoDepositMature } from "../hooks/useAutoDepositMature";
 import { useBackClose } from "../hooks/useBackClose";
 import { AlchanLoadingScreen } from "./ui/Skeleton";
 import { isCompactViewport } from "../utils/viewport";
-import { WifiOff } from "lucide-react";
+import { WifiOff, ReceiptText, Home, CalendarCheck, Smartphone } from "lucide-react";
 // DailyReward 는 getStreakInfo 때문에 어차피 이 청크에 정적으로 들어온다 — lazy 로 감싸도 쪼개지지 않았다(빌드 경고)
 import { getStreakInfo, DailyRewardBanner } from "./DailyReward";
 import EconomicEventBanner from "./EconomicEventBanner";
@@ -57,20 +57,21 @@ import AutoPriceNotice from "./AutoPriceNotice";
 import PolicyChangeNotice from "./PolicyChangeNotice";
 import { loadRealNames } from "../services/realNames";
 import KkamjiDueBanner from "./KkamjiDueBanner";
+import NoticeStrip, { NoticeLine } from "./NoticeStrip";
+import WelcomeNotice from "./WelcomePopup";
+import RentNotice, { RentInboxBanner, shouldShowRentNotice } from "./RentNotice";
+import { usePopupQueue } from "../hooks/usePopupQueue";
 import { EconomicEventProvider } from "../hooks/useActiveEconomicEvent";
-const EconomicEventPopup = lazyWithRetry(() => import("./EconomicEventPopup"));
 const VoteReminderBanner = lazyWithRetry(() =>
   import("./VoteReminderBanner"),
 );
 const FinancialRestrictionBanner = lazyWithRetry(() =>
   import("./FinancialRestrictionBanner"),
 );
-const WelcomePopup = lazyWithRetry(() => import("./WelcomePopup"));
 const HelpButton = lazyWithRetry(() => import("./HelpButton"));
 const IOSInstallPrompt = lazyWithRetry(() => import("./IOSInstallPrompt"));
 const NicknameSetupPopup = lazyWithRetry(() => import("./NicknameSetupPopup"));
 const WeeklyTaxSummaryPopup = lazyWithRetry(() => import("./WeeklyTaxSummaryPopup"));
-const RentNotice = lazyWithRetry(() => import("./RentNotice"));
 import globalCacheService from "../services/globalCacheService";
 
 // 🔥 핵심 페이지 - Dashboard도 lazy로 전환
@@ -179,6 +180,14 @@ const CouponTransfer = lazyWithRetry(
 const CouponGoalPage = lazyWithRetry(
   () => import("../pages/coupon/CouponGoalPage"),
 );
+
+// 저절로 뜨지 않고 알림 줄에서 기다리는 창 — 누르면 열린다(hooks/usePopupQueue.js)
+const WAITING_POPUP_LINES = {
+  tax: { icon: ReceiptText, tone: "amber", text: "이번 주에 낸 세금을 볼 수 있어요.", label: "세금 보기" },
+  rent: { icon: Home, tone: "amber", text: "월세 소식이 왔어요.", label: "월세 보기" },
+  daily: { icon: CalendarCheck, tone: "green", text: "오늘 출석 보상을 아직 안 받았어요.", label: "받으러 가기" },
+  install: { icon: Smartphone, tone: "sky", text: "알찬을 홈 화면에 두면 더 빨리 열 수 있어요.", label: "설치 방법 보기" },
+};
 
 // 전체 화면이 필요한 페이지 경로 (자동으로 사이드바 접기)
 const FULLSCREEN_PAGES = [
@@ -324,14 +333,22 @@ export default function AlchanLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(isCompactViewport);
-  // 📱 폰에서는 홈이 아닌 화면의 알림 띠를 한 줄(«알림 보기»)로 접는다 — 띠 3~4개가 화면 절반을 덮어 본문이 안 보였다.
-  //    누르면 그 화면에서만 펼쳐지고, 다른 화면으로 가면 다시 접힌다. 접는 일은 CSS(640px 이하)가 한다.
-  const [bannerOpenPath, setBannerOpenPath] = useState(null);
-  const bannerFolded =
-    location.pathname !== "/dashboard/tasks" && bannerOpenPath !== location.pathname;
-  const [showDailyRewardPopup, setShowDailyRewardPopup] = useState(false);
   // 아래 게이트 체크가 읽은 출석 정보. 배너에 넘겨 같은 문서를 두 번 읽지 않는다.
   const [dailyStreakInfo, setDailyStreakInfo] = useState(null);
+
+  const [dailyClaimed, setDailyClaimed] = useState(false);
+  const [installReady, setInstallReady] = useState(false);
+
+  // 🪟 저절로 뜨는 창은 한 번에 하나, 한 번 접속에 둘까지 — 나머지는 알림 줄(hooks/usePopupQueue.js)
+  const isStudent = !!userDoc?.uid && !userDoc.isAdmin && !userDoc.isSuperAdmin && !userDoc.isTeacher;
+  const taxSummary = isStudent ? userDoc.pendingTaxSummary : null;
+  const { active: activePopup, waiting: waitingPopups, open: openPopup, close: closePopup } = usePopupQueue(userDoc?.uid, {
+    nickname: isStudent && !userDoc.hasSetNickname,
+    tax: Array.isArray(taxSummary?.items) && (taxSummary.weekKey || true),
+    rent: isStudent && shouldShowRentNotice(userDoc) && userDoc.rentNotice.at,
+    daily: isStudent && dailyStreakInfo?.canClaim === true,
+    install: installReady,
+  });
 
   const isOnline = useOnlineStatus();
 
@@ -349,9 +366,6 @@ export default function AlchanLayout() {
         // 결과를 보관해 아래 DailyRewardBanner 에 넘긴다 — 넘기지 않으면 배너가
         // **같은 dailyStreak 문서를 한 번 더** 읽는다(팝업이 뜨는 경우가 정확히 그 경우다).
         setDailyStreakInfo(streakInfo);
-        if (streakInfo.canClaim) {
-          setTimeout(() => setShowDailyRewardPopup(true), 500);
-        }
       });
       return () => { cancelled = true; };
     }
@@ -369,10 +383,13 @@ export default function AlchanLayout() {
     (rewardAmount) => {
       if (!userDoc?.uid || !rewardAmount) return;
       globalCacheService.invalidate(`user_${userDoc.uid}`);
-      setTimeout(() => setShowDailyRewardPopup(false), 3000);
+      setDailyClaimed(true);
+      setTimeout(() => closePopup("daily"), 3000);
     },
-    [userDoc?.uid],
+    [userDoc?.uid, closePopup],
   );
+  // ✕·배경으로 닫으면 아직 안 받은 것이므로 알림 줄에 남긴다. 받은 뒤에 닫으면 끝난 일이다.
+  const dismissDailyReward = useCallback(() => closePopup("daily", dailyClaimed), [closePopup, dailyClaimed]);
 
 
   // 🔥 페이지 이동 시 스크롤 최상단으로 이동
@@ -547,10 +564,7 @@ export default function AlchanLayout() {
 
           {/* 알림 배너 5종 — 본문과 같은 폭에서 멈춘다(index.css .app-banner) */}
           {!isImmersiveMusicRoom && (
-            <div
-              className={`app-banner${bannerFolded ? " app-banner--folded" : ""}`}
-              data-opened={bannerOpenPath === location.pathname ? "1" : undefined}
-            >
+            <NoticeStrip>
               {/* 📥 깜지벌금 — 낼 깜지가 남은 학생에게, 다 낼 때까지 */}
               <KkamjiDueBanner />
               {/* 경제 이벤트 */}
@@ -565,19 +579,15 @@ export default function AlchanLayout() {
                 {/* 💸 재정 제한 상태 안내 (순자산 마이너스 / 미상환 대출) */}
                 <FinancialRestrictionBanner />
               </Suspense>
-            </div>
+              {/* 🏠 받을 월세 */}
+              <RentInboxBanner userDoc={userDoc} />
+              {waitingPopups.map((id) => (
+                <NoticeLine key={id} testId={`waiting-${id}`} {...WAITING_POPUP_LINES[id]} onClick={() => openPopup(id)} />
+              ))}
+              {/* 👋 사용법 — 저절로 뜨던 환영 창을 여기서 연다 */}
+              <WelcomeNotice />
+            </NoticeStrip>
           )}
-          {!isImmersiveMusicRoom && bannerFolded && (
-            <button
-              type="button"
-              className="app-banner-toggle"
-              data-testid="banner-unfold"
-              onClick={() => setBannerOpenPath(location.pathname)}
-            >
-              🔔 알림 보기
-            </button>
-          )}
-
           {/* 콘텐츠 영역 - 🔥 Suspense로 lazy loading 지원 */}
           {/* flex-1: main이 flex-col일 때 남은 수직 공간을 차지 → 푸터가 바닥에 고정 */}
           <div
@@ -1010,7 +1020,7 @@ export default function AlchanLayout() {
         )}
 
         {/* PWA 설치 프롬프트 */}
-        <PWAInstallPrompt />
+        <PWAInstallPrompt active={activePopup === "install"} onReady={setInstallReady} onClosed={() => closePopup("install")} />
 
         {/* 오프라인 알림 */}
         {!isOnline && (
@@ -1021,46 +1031,32 @@ export default function AlchanLayout() {
         )}
 
         {/* 🎓 첫 로그인 닉네임 설정 팝업 (학생 전용) */}
-        <Suspense fallback={null}>
-          <NicknameSetupPopup />
-        </Suspense>
-
-        {/* 첫 접속 안내 팝업 */}
-        <WelcomePopup />
-
-        {/* 🔥 경제 이벤트 팝업 (학생/모든 유저) */}
-        <Suspense fallback={null}>
-          <EconomicEventPopup />
-        </Suspense>
-
-        {/* 📱 iOS 홈화면 설치 안내 */}
-        <Suspense fallback={null}>
-          <IOSInstallPrompt />
-        </Suspense>
-
-        {/* 📊 주간 세금 안내 팝업 (학생 전용, pendingTaxSummary가 있을 때만) */}
-        {userDoc?.uid &&
-          !userDoc?.isAdmin &&
-          !userDoc?.isSuperAdmin &&
-          !userDoc?.isTeacher &&
-          userDoc?.pendingTaxSummary && (
-            <Suspense fallback={null}>
-              <WeeklyTaxSummaryPopup userDoc={userDoc} userId={userDoc.uid} />
-            </Suspense>
-          )}
-
-        {/* 🏠 월세 알림 — 세금 안내·출석 보상을 닫은 다음에 뜬다(겹치지 않게) */}
-        {userDoc?.uid && !userDoc?.isAdmin && !userDoc?.isSuperAdmin && !userDoc?.isTeacher && userDoc?.rentNotice && !userDoc?.pendingTaxSummary && !showDailyRewardPopup && (
+        {activePopup === "nickname" && (
           <Suspense fallback={null}>
-            <RentNotice userDoc={userDoc} userId={userDoc.uid} />
+            <NicknameSetupPopup />
           </Suspense>
         )}
 
+        {/* 📱 iOS 홈화면 설치 안내 */}
+        <Suspense fallback={null}>
+          <IOSInstallPrompt active={activePopup === "install"} onReady={setInstallReady} onClosed={() => closePopup("install")} />
+        </Suspense>
+
+        {/* 📊 주간 세금 안내 팝업 (학생 전용, pendingTaxSummary가 있을 때만) */}
+        {activePopup === "tax" && (
+          <Suspense fallback={null}>
+            <WeeklyTaxSummaryPopup userDoc={userDoc} userId={userDoc.uid} onClosed={() => closePopup("tax")} />
+          </Suspense>
+        )}
+
+        {/* 🏠 월세 알림 */}
+        {activePopup === "rent" && <RentNotice userDoc={userDoc} userId={userDoc.uid} onClosed={() => closePopup("rent")} />}
+
         {/* 🎁 출석 보상 팝업 모달 */}
-        {showDailyRewardPopup && userDoc?.uid && (
+        {activePopup === "daily" && (
           <div
             className="fixed inset-0 flex items-center justify-center p-5 bg-slate-900/30 z-[9999] animate-fadeIn"
-            onClick={() => setShowDailyRewardPopup(false)}
+            onClick={dismissDailyReward}
           >
             <div
               className="w-full max-w-[400px] animate-slideUp"
@@ -1068,8 +1064,9 @@ export default function AlchanLayout() {
             >
               <div className="text-right mb-2">
                 <button
-                  onClick={() => setShowDailyRewardPopup(false)}
-                  className="w-8 h-8 rounded-full border-none cursor-pointer text-lg text-slate-800 flex items-center justify-center ml-auto bg-white/20"
+                  onClick={dismissDailyReward}
+                  aria-label="출석 보상 닫기"
+                  className="h-11 w-11 rounded-full border-none cursor-pointer text-lg text-slate-800 flex items-center justify-center ml-auto bg-white"
                 >
                   ✕
                 </button>
@@ -1077,10 +1074,10 @@ export default function AlchanLayout() {
               <DailyRewardBanner
                 userId={userDoc.uid}
                 onClaim={handleDailyRewardClaim}
-                onHide={() => setShowDailyRewardPopup(false)}
+                onHide={() => closePopup("daily")}
                 prefetchedStreakInfo={dailyStreakInfo}
               />
-              <div className="text-center mt-3 text-[13px] text-slate-800">
+              <div className="mx-auto mt-3 w-fit rounded-full bg-white px-3 py-1 text-center text-[13px] text-slate-800">
                 배경을 터치하면 닫힙니다
               </div>
             </div>

@@ -2,7 +2,7 @@
 // 활성 경제 이벤트를 모든 사용자에게 표시하는 배너 컴포넌트
 // 🔥 [최적화] onSnapshot 제거 → 공유 훅(useActiveEconomicEvent) 사용으로 리스너 1개 절감
 import { getCurrencyUnit } from "../utils/numberFormatter";
-import React, { useState, useEffect } from "react";
+import React, { lazy, Suspense, useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useActiveEconomicEvent } from "../hooks/useActiveEconomicEvent";
 import {
@@ -17,6 +17,8 @@ import {
   Store,
   Ticket,
 } from "lucide-react";
+
+const EconomicEventPopup = lazy(() => import("./EconomicEventPopup"));
 
 const EVENT_ICONS = {
   REAL_ESTATE_PRICE_CHANGE: Home,
@@ -37,6 +39,7 @@ export default function EconomicEventBanner() {
 
   const [activeEvent, setActiveEvent] = useState(null);
   const [dismissed, setDismissed] = useState(false);
+  const [showDetail, setShowDetail] = useState(false);
 
   useEffect(() => {
     if (!activeEventData || !classCode) {
@@ -116,6 +119,7 @@ export default function EconomicEventBanner() {
   });
 
   return (
+    <>
     <div
       className={`relative flex items-start gap-3 px-4 py-3 rounded-xl mx-1 mb-2 ${
         isPositive
@@ -167,6 +171,15 @@ export default function EconomicEventBanner() {
         )}
       </div>
 
+      <button
+        type="button"
+        data-testid="economic-event-detail"
+        onClick={() => setShowDetail(true)}
+        className="relative z-10 shrink-0 self-center min-h-[44px] whitespace-nowrap rounded-xl bg-white px-3 text-sm font-bold text-slate-900 border border-slate-200"
+      >
+        자세히
+      </button>
+
       {/* 닫기 버튼 */}
       <button
         onClick={() => {
@@ -181,5 +194,11 @@ export default function EconomicEventBanner() {
         <X className="w-5 h-5" />
       </button>
     </div>
+    {showDetail && (
+      <Suspense fallback={null}>
+        <EconomicEventPopup activeEvent={activeEvent} onClose={() => setShowDetail(false)} />
+      </Suspense>
+    )}
+    </>
   );
 }

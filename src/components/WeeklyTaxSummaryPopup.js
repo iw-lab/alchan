@@ -11,7 +11,7 @@ import { logger } from "../utils/logger";
 const formatPct = (rate) => `${(rate * 100).toFixed(2)}%`;
 const formatWon = (n) => `${Number(n || 0).toLocaleString()}${getCurrencyUnit()}`;
 
-export default function WeeklyTaxSummaryPopup({ userDoc, userId }) {
+export default function WeeklyTaxSummaryPopup({ userDoc, userId, onClosed }) {
   const [closing, setClosing] = useState(false);
   const summary = userDoc?.pendingTaxSummary;
 
@@ -28,6 +28,7 @@ export default function WeeklyTaxSummaryPopup({ userDoc, userId }) {
     } catch (err) {
       logger.error("[WeeklyTaxSummary] dismiss 실패:", err);
     }
+    onClosed?.(); // 저장이 실패해도 창은 닫는다 — 안 닫으면 «확인 중…»에 갇힌다
   };
 
   const totalAmount = Number(summary.total) || 0;

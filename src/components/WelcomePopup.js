@@ -1,8 +1,10 @@
 // src/components/WelcomePopup.js
 // 첫 접속 시 사용법 안내 팝업
 
-import React, { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import React, { useState } from "react";
+import { createPortal } from "react-dom";
+import { BookOpen, X } from "lucide-react";
+import { NoticeLine } from "./NoticeStrip";
 import { WELCOME_GUIDE } from "../utils/helpContent";
 
 const STORAGE_KEY_NEVER = "alchan_welcome_never_show";
@@ -29,57 +31,10 @@ function shouldShowPopup() {
   }
 }
 
-// 다른 고z-index 모달(출석보상·경제이벤트·법안·닉네임 설정 등) 여부 감지
-function hasOtherFullscreenModal() {
-  try {
-    const all = document.querySelectorAll('[style*="position: fixed"], .fixed');
-    for (const el of all) {
-      if (el.dataset?.welcomePopup === "true") continue;
-      const cs = window.getComputedStyle(el);
-      if (cs.position !== "fixed") continue;
-      if (cs.display === "none" || cs.visibility === "hidden") continue;
-      const bg = cs.backgroundColor || "";
-      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-      if (!m) continue;
-      const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
-      if (alpha < 0.3) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width >= window.innerWidth * 0.9 && rect.height >= window.innerHeight * 0.9) {
-        return true;
-      }
-    }
-  } catch {}
-  return false;
-}
-
-export default function WelcomePopup() {
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    if (!shouldShowPopup()) return;
-    let cancelled = false;
-    let intervalId = null;
-    const initialTimer = setTimeout(() => {
-      if (cancelled) return;
-      if (!hasOtherFullscreenModal()) {
-        setIsVisible(true);
-        return;
-      }
-      // 다른 모달이 열려 있으면 닫힐 때까지 대기
-      intervalId = setInterval(() => {
-        if (cancelled) return;
-        if (!hasOtherFullscreenModal()) {
-          clearInterval(intervalId);
-          setIsVisible(true);
-        }
-      }, 500);
-    }, 800);
-    return () => {
-      cancelled = true;
-      clearTimeout(initialTimer);
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, []);
+// 저절로 뜨지 않는다(2027-01) — 알림 줄에 한 칸으로 기다리다가 누르면 열린다.
+export default function WelcomeNotice() {
+  const [isVisible, setIsVisible] = useState(shouldShowPopup);
+  const [isOpen, setIsOpen] = useState(false);
 
   if (!isVisible) return null;
 
@@ -98,9 +53,11 @@ export default function WelcomePopup() {
     setIsVisible(false);
   };
 
-  return (
+  const popup = (
     <div
       data-welcome-popup="true"
+      role="dialog"
+      aria-label={WELCOME_GUIDE.title}
       style={{
         position: "fixed",
         inset: 0,
@@ -138,6 +95,7 @@ export default function WelcomePopup() {
         >
           <button
             onClick={handleCloseToday}
+            aria-label="사용법 닫기"
             style={{
               position: "absolute",
               right: 16,
@@ -271,5 +229,21 @@ export default function WelcomePopup() {
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <NoticeLine
+        testId="welcome-notice"
+        icon={BookOpen}
+        tone="violet"
+        text="알찬이 처음이라면 사용법을 먼저 보세요."
+        label="사용법 보기"
+        onClick={() => setIsOpen(true)}
+        onClose={handleCloseToday}
+        closeLabel="사용법 알림 오늘은 닫기"
+      />
+      {isOpen && createPortal(popup, document.body)}
+    </>
   );
 }

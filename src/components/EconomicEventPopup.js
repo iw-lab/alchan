@@ -1,11 +1,8 @@
 // src/components/EconomicEventPopup.js
-// 경제 이벤트 발생 시 학생에게 팝업으로 알려주는 모달
-// 🔥 [최적화] onSnapshot 제거 → 공유 훅(useActiveEconomicEvent) 사용으로 리스너 1개 절감
+// 경제 이벤트 자세히 보기 창
 import { getCurrencyUnit } from "../utils/numberFormatter";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import ReactDOM from "react-dom";
-import { useAuth } from "../contexts/AuthContext";
-import { useActiveEconomicEvent } from "../hooks/useActiveEconomicEvent";
 import { X, TrendingUp, TrendingDown, Zap } from "lucide-react";
 
 // 재난 보험이 대신 낸 돈이 있으면 한 마디 덧붙인다(보험 든 학생 전체 합).
@@ -95,45 +92,18 @@ const EVENT_DETAILS = {
   },
 };
 
-export default function EconomicEventPopup() {
-  const { userDoc } = useAuth();
-  const classCode = userDoc?.classCode;
-  const activeEventData = useActiveEconomicEvent();
-
-  const [activeEvent, setActiveEvent] = useState(null);
+// 저절로 뜨지 않는다(2027-01) — 알림 줄의 경제 이벤트 칸에서 «자세히»를 누르면 열린다.
+export default function EconomicEventPopup({ activeEvent, onClose }) {
   const [visible, setVisible] = useState(false);
-  const lastEventIdRef = useRef(null);
 
   useEffect(() => {
-    if (!activeEventData || !classCode) {
-      setActiveEvent(null);
-      return;
-    }
-
-    // 이미 확인한 이벤트인지 확인 (localStorage)
-    const eventId = activeEventData.triggeredAt?.toMillis?.() || activeEventData.event?.id || "";
-    const seenKey = `evePopup_${classCode}_${eventId}`;
-
-    if (localStorage.getItem(seenKey)) return;
-
-    // 새 이벤트
-    if (lastEventIdRef.current !== eventId) {
-      lastEventIdRef.current = eventId;
-      setActiveEvent({ ...activeEventData, _seenKey: seenKey });
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => setVisible(true));
-      });
-    }
-  }, [activeEventData, classCode]);
+    const id = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const handleClose = () => {
-    if (activeEvent?._seenKey) {
-      localStorage.setItem(activeEvent._seenKey, "1");
-    }
     setVisible(false);
-    setTimeout(() => {
-      setActiveEvent(null);
-    }, 300);
+    setTimeout(() => onClose?.(), 300);
   };
 
   if (!activeEvent) return null;

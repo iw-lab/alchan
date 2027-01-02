@@ -50,24 +50,45 @@ main > .app-banner.app-banner > :not(.app-notice) + .app-notice { margin-top: 8p
 @media (min-width: 1024px) {
   main > .app-banner { width: 100%; max-width: 1440px; margin-inline: auto; }
 }
-/* 홈이 아닌 화면에서는(기기 상관없이) 알림을 접고 «알림 보기» 한 줄만 둔다(알림이 없으면 그 줄도 없다) */
-main > .app-banner-toggle { display: none; }
+/* 🔔 알림은 모든 화면·모든 폭에서 «알림 N개» 한 줄로 접는다(components/NoticeStrip.js). 누르면 펼쳐진다.
+   꼭 할 일(role=alert — 깜지벌금·재정 제한)이 있으면 접힌 줄이 빨간 테두리와 «꼭 확인»으로 알린다. */
 main > .app-banner.app-banner--folded { display: none; }
-main > .app-banner--folded:not(:empty) + .app-banner-toggle {
-  display: flex; align-items: center; justify-content: center; align-self: flex-end;
-  min-height: 36px; margin: 8px var(--page-gutter) -4px; padding: 0 14px; border-radius: 10px;
-  border: 1px solid var(--border-primary); background: #fff; color: #334155; font-weight: 600; font-size: 0.875rem;
+main > .app-banner-toggle {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  margin: 8px var(--page-gutter) 0; padding: 0 14px; border-radius: var(--ux-round-btn);
+  border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; font-size: 0.875rem;
 }
-/* 꼭 해야 할 일(role=alert — 깜지벌금·재정 제한)은 접지 않는다. 폰은 자리가 없어 접고 헤더의 빨간 숫자가 대신한다 */
-@media (min-width: 641px) {
-  main > .app-banner.app-banner--folded { display: flex; }
-  main > .app-banner.app-banner--folded > :not([role="alert"]) { display: none; }
-  main > .app-banner.app-banner--folded > .app-notice[role="alert"] { margin-top: 12px; border-top-width: 1px; border-radius: 14px; }
-  main > .app-banner--folded:not(:has(> :not([role="alert"]))) + .app-banner-toggle.app-banner-toggle { display: none; }
+main > .app-banner-toggle.app-banner-toggle--must { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.app-banner-must { border-radius: 999px; background: #b91c1c; color: #fff; padding: 2px 10px; font-size: 0.75rem; line-height: 1.4; }
+@media (min-width: 1024px) {
+  main > .app-banner-toggle { width: calc(100% - 2 * var(--page-gutter)); max-width: calc(1440px - 2 * var(--page-gutter)); margin-inline: auto; }
 }
-@media (min-width: 1440px) {
-  main > .app-banner--folded:not(:empty) + .app-banner-toggle { margin-right: max(var(--page-gutter), calc((100% - 1440px) / 2 + var(--page-gutter))); }
-}
+/* ✅ 할일 한 칸(TaskItem)·직업 묶음(JobList) — 이름이 먼저 자리를 차지하고, 단추는 오른쪽 좁은 칸에 선다 */
+.task-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@media (min-width: 769px) { .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.task-row { display: flex; align-items: stretch; gap: 4px; min-width: 0; border: 1px solid var(--border-primary); border-radius: 12px; background: #fff; }
+.task-row + .task-row { margin-top: 0; }
+.task-row__main { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 1 1 0; min-width: 0; padding: 10px 12px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+.task-row__main:hover:not(:disabled) { background: #f8fafc; }
+.task-row__main:disabled { cursor: default; }
+.task-row__top { display: flex; align-items: flex-start; gap: 8px; }
+.task-row__label { flex: 1 1 0; min-width: 0; font-size: 1rem; line-height: 1.4; font-weight: 600; color: var(--text-primary); word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.task-row__turns { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 0.875rem; line-height: 1.4; font-weight: 700; }
+.task-row__gain { font-size: 0.875rem; line-height: 1.4; font-weight: 500; color: #475569; word-break: keep-all; }
+.task-row__gain--tag { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; padding: 0 8px; border-radius: 999px; background: #fffbeb; color: #92400e; font-weight: 700; }
+.task-row__side { display: flex; align-items: center; flex-shrink: 0; padding-right: 4px; }
+.task-row__tool { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: none; color: #475569; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.task-row__tool:hover { background: #f1f5f9; }
+.task-row__tool--danger { color: #b91c1c; }
+.task-row--done { background: #f8fafc; }
+.task-row--done .task-row__label, .task-row--done .task-row__gain { color: #64748b; }
+.task-row--done .task-row__turns { background: #dcfce7; color: #166534; }
+.job-block { min-width: 0; border: 1px solid #c7d2fe; border-radius: 16px; background: #fff; overflow: hidden; }
+.job-block__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 0 14px; background: #4338ca; color: #fff; }
+.job-block__top .job-block__label { margin: 0; min-width: 0; color: #fff; font-size: 1rem; font-weight: 700; word-break: keep-all; }
+.job-block__tool { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: none; color: #fff; font-size: 0.875rem; cursor: pointer; }
+.job-block__tasks { display: grid; gap: 8px; padding: 8px; }
+.job-block__add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; border: 1px dashed #a5b4fc; border-radius: 12px; background: #eef2ff; color: #3730a3; font-size: 0.875rem; cursor: pointer; }
 /* 화면 제목은 어디서나 같은 크기 — 화면마다 18·24·29px 로 제각각이었다 */
 main .assembly-title.assembly-title, main .page-title.page-title, main .market-header.market-header h1,
 main h1.court-header.court-header, main h1.police-header.police-header { font-size: 1.375rem; font-weight: 700; color: var(--text-primary); }

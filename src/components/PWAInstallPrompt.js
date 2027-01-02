@@ -5,7 +5,8 @@ import React, { useState, useEffect } from "react";
 import { X, Download, Smartphone, Share, Plus } from "lucide-react";
 
 import { logger } from "../utils/logger";
-export default function PWAInstallPrompt() {
+// active = 창 대기줄에서 차례가 왔나(hooks/usePopupQueue.js) · onReady = 띄울 준비가 됐나
+export default function PWAInstallPrompt({ active = true, onReady, onClosed }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -53,6 +54,10 @@ export default function PWAInstallPrompt() {
     };
   }, []);
 
+  useEffect(() => {
+    if (showPrompt) onReady?.(true);
+  }, [showPrompt, onReady]);
+
   const handleInstall = async () => {
     if (!deferredPrompt) return;
 
@@ -67,14 +72,16 @@ export default function PWAInstallPrompt() {
 
     setDeferredPrompt(null);
     setShowPrompt(false);
+    onClosed?.();
   };
 
   const handleDismiss = () => {
     setShowPrompt(false);
     localStorage.setItem("pwa-install-dismissed", Date.now().toString());
+    onClosed?.();
   };
 
-  if (isInstalled || !showPrompt) return null;
+  if (isInstalled || !showPrompt || !active) return null;
 
   return (
     <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-50 animate-slide-up">

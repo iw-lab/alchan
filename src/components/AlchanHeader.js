@@ -431,11 +431,11 @@ const AlchanHeader = memo(
 
             <button
               onClick={() => navigate("/my-profile")}
-              aria-label={`내 레벨 ${levelInfo?.level || 1}`}
+              aria-label={`내 레벨 ${levelInfo?.level ?? 0}`}
               className="h-11 px-2 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold bg-violet-100 text-violet-900"
             >
               <span aria-hidden="true">{levelInfo?.icon || "🌟"}</span>
-              Lv.{levelInfo?.level || 1}
+              Lv.{levelInfo?.level ?? 0}
               {bestAchievement && <span aria-hidden="true">{bestAchievement.icon}</span>}
             </button>
             {helpButton}
@@ -484,12 +484,12 @@ const AlchanHeader = memo(
             {/* 레벨 & 업적 */}
             <button
               onClick={() => navigate("/my-profile")}
-              aria-label={`내 레벨 ${levelInfo?.level || 1} ${levelInfo?.title || ""}`}
+              aria-label={`내 레벨 ${levelInfo?.level ?? 0} ${levelInfo?.title || ""}`}
               className="flex items-center gap-2 px-3 h-11 rounded-xl cursor-pointer bg-violet-100 hover:bg-violet-200 shrink-0"
             >
               <span aria-hidden="true" className="text-base">{levelInfo?.icon || "🌟"}</span>
               <span className="text-left leading-tight whitespace-nowrap">
-                <span className="block text-[13px] font-bold text-violet-900">Lv.{levelInfo?.level || 1}</span>
+                <span className="block text-[13px] font-bold text-violet-900">Lv.{levelInfo?.level ?? 0}</span>
                 <span className="hidden xl:block text-xs font-semibold text-slate-700">{levelInfo?.title || "새싹"}</span>
               </span>
               {bestAchievement && <span aria-hidden="true">{bestAchievement.icon}</span>}
@@ -542,7 +542,7 @@ const AlchanHeader = memo(
                     >
                       <User size={18} className="text-indigo-400" />내 프로필
                       <span className="ml-auto text-xs text-indigo-400">
-                        Lv.{levelInfo?.level || 0}
+                        Lv.{levelInfo?.level ?? 0}
                       </span>
                     </button>
 

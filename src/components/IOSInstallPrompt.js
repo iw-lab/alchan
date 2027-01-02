@@ -20,7 +20,7 @@ const isSafari = () => {
 
 const isAndroidApp = () => window.navigator.userAgent.includes("AlchanApp");
 
-export default function IOSInstallPrompt() {
+export default function IOSInstallPrompt({ active = true, onReady, onClosed }) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -41,12 +41,17 @@ export default function IOSInstallPrompt() {
     return () => clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (show) onReady?.(true);
+  }, [show, onReady]);
+
   const handleDismiss = () => {
     localStorage.setItem("ios_install_dismissed", Date.now().toString());
     setShow(false);
+    onClosed?.();
   };
 
-  if (!show) return null;
+  if (!show || !active) return null;
 
   return (
     <div
