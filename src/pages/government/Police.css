@@ -47,13 +47,6 @@
   margin-bottom: 16px;
 }
 
-.police-header {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0;
-}
-
 .header-info {
   display: flex;
   align-items: center;
@@ -78,35 +71,6 @@
 }
 
 /* 관리 설정 버튼 (헤더 오른쪽) */
-.admin-settings-button {
-  padding: 8px 16px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  border-radius: var(--border-radius-md);
-  cursor: pointer;
-  border: 1px solid var(--medium-gray);
-  color: var(--primary-color);
-  background-color: var(--bg-input);
-  transition: all 0.2s ease-in-out;
-  box-shadow: var(--box-shadow-sm);
-}
-
-.admin-settings-button:hover {
-  background-color: rgba(99, 102, 241, 0.2);
-  border-color: var(--primary-color);
-  color: #1e293b;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
-  transform: translateY(-1px);
-}
-
-.admin-settings-button.active {
-  background-color: #eef2ff;
-  border-color: var(--primary-color);
-  color: #1e293b;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
-}
-
 /* --- 탭 버튼 영역 --- */
 .police-tabs,
 .tabs-container {
@@ -1147,10 +1111,6 @@
 }
 
 @media (max-width: 480px) {
-  .police-header {
-    font-size: 1rem;
-  }
-
   .police-tab-button {
     padding: 10px 15px;
     font-size: 0.9rem;

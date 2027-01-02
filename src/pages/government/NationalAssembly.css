@@ -7,14 +7,7 @@
 
 .assembly-header {
   margin-bottom: 16px;
-  padding: 8px 4px 12px;
-}
-
-.assembly-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0 0 12px 0;
+  padding: 0 4px 12px;
 }
 
 .assembly-tabs {
@@ -65,7 +58,8 @@
 }
 
 .vote-reminder-icon {
-  font-size: 1.5rem;
+  display: inline-flex;
+  color: #b45309;
   flex-shrink: 0;
 }
 
@@ -143,12 +137,19 @@
 }
 
 .section-title {
-  font-size: 1.6rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
   color: #1e293b;
-  margin-bottom: 20px;
-  padding-bottom: 10px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
   border-bottom: 1px solid #e0e7ff;
-  font-family: 'Orbitron', sans-serif;
+}
+
+.section-title svg {
+  color: #4f46e5;
+  flex-shrink: 0;
 }
 
 .empty-state {
@@ -646,10 +647,12 @@
 }
 
 .modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   color: #1e293b;
-  font-family: 'Orbitron', sans-serif;
   /* light theme - no text shadow */
 }
 

@@ -28,6 +28,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { hasAppointedJobTitle, TAX_CHIEF_TITLES } from "../../utils/jobPermissions";
 import { logger } from '../../utils/logger';
 import { toast } from "../../utils/toast";
+import { PageHeader } from "../../components/PageWrapper";
+import { LayoutDashboard, Coins, ClipboardList, LineChart, Landmark } from "lucide-react";
 import { confirmDialog } from "../../utils/confirmDialog";
 
 const formatDate = (timestamp) => {
@@ -407,28 +409,23 @@ const NationalTaxService = ({ classCode }) => {
   ];
 
   const tabs = [
-    { id: "overview", label: "개요", icon: "📊" },
-    { id: "revenue", label: "세수 현황", icon: "💰" },
-    { id: "policy", label: "세금 정책", icon: "📋" },
-    { id: "analytics", label: "분석", icon: "📈" },
+    { id: "overview", label: "개요", icon: LayoutDashboard },
+    { id: "revenue", label: "세수 현황", icon: Coins },
+    { id: "policy", label: "세금 정책", icon: ClipboardList },
+    { id: "analytics", label: "분석", icon: LineChart },
   ];
 
   return (
     <div className="space-y-4">
-      {/* 헤더 - 컴팩트 */}
-      <div className="flex items-center justify-between px-1">
-        <h1 className="text-lg font-bold text-slate-800">
-          🏛️ {classCode} 학급 국세청
-        </h1>
-        {!isAdminUser && isTaxOfficer && (
-          <span
-            className="px-3 py-1 rounded-full text-xs font-bold"
-            style={{ background: 'rgba(163, 230, 53, 0.15)', border: '1px solid rgba(163, 230, 53, 0.4)', color: '#4d7c0f', fontFamily: 'Rajdhani, sans-serif', letterSpacing: '0.5px' }}
-          >
+      {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(nationalTax). 국세청장 표시는 제목 옆 이름표로. */}
+      <PageHeader
+        menuId="nationalTax"
+        badge={!isAdminUser && isTaxOfficer ? (
+          <span className="inline-flex min-h-[28px] items-center rounded-full border border-lime-300 bg-lime-50 px-3 text-sm font-bold text-lime-800">
             🎖️ 국세청장
           </span>
-        )}
-      </div>
+        ) : null}
+      />
 
       {/* 탭 네비게이션 - 세련된 네온 스타일 */}
       <div className="flex gap-2 p-1 rounded-xl" style={{ background: 'rgba(240, 245, 255, 0.6)', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
@@ -436,7 +433,7 @@ const NationalTaxService = ({ classCode }) => {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-bold text-sm transition-all duration-300"
+            className="flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-4 rounded-lg font-bold text-sm whitespace-nowrap transition-all duration-300"
             style={activeTab === tab.id
               ? {
                   background: 'rgba(99, 102, 241, 0.2)',
@@ -456,7 +453,7 @@ const NationalTaxService = ({ classCode }) => {
                 }
             }
           >
-            <span className="text-base">{tab.icon}</span>
+            <tab.icon size={18} aria-hidden="true" className="shrink-0" />
             <span>{tab.label}</span>
           </button>
         ))}
@@ -507,7 +504,7 @@ const NationalTaxService = ({ classCode }) => {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-bold mb-1" style={{ color: '#4d7c0f', fontFamily: 'Rajdhani, sans-serif', letterSpacing: '1px' }}>
-                      🏦 이번 주 세금 징수
+                      <Landmark size={16} aria-hidden="true" className="inline-block align-[-3px] mr-1" />이번 주 세금 징수
                     </h3>
                     <p className="text-xs" style={{ color: '#475569' }}>
                       순자산세(순자산 있는 모든 학생) + 부동산 보유세를 금요일 자동 징수와 동일하게 걷습니다.
@@ -557,7 +554,7 @@ const NationalTaxService = ({ classCode }) => {
         <div className="rounded-xl p-6" style={{ background: 'rgba(240, 249, 255, 0.8)', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-bold" style={{ color: '#6366f1', fontFamily: 'Rajdhani, sans-serif', letterSpacing: '1px' }}>
-              💰 세수 현황 분석
+              <Coins size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />세수 현황 분석
             </h3>
             <div className="text-right">
               <p className="text-xs" style={{ color: '#475569' }}>세수 총합</p>
@@ -606,7 +603,7 @@ const NationalTaxService = ({ classCode }) => {
         <div className="space-y-5">
           <div className="rounded-xl p-6" style={{ background: 'rgba(240, 249, 255, 0.8)', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
             <h3 className="text-lg font-bold mb-5" style={{ color: '#6366f1', fontFamily: 'Rajdhani, sans-serif', letterSpacing: '1px' }}>
-              📋 현행 세금 정책 ({classCode})
+              <ClipboardList size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />현행 세금 정책 ({classCode})
             </h3>
 
             {!canEditPolicy && (
@@ -713,7 +710,7 @@ const NationalTaxService = ({ classCode }) => {
       {activeTab === "analytics" && (
         <div className="rounded-xl p-6" style={{ background: 'rgba(240, 249, 255, 0.8)', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
           <h3 className="text-lg font-bold mb-5" style={{ color: '#6366f1', fontFamily: 'Rajdhani, sans-serif', letterSpacing: '1px' }}>
-            📈 세수 분석 ({classCode})
+            <LineChart size={18} aria-hidden="true" className="inline-block align-[-3px] mr-1" />세수 분석 ({classCode})
           </h3>
 
           {/* 세수 비율 시각화 */}

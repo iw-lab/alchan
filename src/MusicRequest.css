@@ -145,14 +145,6 @@
     width: 100%;
 }
 
-.music-request-container h2 {
-    color: #1e293b;
-    font-size: 1.5rem;
-    margin-bottom: 1.5rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #e0e7ff;
-}
-
 .music-request-container h3 {
     color: #1e293b;
     font-size: 1.1rem;
@@ -363,6 +355,9 @@
 }
 
 .delete-room-btn-small {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: rgba(239, 68, 68, 0.15);
     color: #dc2626;
     border: 1px solid rgba(239, 68, 68, 0.3);

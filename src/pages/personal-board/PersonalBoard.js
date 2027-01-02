@@ -34,6 +34,8 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { compareByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
 import StudentNo from "../../components/ui/StudentNo";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import { Globe, Lock } from "lucide-react";
 
 // ── 디자인 헬퍼 ─────────────────────────
 const AVATAR_COLORS = ["#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#f43f5e", "#14b8a6", "#3b82f6", "#a855f7"];
@@ -108,16 +110,20 @@ const BTN_SOFT = { background: "#eef2ff", color: "#4338ca", border: "1px solid #
 const VisBadge = ({ v }) => (
   <span
     style={{
-      fontSize: "0.72rem",
+      fontSize: "0.75rem",
       fontWeight: 800,
       padding: "3px 9px",
       borderRadius: 999,
       background: v === "class" ? "#dcfce7" : "#eef2ff",
       color: v === "class" ? "#15803d" : "#4338ca",
       whiteSpace: "nowrap",
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 4,
     }}
   >
-    {v === "class" ? "🌐 학급공개" : "🔒 비공개"}
+    {v === "class" ? <Globe size={13} aria-hidden="true" /> : <Lock size={13} aria-hidden="true" />}
+    {v === "class" ? "학급공개" : "비공개"}
   </span>
 );
 
@@ -492,15 +498,8 @@ const PersonalBoard = () => {
   const canComment = !!viewBoard && (isTeacher || isOwnerOfView || viewBoard.visibility === "class");
 
   // ── 헤더 배너 ─────────────────────────
-  const Header = ({ subtitle }) => (
-    <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 16, padding: "14px 18px", color: "#0f172a", marginBottom: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ fontSize: "1.6rem" }}>🧱</span>
-        <span style={{ fontSize: "1.35rem", fontWeight: 800 }}>담벼락</span>
-      </div>
-      <div style={{ fontSize: "0.88rem", opacity: 0.92, marginTop: 4 }}>{subtitle}</div>
-    </div>
-  );
+  // 제목 줄 한 벌(2-2) — 이름·아이콘·색은 옆 메뉴(personalBoard)에서 온다. 안내 글은 PC 에서 제목 옆에.
+  const Header = ({ subtitle }) => <PageHeader menuId="personalBoard" subtitle={subtitle} />;
 
   const EmptyBox = ({ emoji, title, desc }) => (
     <div style={{ ...CARD, borderStyle: "dashed", borderColor: "#dbe0ea", textAlign: "center", padding: "40px 20px", boxShadow: "none" }}>
@@ -525,7 +524,7 @@ const PersonalBoard = () => {
             style={{ ...WRITE_BOX, border: "1px solid #e2e8f0" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-            <span style={{ fontSize: "0.72rem", color: "#64748b" }}>{newPost.length}/2000</span>
+            <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{newPost.length}/2000</span>
             <button
               onClick={handleSubmitPost}
               disabled={submitting || !newPost.trim()}
@@ -550,7 +549,7 @@ const PersonalBoard = () => {
                 <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.92rem" }}>
                   {post.isTeacher ? "선생님" : nowName(post.authorId)}
                 </div>
-                <div style={{ color: "#64748b", fontSize: "0.74rem" }}>
+                <div style={{ color: "#64748b", fontSize: "0.75rem" }}>
                   {tsToStr(post.createdAt)}
                   {post.editedAt && <span style={{ marginLeft: 6 }}>(수정됨)</span>}
                 </div>
@@ -608,7 +607,7 @@ const PersonalBoard = () => {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: "0.78rem", color: c.isTeacher ? "#b45309" : "#475569" }}>
                       {c.isTeacher ? "선생님" : nowName(c.authorId)}
-                      <span style={{ color: "#64748b", fontWeight: 400, marginLeft: 6, fontSize: "0.72rem" }}>{tsToStr(c.createdAt)}</span>
+                      <span style={{ color: "#64748b", fontWeight: 400, marginLeft: 6, fontSize: "0.75rem" }}>{tsToStr(c.createdAt)}</span>
                     </div>
                     <div style={{ fontSize: "0.88rem", color: "#334155", whiteSpace: "pre-wrap", marginTop: 1 }}>{linkify(c.content)}</div>
                   </div>
@@ -663,7 +662,7 @@ const PersonalBoard = () => {
                       <Avatar name={nowName(b.ownerId)} size={38} />
                       <span style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.98rem" }}>{plainStudentName(boardOwner(b))}</span>
                       {unread && (
-                        <span style={{ marginLeft: "auto", background: "#ef4444", color: "#fff", fontSize: "0.72rem", fontWeight: 800, padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap" }}>새 글</span>
+                        <span style={{ marginLeft: "auto", background: "#ef4444", color: "#fff", fontSize: "0.75rem", fontWeight: 800, padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap" }}>새 글</span>
                       )}
                     </button>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

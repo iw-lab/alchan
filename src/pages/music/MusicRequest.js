@@ -21,6 +21,8 @@ import { confirmDialog } from "../../utils/confirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { splitRooms, toMillis } from "./roomAge";
+import { PageHeader } from "../../components/PageWrapper";
+import { Trash2 } from "lucide-react";
 
 const MusicRequest = ({ user }) => {
   usePageCss(pageCss);
@@ -199,8 +201,9 @@ const MusicRequest = ({ user }) => {
             deleteRoom(room.id, room.name);
           }}
           title="방 삭제"
+          aria-label={`«${room.name}» 방 삭제`}
         >
-          🗑️
+          <Trash2 size={18} aria-hidden="true" />
         </button>
       )}
     </li>
@@ -216,7 +219,8 @@ const MusicRequest = ({ user }) => {
 
   return (
     <div className="music-request-container">
-      <h2>음악 신청방</h2>
+      {/* 제목 줄 한 벌(2-2) — 이름·아이콘·색은 옆 메뉴(musicRequest). 들어간 방(MusicRoom)은 몰입 화면이라 그대로 */}
+      <PageHeader menuId="musicRequest" />
 
       {/* 관리자만 방 만들기 섹션 표시 */}
       {isAdmin && (

@@ -7,8 +7,11 @@
 //  ⑥ 60일 넘게 조용한 게시판 = «요즘 조용해요» · 선생님만 «60일 동안 글이 없는 게시판 N개 · 숨기기 정하기»
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, configure } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+
+// 컴퓨터가 바쁠 때 첫 그리기가 1초를 넘겨 findBy 가 가끔 빨갛던 것 — 기다리는 한도만 늘린다(확인 내용은 그대로)
+configure({ asyncUtilTimeout: 5000 });
 
 const store = new Map();
 const NOW = new Date("2027-01-02T09:00:00+09:00").getTime();
@@ -142,8 +145,9 @@ describe("학습 게시판 — 글 카드", () => {
     expect(c.getByText("3일 전")).toBeTruthy();
     expect(c.getByText("어린 왕자를 읽고")).toBeTruthy();
     expect(c.getByText(/길들인다는 것은/)).toBeTruthy();
-    expect(c.getByText("💬 2")).toBeTruthy();
-    expect(c.getByText("👍 4")).toBeTruthy();
+    // 수는 선 아이콘(2-6) 옆 숫자 — 화면 읽기 프로그램에는 «댓글 2개»·«좋아요 4개»
+    expect(c.getByLabelText("댓글 2개").textContent).toBe("2");
+    expect(c.getByLabelText("좋아요 4개").textContent).toBe("4");
     expect(screen.queryByText("옛날에 굳은 이름")).toBeNull(); // 굳은 글자는 안 보인다
     expect(container.querySelector("table")).toBeNull(); // 1-7: 어긋날 표 자체가 없다
   });
@@ -227,6 +231,28 @@ describe("학습 게시판 — 글 카드", () => {
     fireEvent.change(screen.getByPlaceholderText("내용을 입력하세요"), { target: { value: "오늘 읽은 책이 정말 재미있었어요" } });
     fireEvent.click(screen.getByRole("button", { name: "게시하기" }));
     expect(await screen.findByText("조금만 더 써 주세요(10자부터)")).toBeTruthy();
+  });
+});
+
+describe("학습 게시판 — 제목 줄(2-2)·선 아이콘(2-6)", () => {
+  it("제목 줄은 메뉴 이름 «학습 게시판» 하나 · 선생님 «관리자 열기» 는 제목 줄 단추", async () => {
+    asTeacher();
+    mount();
+    await screen.findAllByTestId("lb-post");
+    const head = screen.getByTestId("page-head");
+    expect(within(head).getByRole("heading", { level: 1 }).textContent).toBe("학습 게시판");
+    const toggle = within(head).getByRole("button", { name: "관리자 열기" });
+    fireEvent.click(toggle);
+    expect(within(head).getByRole("button", { name: "관리자 닫기" })).toBeTruthy();
+  });
+
+  it("학생에겐 제목 줄 단추가 없고, 단추·수 표시에 이모지가 없다", async () => {
+    asStudent();
+    const { container } = mount();
+    await screen.findAllByTestId("lb-post");
+    expect(within(screen.getByTestId("page-head")).queryAllByRole("button")).toHaveLength(0);
+    const buttonsText = [...container.querySelectorAll("button")].map((b) => b.textContent).join(" ");
+    for (const emoji of ["💬", "👍", "👎", "🔒", "📂", "💾", "✏", "🗑"]) expect(buttonsText).not.toContain(emoji);
   });
 });
 

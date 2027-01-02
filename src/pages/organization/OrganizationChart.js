@@ -25,6 +25,8 @@ import { formatLawFine } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import { Settings, AlertTriangle } from "lucide-react";
 import { promptDialog } from "../../utils/promptDialog";
 import { isVetoDiscarded, vetoDeadlineOf } from "../../utils/vetoDeadline";
 // 재의결 필요 찬성수 기본값 — 국회 화면(NationalAssembly)의 기본값(25명 × 2/3)과 같다.
@@ -282,29 +284,25 @@ const OrganizationChart = ({ classCode }) => {
 
   return (
     <div className="org-chart-container">
-      <div className="org-header">
-        {/* 사이드바 메뉴명("대통령실")과 페이지 제목이 달라 다른 페이지로 오해하기 쉬웠다(2026-07-25 리뷰 C8). */}
-        <h1 className="org-title">대통령실</h1>
-        <div className="admin-controls">
-          {canManage && (
-            <div className="admin-indicator">
-              {isAdminUser ? "관리자" : "대통령"} 권한 활성화
-            </div>
-          )}
-
-          {isAdminUser && (
-            <button
-              className="settings-button"
-              onClick={() => {
-                setNewVetoOverride(vetoOverrideRequired);
-                setShowSettingsModal(true);
-              }}
-            >
-              설정
-            </button>
-          )}
-        </div>
-      </div>
+      {/* 사이드바 메뉴명("대통령실")과 페이지 제목이 달라 다른 페이지로 오해하기 쉬웠다(2026-07-25 리뷰 C8).
+          → 제목 줄 한 벌(2-2): 이름은 옆 메뉴(organizationChart)에서 그대로 온다. 권한 표시는 아래 대통령실 칸 하나로. */}
+      <PageHeader
+        menuId="organizationChart"
+        actions={
+          isAdminUser
+            ? [
+                {
+                  label: "설정",
+                  icon: Settings,
+                  onClick: () => {
+                    setNewVetoOverride(vetoOverrideRequired);
+                    setShowSettingsModal(true);
+                  },
+                },
+              ]
+            : []
+        }
+      />
 
       {fetchError && (
         <div
@@ -318,7 +316,8 @@ const OrganizationChart = ({ classCode }) => {
             fontSize: 14,
           }}
         >
-          ⚠️ 데이터 로드 오류: {fetchError}
+          <AlertTriangle size={16} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 4 }} />
+          데이터 로드 오류: {fetchError}
           <br />
           <small>이 메시지를 선생님께 그대로 보여주세요.</small>
         </div>
@@ -326,7 +325,6 @@ const OrganizationChart = ({ classCode }) => {
 
       <div className="president-section">
         <div className="president-office">
-          <h2>대통령실</h2>
           {/* 🔴 2026-08-30: 여기는 **세 가지 상태**다. 전에는 두 가지로 그려서,
               권한이 없는 학생에게 "권한 확인 중..."이 **영원히** 떠 있었다.
               끝난 판정을 진행 중이라고 말하면 학생은 기다리다 새로고침을 반복한다

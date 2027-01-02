@@ -36,6 +36,8 @@ import { formatLawFine } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import { Megaphone, ScrollText, Landmark, Trash2, Lock, PenLine, Pencil } from "lucide-react";
 import { isVetoDiscarded, vetoDeadlineOf } from "../../utils/vetoDeadline";
 // 과반 = 절반 «초과»(rules naStatusOk 와 같은 기준) — 투표 판정과 화면 안내가 같은 수를 쓴다.
 const majorityOf = (totalStudents) => Math.floor(totalStudents / 2) + 1;
@@ -920,8 +922,9 @@ const NationalAssembly = () => {
 
   return (
     <div className="national-assembly-container">
+      {/* 제목 줄 한 벌(2-2) — 이름·아이콘·색은 옆 메뉴(nationalAssembly). 탭은 그 아래 그대로 */}
+      <PageHeader menuId="nationalAssembly" />
       <div className="assembly-header">
-        <h1 className="assembly-title">국회 의사당</h1>
         <div className="assembly-tabs">
           <button
             className={`assembly-tab ${
@@ -961,7 +964,7 @@ const NationalAssembly = () => {
       {/* 투표 미참여 법안 알림 배너 */}
       {unvotedPendingLaws.length > 0 && !isAdmin() && (
         <div className="vote-reminder-banner">
-          <span className="vote-reminder-icon">📢</span>
+          <span className="vote-reminder-icon"><Megaphone size={24} aria-hidden="true" /></span>
           <div className="vote-reminder-content">
             <strong>투표 참여 안내</strong>
             <span>아직 투표하지 않은 심의중 법안이 <strong>{unvotedPendingLaws.length}건</strong> 있습니다. 찬반 투표에 참여해주세요!</span>
@@ -1111,7 +1114,7 @@ const NationalAssembly = () => {
 
         {activeTab === "approved" && (
           <div className="approved-laws-container">
-            <h2 className="section-title">📜 우리반 법안 목록</h2>
+            <h2 className="section-title"><ScrollText size={20} aria-hidden="true" /> 우리반 법안 목록</h2>
             {approvedLaws.length === 0 ? (
               <div className="empty-state">아직 가결된 법안이 없습니다.</div>
             ) : (
@@ -1177,7 +1180,7 @@ const NationalAssembly = () => {
 
         {activeTab === "vetoed" && (
           <div className="vetoed-laws-container">
-            <h2 className="section-title">🏛️ 재의결 진행 중인 법안</h2>
+            <h2 className="section-title"><Landmark size={20} aria-hidden="true" /> 재의결 진행 중인 법안</h2>
             {vetoedLaws.length === 0 ? (
               <div className="empty-state">재의결 중인 법안이 없습니다.</div>
             ) : (
@@ -1257,7 +1260,7 @@ const NationalAssembly = () => {
             )}
             {discardedLaws.length > 0 && (
               <>
-                <h2 className="section-title">🗑️ 폐기된 법안 (재의결 기한 만료)</h2>
+                <h2 className="section-title"><Trash2 size={20} aria-hidden="true" /> 폐기된 법안 (재의결 기한 만료)</h2>
                 <div className="law-list discarded-laws">
                   {discardedLaws.map((law) => (
                     <div key={law.id} className="law-card discarded">
@@ -1292,7 +1295,7 @@ const NationalAssembly = () => {
 
         {activeTab === "admin" && isAdmin() && (
           <div className="admin-container">
-            <h2 className="section-title">🔒 관리자 설정</h2>
+            <h2 className="section-title"><Lock size={20} aria-hidden="true" /> 관리자 설정</h2>
             <div className="admin-content">
               <div className="admin-setting-card">
                 <div className="setting-header">
@@ -1514,7 +1517,7 @@ const NationalAssembly = () => {
         >
           <div className="modal-container" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2 className="modal-title">✍️ 새 법안 제안</h2>
+              <h2 className="modal-title"><PenLine size={20} aria-hidden="true" /> 새 법안 제안</h2>
             </div>
             <div className="modal-content">
               <div className="form-group">
@@ -1602,7 +1605,7 @@ const NationalAssembly = () => {
         >
           <div className="modal-container" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2 className="modal-title">✏️ 법안 수정</h2>
+              <h2 className="modal-title"><Pencil size={20} aria-hidden="true" /> 법안 수정</h2>
             </div>
             <div className="modal-content">
               <div className="form-group">

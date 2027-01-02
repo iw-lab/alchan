@@ -31,23 +31,6 @@
 }
 
 /* --- 헤더 영역 - 컴팩트 --- */
-.court-header-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-  padding: 8px 4px 12px;
-}
-
-.court-header {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
 /* --- 관리자 설정 탭 버튼 스타일 --- */
 
 /* --- 탭 스타일 --- */
@@ -775,19 +758,6 @@
 
 /* --- 모바일 반응형 스타일 (768px 이하) --- */
 @media (max-width: 768px) {
-  .court-header-container {
-    flex-direction: column;
-    align-items: flex-start;
-    border-bottom-width: 1px;
-    padding-bottom: 10px;
-    margin-bottom: 15px;
-  }
-
-  .court-header {
-    font-size: 1rem;
-    margin-bottom: 8px;
-  }
-
   .court-tabs {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;

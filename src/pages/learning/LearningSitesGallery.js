@@ -16,6 +16,7 @@ import { useMenuLocks } from "../../contexts/MenuLocksContext";
 import { getLearningAppItems, loadLearningAppItems, LEARNING_APPS_CHANGED } from "../../services/learningAppRegistry";
 import { launchLearningApp } from "../../services/appLaunch";
 import { galleryInfoFor } from "../../config/learningGallery";
+import { PageHeader } from "../../components/PageWrapper";
 
 function Thumb({ app, info }) {
   const [broken, setBroken] = useState(false);
@@ -89,8 +90,9 @@ export default function LearningSitesGallery() {
 
   return (
     <div className="max-w-5xl mx-auto px-3 md:px-6 py-4 md:py-6">
-      <h1 className="text-xl font-extrabold" style={{ color: "var(--text-primary)" }}>학습 사이트</h1>
-      <p className="text-xs mt-1 mb-5" style={{ color: "var(--text-muted)" }}>카드를 누르면 새 탭에서 열려요</p>
+      {/* 제목 줄 한 벌(2-2) — 이름·아이콘·색은 옆 메뉴(learningSitesCategory) */}
+      <PageHeader menuId="learningSitesCategory" />
+      <p className="text-sm mb-5" style={{ color: "var(--text-secondary)" }}>카드를 누르면 새 탭에서 열려요</p>
       {visible.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
           {visible.map((a) => <AppCard key={a.id} app={a} onOpen={onOpen} />)}

@@ -41,6 +41,8 @@ import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import { Settings } from "lucide-react";
 // --- Helper Components ---
 
 // EditComplaintModal: 고소장 수정 모달
@@ -1552,10 +1554,16 @@ const PoliceStation = () => {
  reasonsLoading))) && (
  <div className="loading-overlay-transparent">데이터 동기화 중...</div>
  )}
+ {/* 제목 줄 한 벌(2-2) — 이름·아이콘·색은 옆 메뉴(policeStation). 관리 설정은 제목 줄 단추로 */}
+ <PageHeader
+ menuId="policeStation"
+ actions={
+ hasPoliceAdminRights
+ ? [{ label: "관리 설정", icon: Settings, pressed: activeTab === "admin", onClick: () => handleTabChange("admin") }]
+ : []
+ }
+ />
  <div className="police-header-container">
- <h1 className="police-header">
- 경찰서
- </h1>
  <div className="header-info">
  {currentUser && (
  <span className="welcome-message">
@@ -1566,17 +1574,6 @@ const PoliceStation = () => {
  <span className="treasury-balance">
  현재 국고 잔액: {(treasuryBalance || 0).toLocaleString()}{getCurrencyUnit()}
  </span>
- {hasPoliceAdminRights && (
- <button
- onClick={() => handleTabChange("admin")}
- className={`admin-settings-button ${
- activeTab === "admin" ? "active" : ""
- }`}
- title="관리 설정 열기"
- >
- 관리 설정
- </button>
- )}
  </div>
  </div>
 

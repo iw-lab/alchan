@@ -38,6 +38,8 @@ import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { getNetAssetsDetail } from "../../utils/netAssets";
 import { currentNickname } from "../../utils/displayName";
+import { PageHeader } from "../../components/PageWrapper";
+import { Scale } from "lucide-react";
 // 실시간 리스너가 변경분을 자동 반영하므로 기존 refetch 호출부는 no-op으로 호환 유지
 const noopRefetch = () => {};
 
@@ -1408,12 +1410,11 @@ const Court = () => {
 
  return (
  <div className="court-container">
- <div className="court-header-container">
- <h1 className="court-header">
- 법원 시스템{hasJudgePrivileges && " - 판사 권한"}
- {hasAdminPrivileges && " 🔨"}
- </h1>
- </div>
+ {/* 제목 줄 한 벌(2-2) — 이름·아이콘·색은 옆 메뉴(court). 판사 권한은 제목 옆 이름표로 */}
+ <PageHeader
+ menuId="court"
+ badge={hasJudgePrivileges ? <span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-800">판사 권한</span> : null}
+ />
 
  <div className="court-tabs">
  <div className="main-tabs">
@@ -1439,7 +1440,10 @@ const Court = () => {
  className={`court-tab-button ${activeTab === "trial-room" ? "active" : ""}`}
  onClick={() => setActiveTab("trial-room")}
  >
- 재판방 ⚖️
+ <span style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+ <Scale size={16} aria-hidden="true" />
+ 재판방
+ </span>
  </button>
  <button
  className={`court-tab-button bankruptcy-tab-button ${activeTab === "bankruptcy" ? "active" : ""}`}

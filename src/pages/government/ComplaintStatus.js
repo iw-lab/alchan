@@ -1,6 +1,7 @@
 // src/ComplaintStatus.js (가이드 - 실제 코드는 다를 수 있음)
 import React from "react";
 import { currentNickname } from "../../utils/displayName";
+import { ThumbsUp, ThumbsDown } from "lucide-react";
 
 // 필요한 props들을 받습니다 (complaints, users, isAdmin, currentUserId, onVote, onStartTrial, onOpenJudgment 등)
 const ComplaintStatus = ({
@@ -102,8 +103,9 @@ const ComplaintStatus = ({
                       onClick={() => onVote(complaint.id, "like")}
                       disabled={!currentUserId}
                       title="좋아요"
+                      aria-label={`좋아요 ${likedByCount}`}
                     >
-                      👍 <span className="vote-count">{likedByCount}</span>
+                      <ThumbsUp size={16} aria-hidden="true" style={{ verticalAlign: "-3px" }} /> <span className="vote-count">{likedByCount}</span>
                     </button>
                     <button
                       className={`vote-button dislike-button ${
@@ -112,8 +114,9 @@ const ComplaintStatus = ({
                       onClick={() => onVote(complaint.id, "dislike")}
                       disabled={!currentUserId}
                       title="싫어요"
+                      aria-label={`싫어요 ${dislikedByCount}`}
                     >
-                      👎 <span className="vote-count">{dislikedByCount}</span>
+                      <ThumbsDown size={16} aria-hidden="true" style={{ verticalAlign: "-3px" }} /> <span className="vote-count">{dislikedByCount}</span>
                     </button>
                   </div>
                 )}

@@ -57,6 +57,20 @@ import {
   quietBoardsNotice,
   NEW_BOARD_GUIDE,
 } from "./boardCard";
+import { PageHeader } from "../../components/PageWrapper";
+import {
+  Settings,
+  Lock,
+  FolderOpen,
+  Paperclip,
+  MessageCircle,
+  ThumbsUp,
+  ThumbsDown,
+  Trash2,
+  Pencil,
+  Save,
+  Undo2,
+} from "lucide-react";
 
 // 붙여넣기는 교사 요청으로 다시 허용(Ctrl+V 정상 작동). 파일 드롭만 차단 유지.
 // (복사·잘라내기·우클릭 선택 차단은 아래 blockCopyProps에서 별도 유지)
@@ -1008,6 +1022,23 @@ const LearningBoard = () => {
 
   return (
     <div className="lb">
+      {/* 제목 줄 한 벌(2-2) — 제목·아이콘·색은 옆 메뉴(learningBoard)에서 온다 */}
+      <PageHeader
+        menuId="learningBoard"
+        actions={
+          currentUserIsAdmin
+            ? [
+                {
+                  label: showAdminPanel ? "관리자 닫기" : "관리자 열기",
+                  icon: Settings,
+                  pressed: showAdminPanel,
+                  onClick: () => setShowAdminPanel((p) => !p),
+                  testId: "lb-admin-toggle",
+                },
+              ]
+            : []
+        }
+      />
       {currentUserIsAdmin && quietBoardIds.size > 0 && (
         <button type="button" className="lb-quiet-notice" onClick={openHiddenManage}>
           {quietBoardsNotice(quietBoardIds.size)}
@@ -1022,7 +1053,7 @@ const LearningBoard = () => {
               className={`lb-tab ${selectedBoard?.id === board.id && !showHiddenBoardsView ? "active" : ""}`}
               onClick={() => { handleBoardSelect(board.id, false); setShowHiddenBoardsView(false); }}
             >
-              {board.isAnonymous ? "🔒 " : ""}{board.name}
+              {board.isAnonymous && <Lock className="lb-ico" aria-label="익명 게시판" />}{board.name}
               {quietBoardIds.has(board.id) && <span className="lb-quiet">{QUIET_LABEL}</span>}
             </button>
           ))}
@@ -1038,11 +1069,6 @@ const LearningBoard = () => {
             </button>
           )}
         </div>
-        {currentUserIsAdmin && (
-          <button className="lb-admin-toggle" onClick={() => setShowAdminPanel((p) => !p)}>
-            {showAdminPanel ? "관리자 닫기" : "관리자 열기"}
-          </button>
-        )}
       </div>
 
       {/* Main Content */}
@@ -1111,14 +1137,14 @@ const LearningBoard = () => {
                             <span className="lb-post-subj">
                               {post.title}
                               {Array.isArray(post.attachments) && post.attachments.length > 0 && (
-                                <span className="lb-badge" title={`첨부 ${post.attachments.length}개`}>📎</span>
+                                <span className="lb-badge" title={`첨부 ${post.attachments.length}개`}><Paperclip className="lb-ico" aria-label={`첨부 ${post.attachments.length}개`} /></span>
                               )}
                               {post.adminCouponGiven && <span className="lb-badge" title="선생님 확인">✨</span>}
                             </span>
                             {post.content && <span className="lb-post-peek">{previewText(post.content)}</span>}
                             <span className="lb-post-meta">
-                              <span className="lb-comment-num" aria-label={`댓글 ${post.commentCount || 0}개`}>💬 {post.commentCount || 0}</span>
-                              <span className="lb-like-num" aria-label={`좋아요 ${post.likes || 0}개`}>👍 {post.likes || 0}</span>
+                              <span className="lb-comment-num" aria-label={`댓글 ${post.commentCount || 0}개`}><MessageCircle className="lb-ico" aria-hidden="true" />{post.commentCount || 0}</span>
+                              <span className="lb-like-num" aria-label={`좋아요 ${post.likes || 0}개`}><ThumbsUp className="lb-ico" aria-hidden="true" />{post.likes || 0}</span>
                             </span>
                           </button>
                           {currentUserIsAdmin && (
@@ -1129,7 +1155,7 @@ const LearningBoard = () => {
                               title="게시글 삭제"
                               aria-label={`«${post.title}» 게시글 삭제`}
                             >
-                              ✕
+                              <Trash2 className="lb-ico" aria-hidden="true" />
                             </button>
                           )}
                         </li>
@@ -1210,7 +1236,7 @@ const LearningBoard = () => {
                         <ul className="lb-attach-list">
                           {editAttachments.map((a, i) => (
                             <li key={`exist-${i}`} className="lb-attach-item">
-                              <span className="lb-attach-icon">📎</span>
+                              <span className="lb-attach-icon"><Paperclip className="lb-ico" aria-hidden="true" /></span>
                               <span className="lb-attach-name" title={a.name}>{a.name}</span>
                               <span className="lb-attach-size">{formatFileSize(a.size)}</span>
                               <button type="button" className="lb-attach-remove" onClick={() => removeExistingAttachment(i)}>제거</button>
@@ -1252,8 +1278,8 @@ const LearningBoard = () => {
                 <h2 className="lb-detail-title">{selectedPost.title}</h2>
                 {(selectedPost.authorId === currentUserId || currentUserIsAdmin) && (
                   <div style={{display:'flex',gap:'6px'}}>
-                    <button className="lb-edit-post-btn" onClick={handleStartEditPost}>수정</button>
-                    <button className="lb-edit-post-btn" style={{background:'#ef4444'}} onClick={handleDeletePost}>삭제</button>
+                    <button className="lb-edit-post-btn" onClick={handleStartEditPost}><Pencil className="lb-ico" aria-hidden="true" /> 수정</button>
+                    <button className="lb-edit-post-btn" style={{background:'#dc2626',borderColor:'#dc2626',color:'#fff'}} onClick={handleDeletePost}><Trash2 className="lb-ico" aria-hidden="true" /> 삭제</button>
                   </div>
                 )}
               </div>
@@ -1277,11 +1303,11 @@ const LearningBoard = () => {
               {/* 첨부파일 (담임만 업로드, 같은 학급은 다운로드) */}
               {Array.isArray(selectedPost.attachments) && selectedPost.attachments.length > 0 && (
                 <div className="lb-attach-section">
-                  <h4 className="lb-attach-heading">📎 첨부파일 ({selectedPost.attachments.length})</h4>
+                  <h4 className="lb-attach-heading"><Paperclip className="lb-ico" aria-hidden="true" /> 첨부파일 ({selectedPost.attachments.length})</h4>
                   <ul className="lb-attach-list">
                     {selectedPost.attachments.map((a, i) => (
                       <li key={i} className="lb-attach-item lb-attach-download">
-                        <span className="lb-attach-icon">📎</span>
+                        <span className="lb-attach-icon"><Paperclip className="lb-ico" aria-hidden="true" /></span>
                         <a
                           href={a.url}
                           target="_blank"
@@ -1311,7 +1337,7 @@ const LearningBoard = () => {
                       (!currentUserIsAdmin && selectedPost.authorId === currentUserId)
                     }
                   >
-                    👍 좋아요 {selectedPost.likes || 0}
+                    <ThumbsUp className="lb-ico" aria-hidden="true" /> 좋아요 {selectedPost.likes || 0}
                   </button>
                   <button
                     className={`lb-dislike-btn ${selectedPost.dislikedBy?.includes(currentUserId) ? "active" : ""}`}
@@ -1322,7 +1348,7 @@ const LearningBoard = () => {
                       (!currentUserIsAdmin && selectedPost.authorId === currentUserId)
                     }
                   >
-                    👎 싫어요 {selectedPost.dislikes || 0}
+                    <ThumbsDown className="lb-ico" aria-hidden="true" /> 싫어요 {selectedPost.dislikes || 0}
                   </button>
                   <span className="lb-stat">획득 쿠폰: {selectedPost.coupons || 0}개</span>
                   <span className="lb-stat">실효 좋아요: {(selectedPost.likes || 0) - (selectedPost.dislikes || 0)}</span>
@@ -1421,11 +1447,12 @@ const LearningBoard = () => {
             <h2 className="lb-write-heading">{selectedBoard.name}에 글쓰기</h2>
             <div className="lb-draft-bar">
               <span className="lb-draft-status">
+                {draftRestored ? <FolderOpen className="lb-ico" aria-hidden="true" /> : <Save className="lb-ico" aria-hidden="true" />}
                 {draftRestored
-                  ? "📂 임시저장된 글을 불러왔어요"
+                  ? "임시저장된 글을 불러왔어요"
                   : draftSavedAt
-                    ? `💾 임시저장됨 · ${new Date(draftSavedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`
-                    : "💾 작성 중인 내용은 자동 저장돼요"}
+                    ? `임시저장됨 · ${new Date(draftSavedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`
+                    : "작성 중인 내용은 자동 저장돼요"}
               </span>
               {(newPost.title || newPost.content) && (
                 <button
@@ -1489,7 +1516,7 @@ const LearningBoard = () => {
                 </div>
               )}
               {selectedBoard?.isAnonymous && (
-                <p style={{color:'#60a5fa',fontSize:'0.9em',margin:'0 0 8px'}}>🔒 이 게시판은 익명 게시판입니다. 작성자가 표시되지 않습니다.</p>
+                <p className="lb-anon-note"><Lock className="lb-ico" aria-hidden="true" /> 이 게시판은 익명 게시판입니다. 작성자가 표시되지 않습니다.</p>
               )}
               {shortPostWarning && isPostTooShort(newPost.title, newPost.content) && (
                 <p className="lb-short-warn" role="alert">{SHORT_POST_MESSAGE}</p>
@@ -1514,7 +1541,7 @@ const LearningBoard = () => {
                   className={`lb-tab ${selectedBoard?.id === board.id ? "active" : ""} ${board.isHidden ? "lb-tab-hidden" : ""}`}
                   onClick={() => handleBoardSelect(board.id, true)}
                 >
-                  {board.isHidden ? "🔒" : "📂"} {board.name}
+                  {board.isHidden ? <Lock className="lb-ico" aria-label="숨김" /> : <FolderOpen className="lb-ico" aria-label="공개" />} {board.name}
                 </button>
               ))}
             </div>
@@ -1594,13 +1621,13 @@ const LearningBoard = () => {
                   {editingBoardId === board.id ? (
                     <form onSubmit={handleSaveEditBoard} className="lb-edit-form">
                       <input type="text" value={editingBoardName} onChange={(e) => setEditingBoardName(e.target.value)} autoFocus />
-                      <button type="submit">💾</button>
-                      <button type="button" onClick={handleCancelEditBoard}>↩️</button>
+                      <button type="submit" aria-label="이름 저장" title="이름 저장"><Save className="lb-ico" aria-hidden="true" /></button>
+                      <button type="button" onClick={handleCancelEditBoard} aria-label="바꾸지 않기" title="바꾸지 않기"><Undo2 className="lb-ico" aria-hidden="true" /></button>
                     </form>
                   ) : (
                     <div className="lb-board-row">
                       <span>{board.name} {board.isHidden ? "(숨김)" : ""}</span>
-                      <button onClick={() => handleStartEditBoard(board)}>✏️</button>
+                      <button onClick={() => handleStartEditBoard(board)} aria-label={`«${board.name}» 이름 바꾸기`} title="이름 바꾸기"><Pencil className="lb-ico" aria-hidden="true" /></button>
                     </div>
                   )}
                 </li>
