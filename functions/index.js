@@ -812,8 +812,8 @@ exports.submitTaskApproval = onCall(
           uid,
           LOG_TYPES.TASK_APPROVAL_REQUEST,
           isAdminUser
-            ? `'${taskName}' 관리자 자동 승인 (${cardType === "cash" ? `${rewardAmount.toLocaleString()}원` : `${rewardAmount}쿠폰`})`
-            : `'${taskName}' 할일 승인 요청 (${cardType === "cash" ? `${rewardAmount.toLocaleString()}원` : `${rewardAmount}쿠폰`})`,
+            ? `'${taskName}' 관리자 자동 승인 (${cardType === "cash" ? `${rewardAmount.toLocaleString()}알찬` : `${rewardAmount}쿠폰`})`
+            : `'${taskName}' 할일 승인 요청 (${cardType === "cash" ? `${rewardAmount.toLocaleString()}알찬` : `${rewardAmount}쿠폰`})`,
           isAdminUser
             ? { taskName, taskId, isJobTask, jobId, cardType, rewardAmount, autoApproved: true }
             : { taskName, taskId, isJobTask, jobId, cardType, rewardAmount },
@@ -825,7 +825,8 @@ exports.submitTaskApproval = onCall(
       if (isAdminUser) {
         return {
           success: true,
-          message: `'${taskName}' 완료! ${cardType === "cash" ? `${rewardAmount.toLocaleString()}원` : `${rewardAmount}쿠폰`} 지급됨.`,
+          // 금액 뒤 단위는 기본 «알찬» — 화면이 normalizeCurrencyText 로 학급 화폐 이름으로 바꾼다(학급 단위 문서를 또 읽지 않는다).
+          message: `'${taskName}' 완료! ${cardType === "cash" ? `${rewardAmount.toLocaleString()}알찬` : `${rewardAmount}쿠폰`} 지급됨.`,
           taskName,
           rewardAmount,
           cardType,
@@ -835,7 +836,7 @@ exports.submitTaskApproval = onCall(
 
       return {
         success: true,
-        message: `'${taskName}' 승인 요청이 완료되었습니다. 관리자 승인 후 보상이 지급됩니다.`,
+        message: "확인을 부탁했어요. 선생님이 확인하면 보상이 들어와요.",
         taskName,
         rewardAmount,
         cardType,
@@ -1024,7 +1025,8 @@ exports.processTaskApproval = onCall(
               : { couponAmount: approval.rewardAmount },
           );
 
-          resultMessage = `${approval.studentName}의 '${approval.taskName}' 승인 완료! ${approval.cardType === "cash" ? `${approval.rewardAmount.toLocaleString()}원` : `${approval.rewardAmount}쿠폰`} 지급됨.`;
+          // 단위는 기본 «알찬» — 화면(승인 화면 toast·거래 기록)이 normalizeCurrencyText 로 학급 화폐로 바꾼다.
+          resultMessage = `${approval.studentName}의 '${approval.taskName}' 승인 완료! ${approval.cardType === "cash" ? `${approval.rewardAmount.toLocaleString()}알찬` : `${approval.rewardAmount}쿠폰`} 지급됨.`;
         } else {
           resultMessage = `${approval.studentName}의 '${approval.taskName}' 요청이 거절되었습니다.`;
         }

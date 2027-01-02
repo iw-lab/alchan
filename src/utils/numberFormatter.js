@@ -214,14 +214,16 @@ export const formatMoney = (amount) => {
  * ⚠️ '원금'·'복원'·'지원'·'법원' 같은 단어의 '원'을 건드리면 안 되므로
  *    **숫자(또는 만/억/조) 바로 뒤에 오는 '원'만** 치환한다. 이 단어들의 '원'은 앞이 숫자가 아니다.
  *    예) "중도 해지: 예금 (원금 12,000원)" → "…(원금 12,000알찬)"  ← 앞의 '원금'은 그대로
+ *
+ * 서버가 새로 쓰는 글은 기본 단위 «알찬»을 쓰기도 한다(할일 승인 결과 등, 2027-01-02) — 숫자 뒤 «알찬»도
+ * 같은 규칙으로 학급 화폐로 바꾼다. 그래서 학급 화폐가 «원»이어도 건너뛰지 않는다.
  * @param {string|undefined|null} text
  * @returns {string}
  */
 export const normalizeCurrencyText = (text) => {
   if (!text) return text === 0 ? "0" : text || "";
   const unit = getCurrencyUnit();
-  if (unit === "원") return String(text);
   return String(text)
-    .replace(/(\d)\s*원/g, `$1${unit}`)
-    .replace(/([만억조])\s*원/g, `$1 ${unit}`);
+    .replace(/(\d)\s*(?:원|알찬)/g, `$1${unit}`)
+    .replace(/([만억조])\s*(?:원|알찬)/g, `$1 ${unit}`);
 };
