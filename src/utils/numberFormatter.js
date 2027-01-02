@@ -94,6 +94,32 @@ export const formatKoreanCurrency = (amount, unit) => {
   return formatKoreanNumber(amount, currencyUnit);
 };
 
+/**
+ * 카드·목록용 짧은 금액 — 큰 단위부터 두 마디까지, 만 아래와 나머지는 버린다.
+ *   8,004,402,719 → "80억 440만" · 17,200,120 → "1720만" · 9,500 → "9500"
+ * ⚠️ 통장 내역·확인 창·대출·세금에는 쓰지 않는다(늘 전체 금액). 상점 값은 formatShopPrice.
+ *    짧게 보인 곳은 누르면 전체가 보이게 components/ShortMoney.js 로 그린다.
+ */
+export const formatKoreanShort = (amount, unit = "") => {
+  const n = typeof amount === "string" ? Number(amount.replace(/,/g, "")) : Number(amount);
+  if (!Number.isFinite(n)) return `0${unit}`;
+  const abs = Math.floor(Math.abs(n));
+  const sign = n < 0 && abs > 0 ? "-" : "";
+  if (abs < 1e4) return `${sign}${abs}${unit}`;
+  const parts = [];
+  let rest = abs;
+  for (const [value, name] of [[1e20, "단"], [1e16, "경"], [1e12, "조"], [1e8, "억"], [1e4, "만"]]) {
+    const q = Math.floor(rest / value);
+    if (q > 0) parts.push(`${q}${name}`);
+    rest %= value;
+    if (parts.length === 2) break;
+  }
+  return `${sign}${parts.join(" ")}${unit}`;
+};
+
+/** 상점 값 — 줄여서 버린 탓에 싸 보이면 안 된다. 버릴 것이 있으면 전체를 그대로 보인다. */
+export const formatShopPrice = (price, unit) => formatKoreanCurrency(Number(price) || 0, unit);
+
 // 전역 화폐 단위 저장소
 let _globalCurrencyUnit = "알찬";
 

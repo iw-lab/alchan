@@ -1,5 +1,6 @@
-import React from "react";
-import { Loader2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ChevronLeft, Loader2 } from "lucide-react";
+import { menuItemById, menuTone, plainMenuLabel } from "../config/menuItems";
 
 // ============================================
 // 페이지 컨테이너
@@ -9,48 +10,114 @@ export const PageContainer = ({ children, className = "" }) => (
 );
 
 // ============================================
-// 페이지 헤더 - 새로운 디자인
+// 화면 제목 줄 — 어느 화면에서나 한 벌(2027-01). 높이 폰 48px · PC 56px, 한 줄.
+//   [뒤로] [기능 색 바탕의 선 아이콘] 제목 20px … 오른쪽 단추는 둘까지, 넘치면 «더 보기».
+//   제목·아이콘·색은 `menuId` 만 주면 옆 메뉴(config/menuItems.js)에서 그대로 온다 — 이름이 갈라지지 않는다.
+//   actions: [{ label, icon, onClick, variant, disabled, loading, title, testId, badge }]  ·  action: 모양이 다른 것(노드)
 // ============================================
-export const PageHeader = ({
-  title,
-  subtitle,
-  icon: Icon,
-  badge,
-  action,
-  backButton,
-  className = "",
-}) => (
-  <section
-    className={`bg-white rounded-lg px-3 py-1.5 md:px-4 md:py-2 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-1.5 md:gap-2 mb-2 md:mb-3 ${className}`}
-  >
-    <div className="flex items-center gap-3">
-      {backButton}
-      {Icon && (
-        <div className="w-9 h-9 md:w-10 md:h-10 bg-indigo-100 rounded-lg flex items-center justify-center text-indigo-600 shrink-0 border border-indigo-200">
-          <Icon className="w-5 h-5" />
+const MAX_HEAD_ACTIONS = 2;
+
+const HeadButton = ({ a }) => {
+  const Icon = a.icon;
+  return (
+    <button
+      type="button"
+      onClick={a.onClick}
+      disabled={a.disabled || a.loading}
+      title={a.title || a.label}
+      aria-label={a.label}
+      aria-pressed={a.pressed}
+      data-testid={a.testId}
+      className={`pg-head__btn ${a.variant === "primary" || a.pressed ? "pg-head__btn--on" : ""} ${Icon ? "pg-head__btn--icon" : ""}`}
+    >
+      {a.loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : Icon ? <Icon className="w-4 h-4" aria-hidden="true" /> : null}
+      <span className="pg-head__btn-text">{a.label}</span>
+    </button>
+  );
+};
+
+const MoreMenu = ({ items }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" className="pg-head__btn" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((v) => !v)}>
+        더 보기
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-[190px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+          {items.map((a) => {
+            const Icon = a.icon;
+            return (
+              <button
+                key={a.label}
+                type="button"
+                role="menuitem"
+                disabled={a.disabled || a.loading}
+                data-testid={a.testId}
+                onClick={() => { setOpen(false); a.onClick?.(); }}
+                className={`flex w-full min-h-[44px] items-center gap-2 rounded-lg px-3 text-left text-sm disabled:opacity-50 ${a.danger ? "text-rose-700 hover:bg-rose-50" : "text-slate-800 hover:bg-slate-50"}`}
+              >
+                {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                {a.label}
+              </button>
+            );
+          })}
         </div>
       )}
-      <div>
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg md:text-xl font-bold text-slate-800 tracking-tight">
-            {title}
-          </h2>
-          {badge}
-        </div>
-        {subtitle && (
-          <p className="text-xs md:text-sm text-slate-500 font-medium">
-            {subtitle}
-          </p>
-        )}
-      </div>
     </div>
-    {action && (
-      <div className="flex flex-wrap items-center gap-2 md:gap-3 md:ml-auto">
-        {action}
-      </div>
-    )}
-  </section>
-);
+  );
+};
+
+export const PageHeader = ({
+  menuId,
+  title,
+  subtitle,
+  icon,
+  tone,
+  badge,
+  action,
+  actions = [],
+  onBack,
+  backLabel = "뒤로",
+  backButton,
+  className = "",
+}) => {
+  const item = menuId ? menuItemById(menuId) : null;
+  const Icon = icon || item?.icon;
+  const list = actions.filter(Boolean);
+  // 넘치면 한 자리는 «더 보기»가 쓴다
+  const shown = list.length > MAX_HEAD_ACTIONS ? list.slice(0, MAX_HEAD_ACTIONS - 1) : list;
+  const rest = list.slice(shown.length);
+  return (
+    <div data-testid="page-head" className={`pg-head tone-${tone || menuTone(menuId)} ${className}`}>
+      {backButton || (onBack && (
+        <button type="button" onClick={onBack} aria-label={backLabel} title={backLabel} className="pg-head__btn pg-head__btn--back">
+          <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+        </button>
+      ))}
+      {Icon && <span className="pg-head__mark" aria-hidden="true"><Icon className="w-5 h-5" /></span>}
+      <h1 className="pg-head__name">{title || plainMenuLabel(item?.label)}</h1>
+      {badge}
+      {subtitle && <p className="pg-head__note">{subtitle}</p>}
+      {(action || list.length > 0) && (
+        <div className="pg-head__side">
+          {action}
+          {shown.map((a) => <HeadButton key={a.label} a={a} />)}
+          {rest.length > 0 && <MoreMenu items={rest} />}
+        </div>
+      )}
+    </div>
+  );
+};
 
 
 // ============================================

@@ -494,35 +494,8 @@ export const EmptyState = ({
 );
 
 
-// ============================================
-// 페이지 헤더 컴포넌트
-// ============================================
-export const PageHeader = ({
-  title,
-  subtitle,
-  icon: Icon,
-  action,
-  className = "",
-}) => (
-  <div
-    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 px-1 ${className}`}
-  >
-    <div className="flex items-center gap-2">
-      {Icon && (
-        <Icon className="w-5 h-5 text-indigo-500 flex-shrink-0" />
-      )}
-      <div className="min-w-0">
-        <h1 className="text-lg font-bold text-slate-800 truncate">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="text-xs mt-0.5 text-slate-500 truncate">{subtitle}</p>
-        )}
-      </div>
-    </div>
-    {action}
-  </div>
-);
+// 제목 줄은 앱 전체가 한 벌이다 — 정본은 components/PageWrapper.js
+export { PageHeader } from "../PageWrapper";
 
 // ============================================
 // 테이블 컴포넌트

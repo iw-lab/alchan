@@ -49,7 +49,7 @@ describe("직업 승인은 할일 승인과 다른 화면이다", () => {
     expect(page).toMatch(/if \(!isTeacher && !isPresident\) \{\s*return/);
     expect(page).toContain('useAppointedJobTitle(userDoc, "대통령")');
     expect(read("src/components/AlchanSidebar.js")).toMatch(/if \(item\.delegatedOnly === "jobApproval"\) return isAppointedPresident;/);
-    const side = read("src/components/AlchanSidebar.js");
+    const side = read("src/config/menuItems.js"); // 메뉴 정의는 2027-01 에 여기로 옮겼다
     expect(side).toMatch(/id: "jobApprovals",[^}]*path: "\/admin\/job-approvals",[^}]*adminOnly: true/);
   });
   it("⭐ 할일 승인 화면에 직업 탭이 남아 있지 않다 (국무총리에게 직업 승인이 보이면 안 된다)", () => {
