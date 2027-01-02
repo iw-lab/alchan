@@ -33,6 +33,7 @@ import { isBoardUnread, WALL_SEEN_EVENT } from "./wallUnread";
 import { useBackClose } from "../../hooks/useBackClose";
 import { compareByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
 import StudentNo from "../../components/ui/StudentNo";
+import { currentNickname } from "../../utils/displayName";
 
 // ── 디자인 헬퍼 ─────────────────────────
 const AVATAR_COLORS = ["#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4", "#f43f5e", "#14b8a6", "#3b82f6", "#a855f7"];
@@ -124,9 +125,11 @@ const PersonalBoard = () => {
   const { user, userDoc, isAdmin: isAdminFn, loading: authLoading, allClassMembers } = useAuth();
   // 담벼락 문서엔 학번이 없다 — 학급 구성원에서 찾아 붙인다(utils/studentOrder 의 학번 순·큰 번호)
   const memberById = useMemo(() => new Map((allClassMembers || []).map((m) => [m.id, m])), [allClassMembers]);
+  // 주인·글쓴이는 **지금 별명**으로(1-9). 문서의 ownerName·authorName 은 만들 때 굳은 글자라 안 쓴다 — 못 찾으면 «친구».
+  const nowName = useCallback((id) => currentNickname(id, allClassMembers), [allClassMembers]);
   const boardOwner = useCallback(
-    (b) => ({ studentNumber: studentNumberOf(memberById.get(b.ownerId)), name: b.ownerName }),
-    [memberById],
+    (b) => ({ studentNumber: studentNumberOf(memberById.get(b.ownerId)), name: nowName(b.ownerId) }),
+    [memberById, nowName],
   );
   const byOwnerNumber = useCallback((a, b) => compareByStudentNumber(boardOwner(a), boardOwner(b)), [boardOwner]);
   const currentUserId = user?.uid || userDoc?.id;
@@ -542,10 +545,10 @@ const PersonalBoard = () => {
         posts.map((post) => (
           <div key={post.id} style={{ ...CARD, padding: 16, marginBottom: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-              <Avatar name={post.authorName} teacher={post.isTeacher} />
+              <Avatar name={nowName(post.authorId)} teacher={post.isTeacher} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.92rem" }}>
-                  {post.isTeacher ? "선생님" : post.authorName || "이름없음"}
+                  {post.isTeacher ? "선생님" : nowName(post.authorId)}
                 </div>
                 <div style={{ color: "#64748b", fontSize: "0.74rem" }}>
                   {tsToStr(post.createdAt)}
@@ -601,10 +604,10 @@ const PersonalBoard = () => {
                     padding: "8px 10px",
                   }}
                 >
-                  <Avatar name={c.authorName} teacher={c.isTeacher} size={26} />
+                  <Avatar name={nowName(c.authorId)} teacher={c.isTeacher} size={26} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: "0.78rem", color: c.isTeacher ? "#b45309" : "#475569" }}>
-                      {c.isTeacher ? "선생님" : c.authorName || "이름없음"}
+                      {c.isTeacher ? "선생님" : nowName(c.authorId)}
                       <span style={{ color: "#64748b", fontWeight: 400, marginLeft: 6, fontSize: "0.72rem" }}>{tsToStr(c.createdAt)}</span>
                     </div>
                     <div style={{ fontSize: "0.88rem", color: "#334155", whiteSpace: "pre-wrap", marginTop: 1 }}>{linkify(c.content)}</div>
@@ -657,7 +660,7 @@ const PersonalBoard = () => {
                   <div key={b.ownerId} style={{ ...CARD, padding: 14, display: "flex", flexDirection: "column", gap: 10, ...(unread ? { borderColor: "#fca5a5" } : null) }}>
                     <button onClick={() => openBoard(b)} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", padding: 0, textAlign: "left" }}>
                       <StudentNo member={boardOwner(b)} />
-                      <Avatar name={b.ownerName} size={38} />
+                      <Avatar name={nowName(b.ownerId)} size={38} />
                       <span style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.98rem" }}>{plainStudentName(boardOwner(b))}</span>
                       {unread && (
                         <span style={{ marginLeft: "auto", background: "#ef4444", color: "#fff", fontSize: "0.72rem", fontWeight: 800, padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap" }}>새 글</span>
@@ -676,8 +679,8 @@ const PersonalBoard = () => {
           <>
             <div style={{ ...CARD, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
               <BackBtn onClick={closeBoard} />
-              <Avatar name={viewBoard.ownerName} size={30} />
-              <b style={{ color: "#0f172a" }}>{viewBoard.ownerName || "이름없음"}</b>
+              <Avatar name={nowName(viewBoard.ownerId)} size={30} />
+              <b style={{ color: "#0f172a" }}>{nowName(viewBoard.ownerId)}</b>
               <span style={{ color: "#64748b", fontSize: "0.85rem" }}>의 담벼락</span>
               <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
                 <VisBadge v={viewBoard.visibility === "class" ? "class" : "private"} />
@@ -739,8 +742,8 @@ const PersonalBoard = () => {
           <>
             <div style={{ ...CARD, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
               <BackBtn onClick={closeBoard} />
-              <Avatar name={viewBoard.ownerName} size={30} />
-              <b style={{ color: "#0f172a" }}>{viewBoard.ownerName || "이름없음"}</b>
+              <Avatar name={nowName(viewBoard.ownerId)} size={30} />
+              <b style={{ color: "#0f172a" }}>{nowName(viewBoard.ownerId)}</b>
               <span style={{ color: "#64748b", fontSize: "0.85rem" }}>의 담벼락</span>
               <span style={{ marginLeft: "auto" }}><VisBadge v="class" /></span>
             </div>
@@ -753,7 +756,7 @@ const PersonalBoard = () => {
             {[...classBoards].sort(byOwnerNumber).map((b) => (
               <button key={b.ownerId} onClick={() => openBoard(b)} style={{ ...CARD, padding: 14, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left" }}>
                 <StudentNo member={boardOwner(b)} />
-                <Avatar name={b.ownerName} size={38} />
+                <Avatar name={nowName(b.ownerId)} size={38} />
                 <span style={{ fontWeight: 700, color: "#334155" }}>{plainStudentName(boardOwner(b))}</span>
               </button>
             ))}

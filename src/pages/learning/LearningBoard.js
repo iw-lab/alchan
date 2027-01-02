@@ -43,6 +43,20 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
+import {
+  timeAgo,
+  isPostTooShort,
+  SHORT_POST_MESSAGE,
+  boardWriterLabel,
+  previewText,
+  readLastPostMap,
+  rememberLastPost,
+  latestPostMs,
+  isQuietBoard,
+  QUIET_LABEL,
+  quietBoardsNotice,
+  NEW_BOARD_GUIDE,
+} from "./boardCard";
 
 // 붙여넣기는 교사 요청으로 다시 허용(Ctrl+V 정상 작동). 파일 드롭만 차단 유지.
 // (복사·잘라내기·우클릭 선택 차단은 아래 blockCopyProps에서 별도 유지)
@@ -92,30 +106,13 @@ const formatDate = (isoString) => {
   }
 };
 
-/**
- * 목록 표(날짜 열 160px)용 짧은 날짜.
- * toLocaleString 전체 형식("2026. 07. 25. 오후 07:49")은 열 폭을 넘겨 두 줄로 깨졌다(2026-07-25 리뷰 C10).
- * 올해 글은 "07.25 19:49", 지난해 글은 "25.07.25"로 한 줄에 들어가게 줄인다. 상세 화면은 전체 형식 유지.
- */
-const formatDateShort = (isoString) => {
-  if (!isoString) return "";
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return "";
-  const p2 = (n) => String(n).padStart(2, "0");
-  const mmdd = `${p2(date.getMonth() + 1)}.${p2(date.getDate())}`;
-  if (date.getFullYear() === new Date().getFullYear()) {
-    return `${mmdd} ${p2(date.getHours())}:${p2(date.getMinutes())}`;
-  }
-  return `${p2(date.getFullYear() % 100)}.${mmdd}`;
-};
-
-
 const LearningBoard = () => {
   usePageCss(pageCss);
   const {
     userDoc: currentUser,
     isAdmin,
     loading: authLoading,
+    allClassMembers,
   } = useAuth();
 
   const currentUserId = currentUser?.id;
@@ -143,6 +140,7 @@ const LearningBoard = () => {
   const [editPendingFiles, setEditPendingFiles] = useState([]);
   const [editAttachments, setEditAttachments] = useState([]);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [shortPostWarning, setShortPostWarning] = useState(false);
   const POSTS_PER_PAGE = 10;
 
   // 뒤로가기 = 관리자 패널 닫기(board/post 는 이미 URL로 처리됨, 겹치지 않음)
@@ -326,6 +324,23 @@ const LearningBoard = () => {
   const postsLoadingEffective = postsLoading || !postsBelongToBoard;
 
   const currentUserIsAdmin = useMemo(() => isAdmin && isAdmin(), [isAdmin]);
+
+  // 🌙 «요즘 조용해요» — 게시판 문서엔 마지막 글 시각이 없고 학생은 게시판 문서를 못 쓴다(rules).
+  //   새 쿼리를 늘리지 않으려고 **이미 읽은** 글 목록(시각 내림차순)의 맨 위 시각만 이 기기에 기억한다.
+  //   그래서 이 기기에서 한 번도 열지 않은 게시판은 모른다 → 표시하지 않는다(저절로 숨기지도 않는다).
+  const [lastPostMap, setLastPostMap] = useState(() => readLastPostMap(classCode));
+  useEffect(() => {
+    setLastPostMap(readLastPostMap(classCode));
+  }, [classCode]);
+  useEffect(() => {
+    // rawPosts 가 null(첫 조회 전·실패)일 때는 «글 없음»으로 적지 않는다 — 조용한 게시판으로 잘못 보인다.
+    if (!classCode || !selectedBoard || !rawPosts || postsLoadingEffective) return;
+    const boardId = selectedBoard.id;
+    // 여기까지 왔으면 postsBelongToBoard 가 참이라 rawPosts 가 곧 이 게시판 글 목록이다.
+    const lastMs = latestPostMs(rawPosts);
+    // 같은 값이면 rememberLastPost 가 같은 객체를 돌려줘 다시 그리지 않는다(무한 갱신 없음).
+    setLastPostMap((prev) => rememberLastPost(classCode, prev, boardId, lastMs));
+  }, [classCode, selectedBoard, rawPosts, postsLoadingEffective]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const reactingRef = useRef(false); // 좋아요·싫어요 연타 차단(서버도 1인 1회로 막는다)
@@ -550,6 +565,12 @@ const LearningBoard = () => {
       toast.error("제목과 내용을 모두 입력해주세요.");
       return;
     }
+    // 새 글만 — 제목 2자·내용 10자부터. 옛 글(이미 있는 짧은 글)은 목록에 그대로 보인다.
+    if (isPostTooShort(newPost.title, newPost.content)) {
+      setShortPostWarning(true);
+      return;
+    }
+    setShortPostWarning(false);
     if (pendingFiles.length > 0 && !currentUserIsAdmin) {
       toast.error("첨부파일은 담임 선생님만 추가할 수 있습니다.");
       return;
@@ -592,7 +613,7 @@ const LearningBoard = () => {
       toast.success("게시글이 등록되었습니다!");
     } catch (error) {
       logger.error("Error submitting post:", error);
-      toast.error(`게시글 제출 오류: ${error.message}`);
+      toast.error("글을 올리지 못했어요. 잠시 후 다시 해 주세요."); // 영어 오류 글(Firebase)은 기록에만
     } finally {
       setIsSubmitting(false);
     }
@@ -709,7 +730,7 @@ const LearningBoard = () => {
       toast.success("게시글이 수정되었습니다!");
     } catch (error) {
       logger.error("Error updating post:", error);
-      toast.error(`게시글 수정 오류: ${error.message}`);
+      toast.error("글을 고치지 못했어요. 잠시 후 다시 해 주세요."); // 영어 오류 글(Firebase)은 기록에만
     }
   };
 
@@ -948,9 +969,50 @@ const LearningBoard = () => {
 
   const visibleBoards = (boards || []).filter((b) => !b.isHidden);
   const hiddenBoards = (boards || []).filter((b) => b.isHidden);
+  const writerOpts = { viewerId: currentUserId, viewerIsTeacher: !!currentUserIsAdmin };
+  const nowMs = Date.now();
+  const quietBoardIds = new Set(visibleBoards.filter((b) => isQuietBoard(b, lastPostMap, nowMs)).map((b) => b.id));
+
+  const openHiddenManage = () => {
+    setShowHiddenBoardsView(true);
+    setSelectedBoard(null);
+    setSelectedPost(null);
+    setIsWriting(false);
+    setBoardParam(null); // URL에 board가 남아 있으면 곧바로 다시 선택돼 버린다
+  };
+
+  const openPost = (post) => {
+    setSelectedPost(post);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("post", post.id);
+      return next;
+    });
+  };
+
+  // 익명 게시판: 학생 «익명», 선생님 «익명 (지금 별명)». 글쓴이 id 없는 옛 글은 «친구».
+  const renderWriter = (authorId, revealClassName) => {
+    const { shown, reveal } = boardWriterLabel(authorId, allClassMembers, {
+      anonymous: !!selectedBoard?.isAnonymous,
+      ...writerOpts,
+    });
+    if (!reveal) return shown;
+    return (
+      <span>
+        {shown} <span className={revealClassName}>({reveal})</span>
+      </span>
+    );
+  };
+
+  const canWriteHere = !(selectedBoard?.isHidden && !currentUserIsAdmin);
 
   return (
     <div className="lb">
+      {currentUserIsAdmin && quietBoardIds.size > 0 && (
+        <button type="button" className="lb-quiet-notice" onClick={openHiddenManage}>
+          {quietBoardsNotice(quietBoardIds.size)}
+        </button>
+      )}
       {/* Board Tabs + 관리자 토글 (기존의 중복 헤더 카드 제거, 탭 행에 통합) */}
       <div className="lb-tabs-row">
         <div className="lb-tabs">
@@ -961,20 +1023,15 @@ const LearningBoard = () => {
               onClick={() => { handleBoardSelect(board.id, false); setShowHiddenBoardsView(false); }}
             >
               {board.isAnonymous ? "🔒 " : ""}{board.name}
+              {quietBoardIds.has(board.id) && <span className="lb-quiet">{QUIET_LABEL}</span>}
             </button>
           ))}
           {currentUserIsAdmin && (
             <button
               className={`lb-tab lb-tab-manage ${showHiddenBoardsView ? "active" : ""}`}
               onClick={() => {
-                const opening = !showHiddenBoardsView;
-                setShowHiddenBoardsView(opening);
-                if (opening) {
-                  setSelectedBoard(null);
-                  setSelectedPost(null);
-                  setIsWriting(false);
-                  setBoardParam(null); // URL에 board가 남아 있으면 곧바로 다시 선택돼 버린다
-                }
+                if (showHiddenBoardsView) setShowHiddenBoardsView(false);
+                else openHiddenManage();
               }}
             >
               숨김 관리 ({hiddenBoards.length})
@@ -999,89 +1056,87 @@ const LearningBoard = () => {
           </div>
         )}
 
-        {/* Post List (table) */}
+        {/* Post List (글 카드) — 표는 좁은 화면에서 머리글만 숨어 한 칸씩 어긋났다(1-7). 카드로 바꿔 표가 없다. */}
         {selectedBoard && !selectedPost && !isWriting && !showHiddenBoardsView && (
           <>
             <div className="lb-toolbar">
               <h2 className="lb-board-name">{selectedBoard.name}</h2>
-              <button
-                className="lb-write-btn"
-                onClick={() => setIsWriting(true)}
-                disabled={selectedBoard.isHidden && !currentUserIsAdmin}
-              >
-                글쓰기
-              </button>
+              {/* 빈 게시판은 가운데 «글쓰기» 하나만 둔다(같은 이름 단추가 둘이면 헷갈린다) */}
+              {(postsLoadingEffective || selectedBoardPosts.length > 0) && (
+                <button
+                  className="lb-write-btn"
+                  onClick={() => setIsWriting(true)}
+                  disabled={!canWriteHere}
+                >
+                  글쓰기
+                </button>
+              )}
             </div>
 
             {postsLoadingEffective ? (
               <div className="lb-empty">로딩 중...</div>
             ) : selectedBoardPosts.length === 0 ? (
-              <div className="lb-empty">아직 작성된 글이 없습니다.</div>
+              <div className="lb-empty lb-first-post">
+                <p className="lb-first-post-text">첫 글을 써 볼까요?</p>
+                <button
+                  className="lb-write-btn"
+                  onClick={() => setIsWriting(true)}
+                  disabled={!canWriteHere}
+                >
+                  글쓰기
+                </button>
+              </div>
             ) : (
-              <div className="lb-table-wrap">
-                <table className="lb-table">
-                  <thead>
-                    <tr>
-                      <th className="lb-col-num">번호</th>
-                      <th className="lb-col-title">제목</th>
-                      <th className="lb-col-author">작성자</th>
-                      <th className="lb-col-date">날짜</th>
-                      <th className="lb-col-likes">좋아요</th>
-                      <th className="lb-col-comments">댓글</th>
-                      {currentUserIsAdmin && <th className="lb-col-delete">삭제</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(() => {
-                      const totalPages = Math.ceil(selectedBoardPosts.length / POSTS_PER_PAGE);
-                      const safePage = Math.min(currentPage, totalPages || 1);
-                      const startIdx = (safePage - 1) * POSTS_PER_PAGE;
-                      const pagePosts = selectedBoardPosts.slice(startIdx, startIdx + POSTS_PER_PAGE);
-                      return pagePosts.map((post, idx) => (
-                        <tr
-                          key={post.id}
-                          className="lb-row"
-                          onClick={() => { setSelectedPost(post); setSearchParams(prev => { const next = new URLSearchParams(prev); next.set('post', post.id); return next; }); }}
-                        >
-                          <td className="lb-cell-num">{selectedBoardPosts.length - (startIdx + idx)}</td>
-                          <td className="lb-cell-title">
-                            <span className="lb-post-title-text">{post.title}</span>
-                            {(post.commentCount || 0) > 0 && <span className="lb-comment-badge" title="댓글">[{post.commentCount}]</span>}
-                            {Array.isArray(post.attachments) && post.attachments.length > 0 && (
-                              <span className="lb-badge" title={`첨부 ${post.attachments.length}개`}>📎</span>
-                            )}
-                            {post.adminCouponGiven && <span className="lb-badge" title="관리자 확인">✨</span>}
-                          </td>
-                          <td className="lb-cell-author">
-                            {selectedBoard?.isAnonymous && !currentUserIsAdmin
-                              ? "익명"
-                              : selectedBoard?.isAnonymous && currentUserIsAdmin
-                                ? <span>익명 <span style={{fontSize:'0.7em',opacity:0.6,color:'#fbbf24'}}>({post.author})</span></span>
-                                : (post.author || "익명")}
-                          </td>
-                          <td className="lb-cell-date" title={formatDate(post.timestamp)}>{formatDateShort(post.timestamp)}</td>
-                          <td className="lb-cell-likes">
-                            <span className="lb-like-num">👍 {post.likes || 0}</span>
-                          </td>
-                          <td className="lb-cell-comments">
-                            <span className="lb-comment-num">💬 {post.commentCount || 0}</span>
-                          </td>
+              <>
+                {(() => {
+                  const totalPages = Math.ceil(selectedBoardPosts.length / POSTS_PER_PAGE);
+                  const safePage = Math.min(currentPage, totalPages || 1);
+                  const startIdx = (safePage - 1) * POSTS_PER_PAGE;
+                  const pagePosts = selectedBoardPosts.slice(startIdx, startIdx + POSTS_PER_PAGE);
+                  return (
+                    <ul className="lb-post-list">
+                      {pagePosts.map((post) => (
+                        <li key={post.id} className="lb-post" data-testid="lb-post">
+                          <button
+                            type="button"
+                            className="lb-post-open"
+                            onClick={() => openPost(post)}
+                          >
+                            <span className="lb-post-top">
+                              <span className="lb-post-who">{renderWriter(post.authorId, "lb-post-reveal")}</span>
+                              <span className="lb-post-when" title={formatDate(post.timestamp)}>
+                                {timeAgo(post.timestamp, nowMs)}
+                              </span>
+                            </span>
+                            <span className="lb-post-subj">
+                              {post.title}
+                              {Array.isArray(post.attachments) && post.attachments.length > 0 && (
+                                <span className="lb-badge" title={`첨부 ${post.attachments.length}개`}>📎</span>
+                              )}
+                              {post.adminCouponGiven && <span className="lb-badge" title="선생님 확인">✨</span>}
+                            </span>
+                            {post.content && <span className="lb-post-peek">{previewText(post.content)}</span>}
+                            <span className="lb-post-meta">
+                              <span className="lb-comment-num" aria-label={`댓글 ${post.commentCount || 0}개`}>💬 {post.commentCount || 0}</span>
+                              <span className="lb-like-num" aria-label={`좋아요 ${post.likes || 0}개`}>👍 {post.likes || 0}</span>
+                            </span>
+                          </button>
                           {currentUserIsAdmin && (
-                            <td className="lb-cell-delete">
-                              <button
-                                className="lb-delete-btn"
-                                onClick={(e) => handleDeletePostFromList(e, post)}
-                                title="게시글 삭제"
-                              >
-                                ✕
-                              </button>
-                            </td>
+                            <button
+                              type="button"
+                              className="lb-delete-btn lb-post-del"
+                              onClick={(e) => handleDeletePostFromList(e, post)}
+                              title="게시글 삭제"
+                              aria-label={`«${post.title}» 게시글 삭제`}
+                            >
+                              ✕
+                            </button>
                           )}
-                        </tr>
-                      ));
-                    })()}
-                  </tbody>
-                </table>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()}
 
                 {/* 페이지네이션 */}
                 {selectedBoardPosts.length > POSTS_PER_PAGE && (
@@ -1111,7 +1166,7 @@ const LearningBoard = () => {
                     </button>
                   </div>
                 )}
-              </div>
+              </>
             )}
           </>
         )}
@@ -1203,11 +1258,7 @@ const LearningBoard = () => {
                 )}
               </div>
               <div className="lb-detail-meta">
-                <span>작성자: {selectedBoard?.isAnonymous && !currentUserIsAdmin
-                  ? "익명"
-                  : selectedBoard?.isAnonymous && currentUserIsAdmin
-                    ? `${selectedPost.author || "익명"} (익명게시판)`
-                    : (selectedPost.author || "익명")}</span>
+                <span>작성자: {renderWriter(selectedPost.authorId, "lb-detail-reveal")}</span>
                 <span>{formatDate(selectedPost.timestamp)}</span>
               </div>
               <div
@@ -1276,7 +1327,7 @@ const LearningBoard = () => {
                   <span className="lb-stat">획득 쿠폰: {selectedPost.coupons || 0}개</span>
                   <span className="lb-stat">실효 좋아요: {(selectedPost.likes || 0) - (selectedPost.dislikes || 0)}</span>
                   {selectedPost.adminCouponGiven && !currentUserIsAdmin && (
-                    <span className="lb-verified-badge">✨ 관리자 확인</span>
+                    <span className="lb-verified-badge">✨ 선생님 확인</span>
                   )}
                 </div>
 
@@ -1327,11 +1378,7 @@ const LearningBoard = () => {
                     <div key={comment.id} className="lb-comment">
                       <div className="lb-comment-header">
                         <span className="lb-comment-author">
-                          {selectedBoard?.isAnonymous && !currentUserIsAdmin
-                            ? "익명"
-                            : selectedBoard?.isAnonymous && currentUserIsAdmin
-                              ? <span>익명 <span style={{fontSize:'0.75em',opacity:0.6,color:'#fbbf24'}}>({comment.author})</span></span>
-                              : (comment.author || "익명")}
+                          {renderWriter(comment.authorId, "lb-comment-reveal")}
                         </span>
                         <span className="lb-comment-date">{formatDate(comment.timestamp)}</span>
                         {(comment.authorId === currentUserId || currentUserIsAdmin) && (
@@ -1370,7 +1417,7 @@ const LearningBoard = () => {
         {/* Write Form */}
         {isWriting && selectedBoard && (!selectedBoard.isHidden || currentUserIsAdmin) && !showHiddenBoardsView && (
           <div className="lb-write">
-            <button className="lb-back" onClick={() => { setIsWriting(false); setPendingFiles([]); }}>← 목록으로</button>
+            <button className="lb-back" onClick={() => { setIsWriting(false); setPendingFiles([]); setShortPostWarning(false); }}>← 목록으로</button>
             <h2 className="lb-write-heading">{selectedBoard.name}에 글쓰기</h2>
             <div className="lb-draft-bar">
               <span className="lb-draft-status">
@@ -1443,6 +1490,9 @@ const LearningBoard = () => {
               )}
               {selectedBoard?.isAnonymous && (
                 <p style={{color:'#60a5fa',fontSize:'0.9em',margin:'0 0 8px'}}>🔒 이 게시판은 익명 게시판입니다. 작성자가 표시되지 않습니다.</p>
+              )}
+              {shortPostWarning && isPostTooShort(newPost.title, newPost.content) && (
+                <p className="lb-short-warn" role="alert">{SHORT_POST_MESSAGE}</p>
               )}
               <button type="submit" className="lb-submit" disabled={isSubmitting || isUploadingAttachment}>
                 {isSubmitting ? (isUploadingAttachment ? "파일 업로드 중..." : "등록 중...") : "게시하기"}
@@ -1531,6 +1581,7 @@ const LearningBoard = () => {
                 <input type="checkbox" checked={newBoardAnonymous} onChange={(e) => setNewBoardAnonymous(e.target.checked)} />
                 익명 게시판
               </label>
+              <p className="lb-board-guide">{NEW_BOARD_GUIDE}</p>
               <button type="submit">추가</button>
             </form>
           </div>

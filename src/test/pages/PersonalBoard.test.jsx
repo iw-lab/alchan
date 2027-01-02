@@ -91,11 +91,17 @@ const mount = (entries) =>
     </MemoryRouter>,
   );
 
+// 주인·글쓴이 이름은 문서에 굳은 ownerName·authorName 이 아니라 학급 구성원의 **지금 별명**(1-9)
+const MEMBERS = [
+  { id: "stu1", name: "가온" },
+  { id: "stu2", name: "나래" },
+  { id: "tch1", name: "교사", isAdmin: true },
+];
 const asTeacher = () => {
-  auth = { user: { uid: "tch1" }, userDoc: { id: "tch1", name: "교사", classCode: "C1" }, isAdmin: () => true, loading: false };
+  auth = { user: { uid: "tch1" }, userDoc: { id: "tch1", name: "교사", classCode: "C1" }, isAdmin: () => true, loading: false, allClassMembers: MEMBERS };
 };
 const asStudent = () => {
-  auth = { user: { uid: "stu1" }, userDoc: { id: "stu1", name: "가온", classCode: "C1" }, isAdmin: () => false, loading: false };
+  auth = { user: { uid: "stu1" }, userDoc: { id: "stu1", name: "가온", classCode: "C1" }, isAdmin: () => false, loading: false, allClassMembers: MEMBERS };
 };
 
 // setup.js 의 localStorage 는 아무것도 저장하지 않는 목이다 — 임시 저장을 재려면 진짜로 담는 것이 필요하다
@@ -233,5 +239,29 @@ describe("담벼락 — 학생", () => {
     fireEvent.click(screen.getByText("담벼락에 올리기"));
     await screen.findByText("쓰다 만 글");
     await waitFor(() => expect(localStorage.getItem("alchan:wallDraft:C1:stu1")).toBeNull());
+  });
+});
+
+describe("담벼락 — 지금 별명(1-9)", () => {
+  it("별명을 바꾸면 명단·판 제목·글쓴이가 새 별명 · 굳은 ownerName 은 안 보인다 · 선생님 글은 «선생님»", async () => {
+    asTeacher();
+    auth.allClassMembers = [{ id: "stu1", name: "4번 새 별명" }, { id: "stu2", name: "나래" }, { id: "tch1", name: "교사", isAdmin: true }];
+    mount(["/personal-board"]);
+    fireEvent.click(await screen.findByText("새 별명"));
+    expect(await screen.findByText("내가 쓴 글")).toBeTruthy();
+    expect(screen.getAllByText("4번 새 별명").length).toBeGreaterThanOrEqual(2); // 판 제목 + 글쓴이
+    expect(screen.queryByText("가온")).toBeNull();
+    expect(screen.getByText("선생님")).toBeTruthy();
+  });
+
+  it("구성원에서 못 찾는 주인·글쓴이 id 없는 옛 글은 «친구»", async () => {
+    asTeacher();
+    store.set(`${B}/stu1/posts/p3`, { content: "아주 옛 글", authorName: "옛 이름", isTeacher: false, createdAt: new Date(4200) });
+    auth.allClassMembers = [{ id: "tch1", name: "교사", isAdmin: true }];
+    mount(["/personal-board?board=stu1"]);
+    expect(await screen.findByText("아주 옛 글")).toBeTruthy();
+    expect(screen.queryByText("옛 이름")).toBeNull();
+    expect(screen.queryByText("가온")).toBeNull();
+    expect(screen.getAllByText("친구").length).toBeGreaterThanOrEqual(3); // 판 제목 + 글쓴이 둘
   });
 });
