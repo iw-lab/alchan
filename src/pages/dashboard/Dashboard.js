@@ -10,7 +10,7 @@ import React, {
  lazy,
  Suspense,
 } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import pageCss from "./Dashboard.css?inline";
 import { usePageCss } from "../../hooks/usePageCss";
 import { useAuth } from "../../contexts/AuthContext";
@@ -38,7 +38,8 @@ import {
 } from "../../utils/jobPermissions";
 import JobList from "../../components/JobList";
 import TodayTip from "../../components/TodayTip";
-import { RentInboxBanner } from "../../components/RentNotice";
+import JobStartGuide from "../../components/JobStartGuide";
+import { TASK_REWARD_HINT, TASK_CONFIRM_HINT } from "../../utils/taskRewardRange";
 import EconQuizCard from "../../components/EconQuizCard";
 import TeacherStartGuide from "../../components/TeacherStartGuide";
 import TeacherQuickActions from "../../components/TeacherQuickActions";
@@ -72,6 +73,7 @@ import {
  Briefcase,
  ListTodo,
  Settings,
+ SlidersHorizontal,
  RefreshCw,
  RotateCcw,
  Plus,
@@ -673,6 +675,7 @@ function Dashboard({ adminTabMode }) {
  // State management
  const [appLoading, setAppLoading] = useState(true);
  const [viewMode, setViewMode] = useState("list");
+ const [showManage, setShowManage] = useState(false);
  // 🔥 새로고침해도 관리자 모달이 열린 상태 유지 (sessionStorage)
  //   🐛 2026-07-20: 복원은 '모달을 열었던 경로'와 현재 경로가 같을 때만. /admin/app-settings는
  //   /dashboard/tasks와 다른 라우트 래퍼(AdminRoute vs ProtectedRoute)라 이동 시 Dashboard가
@@ -1885,6 +1888,31 @@ function Dashboard({ adminTabMode }) {
  setViewMode("selectJob");
  }, [user?.uid, isAdmin, userDoc?.classCode]);
 
+ // 🌱 직업이 없는 학생에게 첫 화면 안내를 띄울 때만 대기 신청을 한 번 읽는다(직업이 있으면 읽기 0).
+ //    이 값은 안내 글에만 쓴다 — 직업 고르기 화면은 위 handleSelectJobClick 이 늘 새로 읽는다.
+ const needsJobGuide = !!userDoc?.id && !isAdmin?.() && effectiveJobIds.length === 0;
+ const [guidePendingIds, setGuidePendingIds] = useState([]);
+ useEffect(() => {
+ if (!needsJobGuide || !user?.uid || !userDoc?.classCode || viewMode !== "list") return undefined;
+ let cancelled = false;
+ fetchPendingJobIds(user.uid, userDoc.classCode).then((ids) => {
+ if (!cancelled && Array.isArray(ids)) setGuidePendingIds(ids);
+ });
+ return () => { cancelled = true; };
+ }, [needsJobGuide, user?.uid, userDoc?.classCode, viewMode]);
+ const guidePendingTitles = guidePendingIds
+ .map((id) => jobs.find((j) => j.id === id)?.title)
+ .filter(Boolean);
+
+ // 🔗 상점의 «직업부터 시작해요» 단추가 여기로 보낸다 — 들어오자마자 직업 고르기를 연다.
+ const [searchParams, setSearchParams] = useSearchParams();
+ const wantsPickJob = searchParams.get("pickJob") === "1";
+ useEffect(() => {
+ if (!wantsPickJob || authLoading || appLoading || !userDoc?.id) return;
+ setSearchParams({}, { replace: true });
+ handleSelectJobClick();
+ }, [wantsPickJob, authLoading, appLoading, userDoc?.id, setSearchParams, handleSelectJobClick]);
+
  const handleConfirmJobSelection = useCallback(
  async (newlySelectedJobIds, resignAppointedJobIds = []) => {
  if (!user?.uid) {
@@ -2037,7 +2065,11 @@ function Dashboard({ adminTabMode }) {
  : { coupons: (prevDoc.coupons || 0) + serverReward }),
  }));
  }
- toast.success(normalizeCurrencyText(result.data.message));
+ toast.success(
+ result.data.autoApproved
+ ? normalizeCurrencyText(result.data.message)
+ : "확인을 부탁했어요. 선생님이 확인하면 보상이 들어와요.",
+ );
  // 카드 뒷면에 서버가 굴린 실제 금액을 표시하도록 반환
  return typeof serverReward === "number" ? serverReward : null;
  } else {
@@ -2342,7 +2374,7 @@ function Dashboard({ adminTabMode }) {
  //    오클릭 위험이 있다(2026-07-25 리뷰 C4). 버튼을 시각적으로 분리하고 확인을 2단계로 둔다.
  if (
  !(await confirmDialog(
- `'${userDoc.classCode}' 클래스의 모든 학생들의 '오늘의 할일' 완료 기록을 초기화하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`, { danger: true, confirmText: "초기화하기" }))
+ "우리 반 모두의 오늘 할일 횟수가 0이 돼요. 되돌릴 수 없어요.", { danger: true, confirmText: "초기화하기" }))
  ) {
  logger.log("[Dashboard] 사용자가 리셋을 취소했습니다.");
  return;
@@ -2462,37 +2494,23 @@ function Dashboard({ adminTabMode }) {
  </div>
  </div>
  {isAdmin?.() && viewMode === "list" && !adminModalOpen && (
- <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
- {/* 학급 경제 리포트 단추는 아래 «선생님 바로가기» 칸으로 옮겼다(2026-12-21) */}
- <ActionButton
- variant="outline"
- icon={Settings}
- onClick={() => handleOpenAdminSettings("generalSettings")}
- size="sm"
- className="whitespace-nowrap !px-2 sm:!px-3"
- >
+ <div className="flex flex-wrap items-center gap-1.5">
+ {/* 학급 전체에 영향을 주는 단추는 «관리»를 눌러야 나온다 — 새로고침 옆의 «할일 리셋»을 잘못 누를 수 있었다 */}
+ {showManage && (
+ <>
+ <ActionButton variant="outline" icon={Settings} onClick={() => handleOpenAdminSettings("generalSettings")} size="sm" className="whitespace-nowrap">
  관리자 기능
  </ActionButton>
- <ActionButton
- variant="outline"
- icon={RefreshCw}
- onClick={handleForceRefresh}
- size="sm"
- className="whitespace-nowrap !px-2 sm:!px-3"
- >
+ <ActionButton variant="outline-red" icon={RotateCcw} onClick={handleManualTaskReset} size="sm" className="whitespace-nowrap">
+ 할일 리셋
+ </ActionButton>
+ </>
+ )}
+ <ActionButton variant="outline" icon={RefreshCw} onClick={handleForceRefresh} size="sm" className="whitespace-nowrap">
  새로고침
  </ActionButton>
- {/* 파괴적 작업이라 자주 쓰는 '새로고침'과 붙여두지 않는다 — 구분선으로 떼어놓는다. */}
- <span className="hidden self-stretch w-px bg-slate-200 mx-1 sm:block" aria-hidden="true" />
- <ActionButton
- variant="outline-red"
- icon={RotateCcw}
- onClick={handleManualTaskReset}
- size="sm"
- className="whitespace-nowrap !px-2 sm:!px-3"
- title="이 클래스의 모든 사용자 할일을 리셋합니다 (되돌릴 수 없음)"
- >
- 할일 리셋
+ <ActionButton variant="outline" icon={SlidersHorizontal} onClick={() => setShowManage((v) => !v)} aria-expanded={showManage} data-testid="dashboard-manage" size="sm" className="whitespace-nowrap">
+ {showManage ? "관리 닫기" : "관리"}
  </ActionButton>
  </div>
  )}
@@ -2520,10 +2538,15 @@ function Dashboard({ adminTabMode }) {
  />
  ) : (
  <>
- <RentInboxBanner userDoc={userDoc} />
  <TodayTip userId={user?.uid} userDoc={userDoc} />
  <EconQuizCard userId={user?.uid} rawStats={userDoc?.econQuiz} classCode={userDoc?.classCode} onReward={refreshUserDocument} />
  </>
+ )}
+ {/* 받는 것은 학생 화면에서 맨 위에 한 번만 — 카드마다 적으면 시끄럽고 폰에서 카드가 길어진다 */}
+ {!isAdmin?.() && (
+ <p data-testid="task-reward-hint" className="m-0 mb-2 break-keep px-1 text-sm font-medium text-slate-700">
+ {TASK_REWARD_HINT} <span className="whitespace-nowrap">· {TASK_CONFIRM_HINT}</span>
+ </p>
  )}
  {/* 나의 직업 할일 섹션 */}
  <div className="glass-card rounded-2xl overflow-hidden mb-4">
@@ -2569,6 +2592,9 @@ function Dashboard({ adminTabMode }) {
  ))
  ) : (
  <div className="col-span-full">
+ {needsJobGuide ? (
+ <JobStartGuide pendingTitles={guidePendingTitles} onPick={handleSelectJobClick} />
+ ) : (
  <EmptyState
  icon={Briefcase}
  title="표시할 직업이 없습니다"
@@ -2583,6 +2609,7 @@ function Dashboard({ adminTabMode }) {
  </ActionButton>
  }
  />
+ )}
  </div>
  )}
  </div>

@@ -168,6 +168,7 @@ export const ActionButton = ({
   onClick,
   className = "",
   title,
+  ...rest // aria-expanded·data-testid 같은 것
 }) => {
   const variants = {
     primary:
@@ -195,6 +196,7 @@ export const ActionButton = ({
 
   return (
     <button
+      {...rest}
       onClick={onClick}
       disabled={disabled || loading}
       title={title}

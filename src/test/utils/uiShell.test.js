@@ -20,10 +20,11 @@ describe("화면 뼈대", () => {
     expect(readFileSync("src/components/ToastHost.js", "utf8")).toMatch(/fixed inset-x-0 top-\[4\.5rem\]/);
     expect(readFileSync("src/components/AlchanSidebar.js", "utf8")).toMatch(/toast\.info\(\s*`💰 확인하지 않은 거래 내역/);
   });
-  it("⭐ 알림을 접어도 «꼭 할 일»(깜지벌금·재정 제한)은 태블릿·PC 에서 그대로 보인다", () => {
-    expect(css).toMatch(/@media \(min-width: 641px\) \{\s*main > \.app-banner\.app-banner--folded \{ display: flex; \}\s*main > \.app-banner\.app-banner--folded > :not\(\[role="alert"\]\) \{ display: none; \}/);
+  it("⭐ 알림은 모든 폭에서 한 줄로 접히고, «꼭 할 일»(깜지벌금·재정 제한)은 접힌 줄에 «꼭 확인»으로 드러난다", () => {
+    expect(css).toMatch(/\n  ?main > \.app-banner\.app-banner--folded \{ display: none; \}|\nmain > \.app-banner\.app-banner--folded \{ display: none; \}/);
+    expect(readFileSync("src/components/NoticeStrip.js", "utf8")).toMatch(/getAttribute\("role"\) === "alert"[\s\S]*꼭 확인/);
     for (const f of ["KkamjiDueBanner", "FinancialRestrictionBanner"]) expect(readFileSync(`src/components/${f}.js`, "utf8")).toContain('role="alert"');
-    for (const f of ["EconomicEventBanner", "VoteReminderBanner", "AutoPriceNotice"]) expect(readFileSync(`src/components/${f}.js`, "utf8")).not.toContain('role="alert"');
+    for (const f of ["EconomicEventBanner", "VoteReminderBanner", "AutoPriceNotice", "WelcomePopup"]) expect(readFileSync(`src/components/${f}.js`, "utf8")).not.toContain('role="alert"');
   });
   it("⭐ 홈·자산에는 진한 주인공 띠와 색 이름표가 있다 — 다 걷어냈더니 «너무 밋밋하다»였다", () => {
     const assets = readFileSync("src/pages/my-assets/MyAssets.js", "utf8"), home = readFileSync("src/pages/dashboard/Dashboard.js", "utf8");

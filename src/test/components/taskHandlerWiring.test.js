@@ -49,10 +49,14 @@ function renderTaskItem(overrides = {}) {
   return { onEditTask, onDeleteTask };
 }
 
+// 수정·삭제는 «관리»를 눌러야 나온다(2027-01)
+const openTools = () => userEvent.click(screen.getByRole("button", { name: /관리$/ }));
+
 describe("TaskItem 이 부모 핸들러에 넘기는 인자", () => {
   it("수정은 task **객체**를 넘긴다 (문자열 id 를 넘기면 수정 폼이 빈 채로 열린다)", async () => {
     const { onEditTask } = renderTaskItem();
-    await userEvent.click(screen.getByLabelText("할일 수정"));
+    await openTools();
+    await userEvent.click(screen.getByLabelText(/할일 수정/));
 
     expect(onEditTask).toHaveBeenCalledTimes(1);
     const [first, second] = onEditTask.mock.calls[0];
@@ -68,7 +72,8 @@ describe("TaskItem 이 부모 핸들러에 넘기는 인자", () => {
 
   it("삭제는 taskId **문자열**을 넘긴다 (handleDeleteTask 시그니처)", async () => {
     const { onDeleteTask } = renderTaskItem();
-    await userEvent.click(screen.getByLabelText("할일 삭제"));
+    await openTools();
+    await userEvent.click(screen.getByLabelText(/할일 삭제/));
 
     expect(onDeleteTask).toHaveBeenCalledWith("task_1", "job_9");
   });
@@ -78,8 +83,9 @@ describe("TaskItem 이 부모 핸들러에 넘기는 인자", () => {
       jobId: null,
       isJobTask: false,
     });
-    await userEvent.click(screen.getByLabelText("할일 수정"));
-    await userEvent.click(screen.getByLabelText("할일 삭제"));
+    await openTools();
+    await userEvent.click(screen.getByLabelText(/할일 수정/));
+    await userEvent.click(screen.getByLabelText(/할일 삭제/));
 
     expect(onEditTask.mock.calls[0][1]).toBe(null);
     expect(onDeleteTask.mock.calls[0][1]).toBe(null);
@@ -87,7 +93,15 @@ describe("TaskItem 이 부모 핸들러에 넘기는 인자", () => {
 
   it("학생(비관리자)에겐 수정·삭제 버튼이 없다", () => {
     renderTaskItem({ isAdmin: false });
-    expect(screen.queryByLabelText("할일 수정")).toBeNull();
-    expect(screen.queryByLabelText("할일 삭제")).toBeNull();
+    expect(screen.queryByRole("button", { name: /관리$/ })).toBeNull();
+    expect(screen.queryByLabelText(/할일 수정/)).toBeNull();
+    expect(screen.queryByLabelText(/할일 삭제/)).toBeNull();
+  });
+
+  it("선생님도 «관리»를 누르기 전에는 수정·삭제가 안 보인다", async () => {
+    renderTaskItem();
+    expect(screen.queryByLabelText(/할일 (수정|삭제)/)).toBeNull();
+    await openTools();
+    expect(screen.getByLabelText(/할일 삭제/)).toBeTruthy();
   });
 });
