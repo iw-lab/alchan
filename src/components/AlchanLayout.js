@@ -40,6 +40,7 @@ import { MenuLocksProvider, useMenuLocks } from "../contexts/MenuLocksContext";
 import { ALCHAN_MENU_ITEMS } from "./AlchanSidebar";
 import AlchanHeader from "./AlchanHeader";
 import MobileNav from "./MobileNav";
+import { HOME_PATH } from "../utils/goBack";
 import PWAInstallPrompt from "./PWAInstallPrompt";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useStudentProducts } from "../hooks/useStudentProducts";
@@ -543,7 +544,7 @@ export default function AlchanLayout() {
 
         {/* 메인 콘텐츠 영역 - 스크롤 문제 수정 + sticky footer 패턴 */}
         <main
-          className={`flex-1 min-w-0 lg:min-h-screen relative flex flex-col ${
+          className={`flex-1 min-w-0 lg:min-h-screen relative flex flex-col ${userDoc?.isAdmin && location.pathname === HOME_PATH ? "notices-below " : ""}${
             isImmersiveMusicRoom ? "overflow-hidden" : ""
           }`}
         >

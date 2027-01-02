@@ -3,13 +3,13 @@
 
 import React, { useCallback, memo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, Wallet, Landmark, Store, Menu, CheckCircle, Banknote, Users } from "lucide-react";
+import { Home, Wallet, Landmark, Store, Menu, CheckCircle, Banknote, ListTodo, Users } from "lucide-react";
 import { useMenuLocks } from "../contexts/MenuLocksContext";
 
 // 탭 구성은 실사용 순서다(2026-11 최근 30일: 파킹통장·아이템·송금이 상위, 게시판 글은 30일 5건).
-// 「커뮤니티」 탭(학습 게시판으로 감)을 은행으로 바꾸고, 나머지 화면은 «메뉴» 로 모두 닿게 한다.
+// 「커뮤니티」 탭(학습 게시판으로 감)을 은행으로 바꾸고, 나머지 화면은 «전체» 로 모두 닿게 한다(2027-01: 홈 → 할일, 메뉴 → 전체).
 const tabs = [
-  { id: "home", icon: Home, label: "홈", path: "/dashboard/tasks" },
+  { id: "home", icon: ListTodo, label: "할일", path: "/dashboard/tasks" },
   { id: "assets", icon: Wallet, label: "자산", path: "/my-assets", menuId: "myAssets" },
   { id: "bank", icon: Landmark, label: "은행", path: "/banking", menuId: "banking" },
   { id: "shop", icon: Store, label: "상점", path: "/item-shop", menuId: "itemStore" },
@@ -71,7 +71,7 @@ const MobileNav = memo(function MobileNav({ onOpenMenu, isTeacher = false, isAdm
         })}
         <button onClick={onOpenMenu} className={tabClass} style={{ color: "#475569" }}>
           <Menu size={22} strokeWidth={2} />
-          <span className="text-xs font-medium">메뉴</span>
+          <span className="text-xs font-medium">{isAdmin ? "메뉴" : "전체"}</span>
         </button>
       </div>
     </nav>

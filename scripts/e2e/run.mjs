@@ -580,8 +580,8 @@ if (want("tasks")) {
     await go(S[2], "/dashboard/tasks");
     await S[2].page.reload(); await settle(S[2].page); await dismissPopups(S[2].page);
     const jt = (await fdb.doc(`jobs/${jobId}`).get()).data().tasks.find((t) => t.requiresApproval);
-    await S[2].page.getByTitle(jt.name).first().click();
-    await S[2].page.locator("div.fixed").filter({ hasText: "보상 선택" }).getByText("현금", { exact: true }).click();
+    await S[2].page.getByTestId("task-row").filter({ hasText: jt.name }).getByRole("button").first().click();
+    await S[2].page.getByRole("dialog", { name: "무엇을 받을까요?" }).getByRole("button", { name: "현금 받기" }).click();
     await waitFor(async () => (await fdb.collection("pendingApprovals").where("studentId", "==", st.students[2].uid).get()).size === 1, { msg: "승인 대기 생성" });
   });
   await step("tasks: 교사 승인 → 학생 현금 증가 + 학생 거래내역 한 줄", async () => {

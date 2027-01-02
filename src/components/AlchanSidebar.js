@@ -2,7 +2,7 @@
 // 알찬 UI 사이드바 컴포넌트 - 새로운 슬레이트 기반 디자인
 
 import { getCurrencyUnit } from "../utils/numberFormatter";
-import { orderTeacherItems } from "../utils/teacherMenuOrder";
+import { orderTeacherItems, STUDENT_QUICK_IDS, TEACHER_MAIN_IDS } from "../utils/teacherMenuOrder";
 import React, { useState, useEffect, useCallback, useMemo, memo } from "react";
 import AvatarHeaderWidget from "./AvatarHeaderWidget";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -22,7 +22,7 @@ import {
   limit as fbLimit,
   Timestamp as fbTimestamp,
 } from "firebase/firestore";
-import { ChevronDown, LogOut, X } from "lucide-react";
+import { ChevronDown, Eye, LogOut, Settings, X } from "lucide-react";
 import { getEffectiveJobIds,
   taskApproverScope,
   toJobIdArray,
@@ -36,7 +36,7 @@ import {
   LEARNING_SITES_CATEGORY_ID,
   DEFAULT_APP_OWNER,
 } from "../config/learningApps";
-import { ALCHAN_MENU_ITEMS, CATEGORY_LABELS, menuTone } from "../config/menuItems";
+import { ALCHAN_MENU_ITEMS, CATEGORY_LABELS, menuTone, plainMenuLabel } from "../config/menuItems";
 import globalCacheService from "../services/globalCacheService";
 import useAppointedJobTitle from "../hooks/useAppointedJobTitle";
 import { KKAMJI_MANAGER_TITLES, TAX_CHIEF_TITLES } from "../utils/jobPermissions";
@@ -104,6 +104,8 @@ const AppIcon = ({ className, style }) => (
 // 메뉴 구조는 config/menuItems.js — 화면 제목 줄도 같은 이름·그림·색을 쓴다
 export { ALCHAN_MENU_ITEMS } from "../config/menuItems";
 const toneClass = (id) => `tone-${menuTone(id)}`;
+const LAST_OPEN_KEY = "alchan_menu_open";
+const quickRank = (id) => { const i = STUDENT_QUICK_IDS.indexOf(id); return i < 0 ? STUDENT_QUICK_IDS.length : i; };
 
 // ============================================
 // 메뉴 섹션 컴포넌트
@@ -185,6 +187,20 @@ const SubMenuItem = memo(({ icon: Icon, label, active, onClick, badgeCount = 0 }
   </div>
 ));
 
+const CountBadge = ({ n }) => (
+  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 text-[11.5px] font-bold rounded-full" style={{ background: '#ef4444', color: '#fff', lineHeight: 1 }} aria-label={`${n}건의 새로운 알림`}>{n > 99 ? '99+' : n}</span>
+);
+
+// 접힌 묶음을 여는 단추 — 선생님의 «관리 더 보기»·«학생 화면 둘러보기»
+const FoldButton = ({ icon: Icon, label, open, onClick, testId, badgeCount = 0 }) => (
+  <button type="button" onClick={onClick} aria-expanded={open} data-testid={testId} className="w-full flex items-center gap-3 px-3 py-1.5 min-h-[44px] rounded-xl text-sm font-bold text-indigo-800 bg-indigo-50 border border-indigo-100">
+    <span className="tone-icon tone-indigo" aria-hidden="true"><Icon className="w-[17px] h-[17px]" /></span>
+    <span className="flex-1 text-left">{label}</span>
+    {badgeCount > 0 && !open && <CountBadge n={badgeCount} />}
+    <ChevronDown aria-hidden="true" className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
+  </button>
+);
+
 // ============================================
 // 카테고리 컴포넌트
 // ============================================
@@ -196,12 +212,14 @@ const CategoryItem = ({
   onOpen,
   hasActiveChild,
   flat = false,
+  badgeCount = 0,
 }) => {
   const Icon = category.icon;
 
   return (
     <div className="mb-1">
       <button
+        aria-expanded={flat ? undefined : !!isExpanded}
         onClick={() => { if (!flat) onToggle(); onOpen?.(); }}      // onOpen: 헤더를 누르면 본문 화면(예: 학습 사이트 갤러리)을 연다. flat 이면 펼침 없이 이동만
         className="w-full flex items-center gap-3 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors duration-200 group"
         style={hasActiveChild ? {
@@ -215,6 +233,7 @@ const CategoryItem = ({
       >
         <span className={`tone-icon ${toneClass(category.id)}`} aria-hidden="true"><Icon className="w-[17px] h-[17px]" /></span>
         <span className="flex-1 text-left">{category.label}</span>
+        {badgeCount > 0 && !isExpanded && <CountBadge n={badgeCount} />}
         {!flat && (
           <ChevronDown
             className={`w-3.5 h-3.5 transition-transform duration-300 opacity-50 flex-shrink-0 ${
@@ -229,6 +248,7 @@ const CategoryItem = ({
           학습 사이트가 9개가 되며 "수학성 수호자"가 안 보이던 원인. 항목이 늘어도 잘리지 않도록
           충분히 큰 상한으로 바꾼다(트랜지션 유지를 위해 max-h-none 대신 큰 고정값). */}
       <div
+        inert={!isExpanded}
         className={`overflow-hidden transition-all duration-300 ${
           isExpanded ? "max-h-[3000px] opacity-100" : "max-h-0 opacity-0"
         }`}
@@ -254,9 +274,15 @@ export default function AlchanSidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const { userDoc, logout } = useAuth();
+  const isAdmin = userDoc?.isAdmin || userDoc?.isSuperAdmin;
 
 
-  const [expandedCategories, setExpandedCategories] = useState({});
+  // 마지막에 연 묶음 하나를 기억한다(이 기기). 그 밖의 묶음은 접힌 채 시작하고, 지금 화면이 든 묶음만 저절로 열린다.
+  const [openCategory, setOpenCategory] = useState(() => {
+    try { return localStorage.getItem(LAST_OPEN_KEY) || ""; } catch { return ""; }
+  });
+  const [showMore, setShowMore] = useState(null); // 선생님 «관리 더 보기» — null 이면 지금 화면에 맞춰 정한다
+  const [showBrowse, setShowBrowse] = useState(null); // 선생님 «학생 화면 둘러보기»
   const [isMobile, setIsMobile] = useState(isCompactViewport);
   const [learningBoards, setLearningBoards] = useState([]);
 
@@ -273,12 +299,14 @@ export default function AlchanSidebar({
     };
   }, []);
 
-  const toggleCategory = useCallback((categoryId) => {
-    setExpandedCategories((prev) => ({
-      ...prev,
-      [categoryId]: !prev[categoryId],
-    }));
+  const openOnly = useCallback((categoryId) => {
+    setOpenCategory(categoryId);
+    try { localStorage.setItem(LAST_OPEN_KEY, categoryId); } catch { /* 저장이 막혀도 이번 화면에서는 열린다 */ }
   }, []);
+  const toggleCategory = useCallback(
+    (categoryId) => openOnly(openCategory === categoryId ? "" : categoryId),
+    [openOnly, openCategory],
+  );
 
   const isActive = useCallback(
     (path) => {
@@ -293,10 +321,10 @@ export default function AlchanSidebar({
   const hasActiveChild = useCallback(
     (categoryId) => {
       return ALCHAN_MENU_ITEMS.some(
-        (item) => item.parentId === categoryId && isActive(item.path),
+        (item) => item.parentId === categoryId && isActive(item.path) && (isAdmin || !STUDENT_QUICK_IDS.includes(item.id)),
       );
     },
-    [isActive],
+    [isActive, isAdmin],
   );
 
   const handleItemClick = useCallback(
@@ -330,7 +358,6 @@ export default function AlchanSidebar({
     }
   }, [logout, navigate]);
 
-  const isAdmin = userDoc?.isAdmin || userDoc?.isSuperAdmin;
   const isSuperAdmin = userDoc?.isSuperAdmin;
 
   // 대통령 직업 체크 (학생만) — 대통령은 교사 지정 직업(appointedJobIds)에서만 인정.
@@ -753,16 +780,46 @@ export default function AlchanSidebar({
     const kids = orderTeacherItems(
       allMenuItems.filter((c) => c.parentId === "adminCategory" && shouldShowItem(c)),
     );
+    const main = TEACHER_MAIN_IDS.map((id) => kids.find((k) => k.id === id)).filter(Boolean);
+    const more = kids.filter((k) => !TEACHER_MAIN_IDS.includes(k.id));
+    const moreOpen = showMore ?? more.some((k) => isActive(k.path));
+    const line = (item) => (
+      <MenuItem
+        key={item.id}
+        id={item.id}
+        icon={item.icon}
+        label={plainMenuLabel(item.label)}
+        active={isActive(item.path)}
+        onClick={() => handleItemClick(item)}
+      />
+    );
     return (
       <MenuSection key="teacher" title="선생님 메뉴">
-        {[home, ...kids].map((item) => (
+        {[home, ...main].map(line)}
+        {more.length > 0 && (
+          <li className="pt-1">
+            <FoldButton icon={Settings} label="관리 더 보기" open={moreOpen} testId="teacher-more" onClick={() => setShowMore(!moreOpen)} />
+          </li>
+        )}
+        {moreOpen && more.map(line)}
+      </MenuSection>
+    );
+  };
+
+  // 학생 메뉴 맨 위 — 자주 쓰는 다섯 곳. 잠근 메뉴는 여기서도 빠진다.
+  const renderQuickSection = () => {
+    const items = STUDENT_QUICK_IDS.map((id) => ALCHAN_MENU_ITEMS.find((i) => i.id === id)).filter((i) => i && shouldShowItem(i));
+    return (
+      <MenuSection key="quick" title="자주 쓰는 곳">
+        {items.map((item) => (
           <MenuItem
             key={item.id}
             id={item.id}
             icon={item.icon}
-            label={item.id === "todayTasks" ? "오늘의 할일" : item.label}
+            label={plainMenuLabel(item.label)}
             active={isActive(item.path)}
             onClick={() => handleItemClick(item)}
+            badgeCount={item.id === "myAssets" ? unreadTxCount : 0}
           />
         ))}
       </MenuSection>
@@ -784,6 +841,7 @@ export default function AlchanSidebar({
           if (item.isCategory) {
             let childItems = allMenuItems.filter((child) => {
               if (child.parentId !== item.id) return false;
+              if (!isAdmin && STUDENT_QUICK_IDS.includes(child.id)) return false; // 맨 위에 있다
               return shouldShowItem(child);
             });
 
@@ -794,9 +852,8 @@ export default function AlchanSidebar({
                 key={item.id}
                 category={item}
                 flat={item.id === LEARNING_SITES_CATEGORY_ID}
-                isExpanded={
-                  expandedCategories[item.id] || hasActiveChild(item.id)
-                }
+                isExpanded={openCategory === item.id || hasActiveChild(item.id)}
+                badgeCount={item.id === "publicCategory" && isPresident ? pendingGovLawCount : item.id === "boardCategory" && isAdmin ? unreadWallCount : 0}
                 onToggle={() => toggleCategory(item.id)}
                 onOpen={
                   item.id === LEARNING_SITES_CATEGORY_ID
@@ -871,6 +928,11 @@ export default function AlchanSidebar({
     );
   };
 
+  // 지금 보는 것이 학생 화면이면 둘러보기를 연 채로 둔다(어디에 있는지 보이게).
+  const browseOpen = showBrowse ?? ALCHAN_MENU_ITEMS.some(
+    (i) => i.path && i.id !== "todayTasks" && !i.adminOnly && !i.delegatedOnly && !i.superAdminOnly && isActive(i.path),
+  );
+
   // PC 접힌 상태
   if (isCollapsed && !isMobile) {
     return (
@@ -885,8 +947,9 @@ export default function AlchanSidebar({
         {/* 아이콘 메뉴 */}
         <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-2">
           {ALCHAN_MENU_ITEMS.filter(
-            (item) => !item.parentId,
+            (item) => !item.parentId || (!isAdmin && STUDENT_QUICK_IDS.includes(item.id)),
           )
+            .sort((a, b) => (isAdmin ? 0 : quickRank(a.id) - quickRank(b.id)))
             // 선생님은 관리 묶음을 홈 바로 다음에(펼친 메뉴의 «선생님 메뉴»와 같은 순서)
             .sort((a, b) => (isAdmin ? (b.id === "adminCategory") - (a.id === "adminCategory") : 0) || 0)
             .sort((a, b) => (isAdmin ? (b.id === "todayTasks") - (a.id === "todayTasks") : 0))
@@ -903,7 +966,7 @@ export default function AlchanSidebar({
                 onClick={() => {
                   if (item.id === LEARNING_SITES_CATEGORY_ID) navigate("/learning-sites");
                   else if (item.isCategory) {
-                    setExpandedCategories((p) => ({ ...p, [item.id]: true }));
+                    openOnly(item.id);
                     onExpand?.();
                   } else handleItemClick(item);
                 }}
@@ -1003,22 +1066,26 @@ export default function AlchanSidebar({
           {isAdmin ? (
             <>
               {renderTeacherSection()}
-              {/* 아래는 학생과 같은 화면 — 시장·법원·음악 신청을 들여다볼 때만 쓴다 */}
-              <div className="mx-2 mt-3 mb-1 pt-3" style={{ borderTop: '1px solid #c7d2fe' }} data-testid="teacher-student-divider">
-                <p className="px-2 text-xs font-bold text-slate-500">학생 화면 둘러보기</p>
+              {/* 아래는 학생과 같은 화면 — 시장·법원·음악 신청을 들여다볼 때만 쓴다. 단추 하나로 모은다(2027-01) */}
+              <div className="mt-2 mb-2 pt-3" style={{ borderTop: '1px solid #c7d2fe' }} data-testid="teacher-student-divider">
+                <FoldButton icon={Eye} label="학생 화면 둘러보기" open={browseOpen} testId="teacher-browse" badgeCount={unreadWallCount} onClick={() => setShowBrowse(!browseOpen)} />
               </div>
+              {browseOpen && (<>
               {renderMenuSection("main", ["todayTasks"])}
               {renderMenuSection("economy")}
               {renderMenuSection("society")}
               {renderMenuSection("community")}
+              </>)}
               {renderMenuSection("superadmin")}
             </>
           ) : (<>
-          {renderMenuSection("main")}
+          {renderQuickSection()}
+          {/* 맡은 일이 있는 학생(국무총리·대통령·위임)은 그 일이 바로 아래에 온다 */}
+          {renderMenuSection("delegation")}
+          {renderMenuSection("main", STUDENT_QUICK_IDS)}
           {renderMenuSection("economy")}
           {renderMenuSection("society")}
           {renderMenuSection("community")}
-          {renderMenuSection("delegation")}
           {renderMenuSection("admin")}
           {renderMenuSection("superadmin")}
           </>)}

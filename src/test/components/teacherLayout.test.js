@@ -28,9 +28,9 @@ describe("하단 탭 — 선생님과 학생이 다르다", () => {
     expect(tabLabels()).toEqual(["홈", "할일 승인", "돈 보내기", "학생 목록", "메뉴"]);
   });
 
-  it("학생 = 예전 그대로(잠근 은행은 빠진다)", () => {
+  it("학생 = 할일 · 자산 · 상점 · 전체(잠근 은행은 빠진다)", () => {
     render(<MemoryRouter><MobileNav onOpenMenu={() => {}} /></MemoryRouter>);
-    expect(tabLabels()).toEqual(["홈", "자산", "상점", "메뉴"]);
+    expect(tabLabels()).toEqual(["할일", "자산", "상점", "전체"]);
   });
 });
 

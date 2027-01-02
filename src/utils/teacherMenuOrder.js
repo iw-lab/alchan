@@ -28,3 +28,9 @@ export function orderTeacherItems(items) {
   };
   return [...items].sort((a, b) => rank(a.id) - rank(b.id));
 }
+
+// 2027-01: 늘 보이는 것은 여섯, 나머지는 «관리 더 보기» 안에. 순서는 위 표를 따르되 시작 가이드만 앞으로 온다.
+export const TEACHER_MAIN_IDS = ["taskApprovals", "jobApprovals", "moneyTransfer", "couponTransfer", "studentManagement", "teacherGuide"];
+
+/** 학생 메뉴 맨 위 «자주 쓰는 곳». 여기 있는 것은 아래 묶음에서 되풀이하지 않는다. */
+export const STUDENT_QUICK_IDS = ["todayTasks", "myAssets", "banking", "itemStore", "myItems"];
