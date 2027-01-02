@@ -32,7 +32,7 @@ import { getLevelInfo } from "../utils/levelSystem";
 import {
   evaluateAchievements,
 } from "../utils/achievementSystem";
-import { formatKoreanNumber, getCurrencyUnit } from "../utils/numberFormatter";
+import { formatKoreanNumber, formatKoreanShort, getCurrencyUnit } from "../utils/numberFormatter";
 import { toast } from "../utils/toast";
 import { GOV } from "../utils/kkamji";
 import useKkamji from "../hooks/useKkamji";
@@ -345,17 +345,17 @@ const AlchanHeader = memo(
     };
 
     // 현금·쿠폰 — 두 헤더가 같은 알약을 쓴다(금액은 줄바꿈 없이, 좁으면 말줄임)
-    const cashPill = (extra) => (
-      <div className={`flex items-center gap-2 pl-3 pr-1 h-11 rounded-xl border border-emerald-200 bg-emerald-50 min-w-0 ${extra}`}>
+    const cashPill = (extra, short = false) => (
+      <div className={`flex items-center ${short ? "pl-2" : "gap-2 pl-3"} pr-1 h-11 rounded-xl border border-emerald-200 bg-emerald-50 min-w-0 ${extra}`}>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-xs font-semibold text-emerald-800 whitespace-nowrap">
             {userDoc?.isAdmin ? "현금(국고)" : "현금"}
           </span>
-          <span className="block text-sm font-bold text-slate-900 truncate tabular-nums" title={formatMoney(userDoc?.cash || 0)}>
-            {formatMoney(userDoc?.cash || 0)}
+          <span className={`block font-bold text-slate-900 truncate tabular-nums ${short ? "text-[13px]" : "text-sm"}`} title={formatMoney(userDoc?.cash || 0)}>
+            {short ? formatKoreanShort(userDoc?.cash || 0, "") : formatMoney(userDoc?.cash || 0)}
           </span>
         </span>
-        {!userDoc?.isAdmin ? (
+        {short && kkamji?.enabled ? <span className="w-1 shrink-0" /> /* 깜지까지 서면 금액이 잘린다 — 송금은 첫 화면 카드·자산에 있다 */ : !userDoc?.isAdmin ? (
           <button
             onClick={() => navigate("/my-assets?transfer=true")}
             className="w-9 h-9 !min-w-0 !min-h-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"
@@ -368,7 +368,7 @@ const AlchanHeader = memo(
       </div>
     );
     const couponPill = (extra) => (
-      <div className={`flex items-center px-3 h-11 rounded-xl border border-pink-200 bg-pink-50 shrink-0 ${extra}`}>
+      <div className={`flex items-center px-2 md:px-3 h-11 rounded-xl border border-pink-200 bg-pink-50 shrink-0 ${extra}`}>
         <span className="leading-tight whitespace-nowrap">
           <span className="flex items-center gap-1 text-xs font-semibold text-pink-800"><Gift size={12} />쿠폰</span>
           <span className="block text-sm font-bold text-slate-900 tabular-nums">{userDoc?.coupons || 0}개</span>
@@ -385,7 +385,7 @@ const AlchanHeader = memo(
         onClick={() => navigate("/kkamji")}
         data-testid="header-kkamji"
         aria-label={`${isGov ? "정부" : "보유"} 깜지 ${kkamji.wallets[isGov ? GOV : user?.uid] || 0}장${kkamjiDue ? ` · 깜지벌금 ${kkamjiDue}장` : ""}`}
-        className={`relative flex items-center px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-amber-200 bg-amber-50"}`}
+        className={`relative flex items-center px-2 md:px-3 h-11 rounded-xl border shrink-0 ${kkamjiDue ? "border-red-400 bg-red-50" : "border-amber-200 bg-amber-50"}`}
       >
         <span className="text-left leading-tight whitespace-nowrap">
           <span className="flex items-center gap-1 text-xs font-semibold text-amber-800"><Hammer size={12} />깜지</span>
@@ -397,32 +397,43 @@ const AlchanHeader = memo(
 
     // ← 뒤로 — 홈이 아닌 모든 화면에 있다(2026-12-17)
     const backButton = pathname !== HOME_PATH && pathname !== "/" ? (
-      <button type="button" onClick={() => goBack(navigate)} data-testid="header-back"
-        className="h-11 px-3 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold whitespace-nowrap border border-slate-300 bg-white text-slate-800">
-        <ArrowLeft size={18} aria-hidden="true" />뒤로
+      <button type="button" onClick={() => goBack(navigate)} data-testid="header-back" aria-label="뒤로"
+        className="h-11 min-w-[44px] px-2 md:px-3 justify-center rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold whitespace-nowrap border border-slate-300 bg-white text-slate-800">
+        <ArrowLeft size={18} aria-hidden="true" /><span className="hidden md:inline">뒤로</span>
       </button>
     ) : null;
+
+    // 폰 한 줄에 현금·쿠폰을 보일 화면 — 잔액 카드가 있는 학생 첫 화면만 빼고 모두
+    const phonePills = isGov || !!backButton;
 
     return (
       <>
         {/* 폰·세로 태블릿 헤더 (1024px 미만)
-            · 폰: 1줄(메뉴·이름·레벨·도움말·아바타) + 2줄(현금·쿠폰)
+            · 폰: 한 줄(2027-01) — 두 줄이면 머리띠+알림 줄+제목이 화면의 1/4 을 넘었다.
+              학생 첫 화면은 바로 아래가 잔액 카드라 인사말·레벨을, 다른 화면은 현금·쿠폰을 보인다.
             · 세로 태블릿(768~1023): 현금·쿠폰까지 한 줄 */}
         <header className="lg:hidden sticky top-0 z-30" style={HEADER_GLASS}>
           <div className="h-14 px-3 flex items-center gap-1.5 min-w-0">
             <button
               onClick={toggleSidebar}
               aria-label="메뉴 열기"
-              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 hover:bg-slate-100"
+              className={`${backButton ? "hidden md:flex" : "flex"} w-11 h-11 rounded-xl items-center justify-center shrink-0 hover:bg-slate-100`}
             >
               <LayoutDashboard size={22} className="text-slate-800" />
             </button>
-            {backButton ? <div className="flex-1 min-w-0 flex">{backButton}</div> : (
-              <h2 className="flex-1 min-w-0 truncate text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>
-                오늘도 <span style={{ color: 'var(--accent)' }}>알찬</span> 하루!
+            {backButton ? <div className="md:flex-1 min-w-0 flex">{backButton}</div> : (
+              <h2 className={`${isGov ? "hidden md:block" : ""} flex-1 min-w-0 truncate text-[15px] font-bold`} style={{ color: 'var(--text-primary)' }}>
+                <span className="hidden min-[420px]:inline">오늘도 </span><span style={{ color: 'var(--accent)' }}>알찬</span> 하루!
               </h2>
             )}
 
+            {phonePills && (
+              <div className="md:hidden flex flex-1 min-w-0 items-center gap-1.5">
+                {cashPill("flex-1", true)}
+                {couponPill("")}
+                {kkamjiPill}
+              </div>
+            )}
             <div className="hidden md:flex items-center gap-2 shrink-0">
               {cashPill("")}
               {couponPill("")}
@@ -432,7 +443,7 @@ const AlchanHeader = memo(
             <button
               onClick={() => navigate("/my-profile")}
               aria-label={`내 레벨 ${levelInfo?.level ?? 0}`}
-              className="h-11 px-2 rounded-xl flex items-center gap-1 shrink-0 text-sm font-bold bg-violet-100 text-violet-900"
+              className={`${phonePills ? "hidden md:flex" : "flex"} h-11 px-2 rounded-xl items-center gap-1 shrink-0 text-sm font-bold bg-violet-100 text-violet-900`}
             >
               <span aria-hidden="true">{levelInfo?.icon || "🌟"}</span>
               Lv.{levelInfo?.level ?? 0}
@@ -442,16 +453,10 @@ const AlchanHeader = memo(
             <button
               onClick={() => navigate("/my-profile")}
               aria-label="내 프로필"
-              className="w-11 h-11 shrink-0 flex items-center justify-center"
+              className={`w-11 h-11 shrink-0 items-center justify-center ${phonePills && kkamjiPill ? "hidden md:flex" : "flex"}`}
             >
               <Avatar shopOverlays={avatarOverlays} size={40} showBorder={true} />
             </button>
-          </div>
-
-          <div className="md:hidden px-3 pb-2 flex gap-2 min-w-0">
-            {cashPill("flex-1")}
-            {couponPill("")}
-            {kkamjiPill}
           </div>
         </header>
         {weakPwBar}
