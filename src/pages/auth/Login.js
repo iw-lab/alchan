@@ -420,46 +420,9 @@ const Login = () => {
  <div className="relative z-10 flex flex-col items-center">
  {/* 로고 */}
  <div className="relative mb-6">
- <div
- className="w-24 h-24 rounded-3xl flex items-center justify-center shadow-2xl border border-indigo-500/30"
- style={{
- background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)",
- }}
- >
- <svg
- viewBox="0 0 100 100"
- fill="none"
- xmlns="http://www.w3.org/2000/svg"
- className="w-14 h-14"
- >
- <defs>
- <linearGradient
- id="checkGradLogin"
- x1="0"
- y1="0"
- x2="100"
- y2="100"
- gradientUnits="userSpaceOnUse"
- >
- <stop offset="0%" stopColor="#818cf8" />
- <stop offset="100%" stopColor="#6366f1" />
- </linearGradient>
- </defs>
- <path
- d="M25 52 L42 69 L75 31"
- stroke="url(#checkGradLogin)"
- strokeWidth="10"
- strokeLinecap="round"
- strokeLinejoin="round"
- />
- <path
- d="M78 22 L80 27 L85 27 L81 31 L82 36 L78 33 L74 36 L75 31 L71 27 L76 27 Z"
- fill="#FCD34D"
- />
- </svg>
- </div>
+ <img src="/images/brand/alchan-logo-512.webp" alt="" width="96" height="96" fetchPriority="high" className="block w-24 h-24" />
  {/* 회전 테두리 */}
- <div className="absolute -inset-2 border-2 border-transparent border-t-indigo-500 rounded-[2rem] animate-spin [animation-duration:2s]" />
+ <div className="absolute -inset-4 border-2 border-transparent border-t-indigo-500 rounded-full animate-spin [animation-duration:2s]" />
  </div>
 
  <h1 className="text-5xl text-slate-800 font-normal tracking-tight font-jua mb-1">
@@ -520,44 +483,7 @@ const Login = () => {
  {/* 로고/타이틀 */}
  <div className="text-center mb-6">
  <div className="relative inline-block mb-3">
- <div
- className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto border border-indigo-500/30 shadow-lg shadow-indigo-500/10"
- style={{
- background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)",
- }}
- >
- <svg
- viewBox="0 0 100 100"
- fill="none"
- xmlns="http://www.w3.org/2000/svg"
- className="w-10 h-10"
- >
- <defs>
- <linearGradient
- id="iconGrad"
- x1="0"
- y1="0"
- x2="100"
- y2="100"
- gradientUnits="userSpaceOnUse"
- >
- <stop offset="0%" stopColor="#a5b4fc" />
- <stop offset="100%" stopColor="#6366f1" />
- </linearGradient>
- </defs>
- <path
- d="M25 52 L42 69 L75 31"
- stroke="url(#iconGrad)"
- strokeWidth="10"
- strokeLinecap="round"
- strokeLinejoin="round"
- />
- <path
- d="M78 22 L80 27 L85 27 L81 31 L82 36 L78 33 L74 36 L75 31 L71 27 L76 27 Z"
- fill="#FCD34D"
- />
- </svg>
- </div>
+ <img src="/images/brand/alchan-logo-512.webp" alt="" width="88" height="88" fetchPriority="high" className="block w-[88px] h-[88px]" />
  </div>
  <h1 className="text-3xl font-normal text-slate-800 font-jua">알찬</h1>
  <p className="text-slate-400 text-sm mt-1">학급 경제 교육</p>

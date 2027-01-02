@@ -2,7 +2,10 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/brand/favicon-32.png?v=20270102" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/images/brand/favicon-96.png?v=20270102" />
+    <!-- 시작 화면 로고 — 글자와 같이 뜨게 먼저 받는다(아래 #splash-screen 의 img 와 주소가 같아야 한 번만 받는다) -->
+    <link rel="preload" as="image" type="image/webp" href="/images/brand/alchan-logo-160.webp" fetchpriority="high" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 
     <!-- PWA 메타 태그 -->
@@ -26,7 +29,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:title" content="알찬 - 학급경제 시뮬레이션 교육 앱 | 교실경제 체험학습" />
     <meta property="og:description" content="학생들이 직접 은행, 주식, 부동산, 세금, 직업 활동을 체험하며 배우는 학급경제 시뮬레이션. 초등 교실경제 교육 앱." />
-    <meta property="og:image" content="https://inconomysu-class.web.app/icons/icon-512x512.png" />
+    <meta property="og:image" content="https://inconomysu-class.web.app/icons/icon-512x512.png?v=20270102" />
     <meta property="og:url" content="https://inconomysu-class.web.app" />
     <meta property="og:locale" content="ko_KR" />
     <meta property="og:site_name" content="알찬 - 학급경제 교육" />
@@ -35,7 +38,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="알찬 - 학급경제 시뮬레이션 교육 앱" />
     <meta name="twitter:description" content="학생들이 직접 은행, 주식, 부동산, 세금, 직업 활동을 체험하며 배우는 학급경제 시뮬레이션 교육 앱." />
-    <meta name="twitter:image" content="https://inconomysu-class.web.app/icons/icon-512x512.png" />
+    <meta name="twitter:image" content="https://inconomysu-class.web.app/icons/icon-512x512.png?v=20270102" />
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -64,12 +67,13 @@
         "@type": "Organization",
         "name": "알찬 Corp."
       },
-      "image": "https://inconomysu-class.web.app/icons/icon-512x512.png"
+      "image": "https://inconomysu-class.web.app/icons/icon-512x512.png?v=20270102"
     }
     </script>
 
-    <!-- 홈 화면 아이콘 (없는 파일을 가리키면 호스팅이 index.html 을 대신 준다 — src/test/firebase/bootAssets.test.js 가 막는다) -->
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <!-- 홈 화면 아이콘 (없는 파일을 가리키면 호스팅이 index.html 을 대신 준다 — src/test/firebase/bootAssets.test.js 가 막는다).
+         그림은 1년 동안 저장된다(firebase.json immutable) — 그림을 바꾸면 주소 끝의 ?v= 도 바꿔야 옛 아이콘이 안 남는다(manifest.json 도) -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20270102" />
 
     <!-- Manifest -->
     <link rel="manifest" href="/manifest.json" />
@@ -137,23 +141,9 @@
       }
       #splash-screen .logo {
         position: relative;
+        display: block;
         width: 96px;
         height: 96px;
-        background: rgba(99,102,241,0.15);
-        backdrop-filter: blur(10px);
-        border-radius: 24px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 20px 60px rgba(99,102,241,0.2);
-        border: 1px solid rgba(99,102,241,0.3);
-      }
-      #splash-screen .logo svg {
-        width: 64px;
-        height: 64px;
-      }
-      #splash-screen .spinner {
-        display: none;
       }
       /* Jua 폰트 로딩 전에도 시스템 폰트로 즉시 노출 (글씨체는 로드 후 스왑) */
       #splash-screen .title {
@@ -229,19 +219,7 @@
     <div id="splash-screen">
       <div class="logo-container">
         <div class="logo-glow"></div>
-        <div class="logo">
-          <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="checkGradient" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="100%" stop-color="#e0e7ff"/>
-              </linearGradient>
-            </defs>
-            <path d="M25 52 L42 69 L75 31" stroke="url(#checkGradient)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M78 22 L80 27 L85 27 L81 31 L82 36 L78 33 L74 36 L75 31 L71 27 L76 27 Z" fill="#FCD34D"/>
-          </svg>
-          <div class="spinner"></div>
-        </div>
+        <img class="logo" src="/images/brand/alchan-logo-160.webp" alt="" width="96" height="96" decoding="sync" fetchpriority="high" />
       </div>
       <div class="title">알찬</div>
       <div class="subtitle">경제 교육</div>

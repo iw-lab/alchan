@@ -48,57 +48,11 @@ import { launchLearningApp } from "../services/appLaunch";
 // ============================================
 // 앱 아이콘 컴포넌트 (export하여 다른 곳에서도 사용)
 // ============================================
-const AppIcon = ({ className, style }) => (
-  <svg
-    className={className}
-    style={style}
-    viewBox="0 0 100 100"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-  >
-    <defs>
-      <linearGradient
-        id="iconGradient"
-        x1="0"
-        y1="0"
-        x2="100"
-        y2="100"
-        gradientUnits="userSpaceOnUse"
-      >
-        <stop offset="0%" stopColor="#7C3AED" />
-        <stop offset="100%" stopColor="#4F46E5" />
-      </linearGradient>
-      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-        <feMerge>
-          <feMergeNode in="coloredBlur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
-    <rect
-      x="5"
-      y="5"
-      width="90"
-      height="90"
-      rx="22"
-      fill="url(#iconGradient)"
-    />
-    <path
-      d="M28 52 L42 66 L72 36"
-      stroke="white"
-      strokeWidth="10"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      filter="url(#glow)"
-    />
-    <path
-      d="M75 25 L77 30 L82 30 L78 34 L79 39 L75 36 L71 39 L72 34 L68 30 L73 30 Z"
-      fill="#FFD700"
-      stroke="#B45309"
-      strokeWidth="1"
-    />
-  </svg>
+// 펼친 메뉴는 보라 카드에 얼굴이 묻혀서 바탕이 있는 앱 아이콘을, 접은 메뉴는 얼굴만 쓴다.
+const AppIcon = ({ collapsed = false }) => collapsed ? (
+  <img src="/images/brand/alchan-logo-160.webp" alt="알찬" width="36" height="36" className="block w-9 h-9" />
+) : (
+  <img src="/icons/icon-192x192.png?v=20270102" alt="" width="48" height="48" className="block w-12 h-12 shrink-0" />
 );
 
 // 메뉴 구조는 config/menuItems.js — 화면 제목 줄도 같은 이름·그림·색을 쓴다
@@ -940,7 +894,7 @@ export default function AlchanSidebar({
         {/* 로고 */}
         <div className="h-16 min-h-16 flex items-center justify-center" style={{ borderBottom: '1px solid var(--border-primary)' }}>
           <div className="p-1.5 rounded-lg" style={{ border: '1px solid var(--border-primary)' }}>
-            <AppIcon style={{ width: "32px", height: "32px" }} />
+            <AppIcon collapsed />
           </div>
         </div>
 
@@ -1033,9 +987,7 @@ export default function AlchanSidebar({
         {/* 알찬 얼굴이라 둥근 카드 + ALCHAN 을 유지한다 — 12-22 정리 때 빠져 «단조롭다»고 되돌렸다 */}
         <div data-testid="sidebar-brand" className="h-[72px] min-h-[72px] mx-4 mt-3 flex items-center relative rounded-2xl overflow-hidden" style={{ background: 'linear-gradient(115deg, #3730a3, #4f46e5 60%, #7c3aed)', boxShadow: '0 4px 14px rgba(67, 56, 202, 0.28)' }}>
           <div className="flex items-center gap-3.5 px-4 w-full relative z-10">
-            <div className="p-1.5 rounded-xl bg-white/20">
-              <AppIcon style={{ width: "36px", height: "36px" }} />
-            </div>
+            <AppIcon />
             <div className="flex flex-col justify-center">
               <span className="text-[22px] font-black leading-tight font-jua text-white">
                 알찬

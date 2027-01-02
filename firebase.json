@@ -151,8 +151,8 @@
     ],
     "redirects": [
       {
-        "source": "/images/:path*",
-        "destination": "https://alchan-img.pages.dev/images/:path*",
+        "source": "/images/learning/:path*",
+        "destination": "https://alchan-img.pages.dev/images/learning/:path*",
         "type": 301
       },
       {

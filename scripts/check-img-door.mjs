@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 그림 문 검사 — firebase.json 이 /images/** · /avatar-shop/** 를 alchan-img.pages.dev 로 넘기므로,
+ * 그림 문 검사 — firebase.json 이 /images/learning/** · /avatar-shop/** 를 alchan-img.pages.dev 로 넘기므로,
  * build/ 의 그림이 그 문에 «같은 크기로» 다 있어야 한다. 없으면 배포 직후 그림이 깨진다.
  * 2026-11-12 Firebase Hosting 전송비 0 처방(scripts/deploy-img-door.sh). CI(deploy.yml) 배포 전 단계 — node_modules 없이 돈다.
  *   빠졌으면: 로컬에서 npm run build → bash scripts/deploy-img-door.sh → 커밋·push
@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fb = JSON.parse(readFileSync(join(ROOT, "firebase.json"), "utf8"));
 const reds = (fb.hosting?.redirects ?? []).filter((r) => String(r.destination).startsWith("https://"));
-const DIRS = ["images", "avatar-shop"];
+// 로고(images/brand)는 첫 화면이라 넘기지 않고 알찬이 직접 내보낸다(합쳐 60KB 안쪽·1년 저장).
+const DIRS = ["images/learning", "avatar-shop"];
 const miss = [];
 for (const d of DIRS) {
   const r = reds.find((x) => x.source.startsWith(`/${d}/`));

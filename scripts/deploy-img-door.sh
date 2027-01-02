@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 그림 문(alchan-img.pages.dev) — Firebase Hosting 의 /images/** · /avatar-shop/** 를 301 로 여기로 넘긴다(firebase.json redirects).
+# 그림 문(alchan-img.pages.dev) — Firebase Hosting 의 /images/learning/** · /avatar-shop/** 를 301 로 여기로 넘긴다(firebase.json redirects).
 # 왜(2026-11-12 사용자 «둘다 모두 그런방식으로» · 선행쌤 예산 알림의 같은 처방): Firebase 무료 전송 = 하루 360MB.
 #   Cloudflare Pages 정적 전송은 무료·무제한(korea 계정). 학교 망에서 pages.dev 는 열린다(게임 70여 개).
 # 그림을 바꾸거나 더하면 build 후 이걸 먼저 돌린다 — CI 배포 전 scripts/check-img-door.mjs 가 빠진 그림을 막는다.
