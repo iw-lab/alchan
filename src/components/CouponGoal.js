@@ -10,6 +10,7 @@ import {
   Ticket,
   Sparkles,
 } from "lucide-react";
+import { getCurrencyUnit } from "../utils/numberFormatter";
 
 // 원형 프로그레스 컴포넌트 (축소 버전)
 const CircularProgress = ({
@@ -431,7 +432,7 @@ export default function CouponGoal({
             {typeof couponValue === "number"
               ? couponValue.toLocaleString()
               : "0"}
-            원
+            {getCurrencyUnit()}
           </div>
         </div>
       </div>

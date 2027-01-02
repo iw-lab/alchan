@@ -29,6 +29,8 @@ import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { promptDialog } from "../../utils/promptDialog";
 import { numberedStudentName } from "../../utils/studentOrder";
+// 말한 사람·증거 낸 사람은 지금 별명으로(문서의 userName·uploaderName 은 굳은 글자). 못 찾으면 «친구».
+import { currentNickname } from "../../utils/displayName";
 // 재판방 3D 비주얼(CourtroomScene)은 2026-08-03 제거 — 활성화된 적 없는 WIP인데
 // 에셋 11MB를 배포마다 끌고 다녔다. 재판 기능 자체는 아래 패널에서 그대로 동작한다.
 
@@ -803,7 +805,7 @@ const TrialRoom = ({ roomId, classCode, currentUser, users, onClose }) => {
                   ) : (
                     <div className="chat-message">
                       <span className="message-author" style={{ color: getRoleColor(msg.userRole) }}>
-                        {msg.userName}:
+                        {currentNickname(msg.userId, users)}:
                       </span>
                       <span className="message-text">{msg.text}</span>
                     </div>
@@ -828,7 +830,7 @@ const TrialRoom = ({ roomId, classCode, currentUser, users, onClose }) => {
               {evidence.map((item) => (
                 <div key={item.id} className="evidence-item">
                   <a href={item.url} target="_blank" rel="noopener noreferrer">{item.fileName}</a>
-                  <span className="evidence-uploader">- {item.uploaderName}</span>
+                  <span className="evidence-uploader">- {currentNickname(item.uploadedBy, users)}</span>
                 </div>
               ))}
             </div>

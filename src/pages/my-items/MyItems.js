@@ -1,5 +1,5 @@
 // src/pages/my-items/MyItems.js
-import { normalizeCurrencyText } from "../../utils/numberFormatter";
+import { normalizeCurrencyText, getCurrencyUnit } from "../../utils/numberFormatter";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useItems } from "../../contexts/ItemContext";
@@ -709,7 +709,7 @@ const MyItems = () => {
                               onClick={() => {
                                 handleOpenSellToTreasuryModal(group);
                               }}
-                              title={`국고에 팔면 1개에 ${getTreasuryBuyback(group).unitPrice.toLocaleString()}원`}
+                              title={`국고에 팔면 1개에 ${getTreasuryBuyback(group).unitPrice.toLocaleString()}${getCurrencyUnit()}`}
                             >
                               국고에 팔기
                             </button>
@@ -1103,7 +1103,7 @@ const MyItems = () => {
                   {getTreasuryBuyback(
                     sellToTreasuryModal.group,
                   ).unitPrice.toLocaleString()}
-                  원
+                  {getCurrencyUnit()}
                 </strong>
                 . {BUYBACK_REASON[getTreasuryBuyback(sellToTreasuryModal.group).basis]}
               </p>
@@ -1130,7 +1130,7 @@ const MyItems = () => {
                     getTreasuryBuyback(sellToTreasuryModal.group).unitPrice *
                     sellToTreasuryModal.quantity
                   ).toLocaleString()}
-                  원
+                  {getCurrencyUnit()}
                 </strong>
               </div>
             </div>

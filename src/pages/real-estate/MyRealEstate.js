@@ -5,7 +5,7 @@ import { functions } from "../../firebase";
 import { Button } from "../../components/ui/index";
 import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
-import { plainStudentName } from "../../utils/studentOrder";
+import { currentNickname } from "../../utils/displayName";
 import { arrearsOf, inboxTotal, isPaused, money, nextRentMs, rentDateText, rentDayOf } from "../../utils/rent";
 
 const names = (items) => items.map((i) => `${i.propertyId}번 집`).join(", ");
@@ -13,7 +13,7 @@ const Row = ({ children, onClick }) => (
   <li><button type="button" onClick={onClick} className="w-full min-h-[48px] text-left rounded-xl border border-slate-200 bg-white px-3 py-2 text-[15px] text-slate-900 hover:border-indigo-400">{children}</button></li>
 );
 
-export default function MyRealEstate({ user, properties, settings, onOpen, onClaimed, now = Date.now() }) {
+export default function MyRealEstate({ user, members = [], properties, settings, onOpen, onClaimed, now = Date.now() }) {
   const [busy, setBusy] = useState(false);
   const [got, setGot] = useState(null); // 방금 받은 월세
   const mine = properties.filter((p) => p.owner === user.id);
@@ -72,7 +72,7 @@ export default function MyRealEstate({ user, properties, settings, onOpen, onCla
             {mine.map((p) => (
               <Row key={p.id} onClick={() => onOpen(p)}>
                 <b>{p.id}번 집</b>{" "}
-                {p.tenantId === user.id ? "내가 살아요 (월세 없음)" : p.tenantId ? <>{plainStudentName({ name: p.tenantName }) || "세입자"} · 매주 <b>{money(p.rent)}</b></> : "빈집이에요. 들어올 친구를 찾아보세요"}
+                {p.tenantId === user.id ? "내가 살아요 (월세 없음)" : p.tenantId ? <>{currentNickname(p.tenantId, members)} · 매주 <b>{money(p.rent)}</b></> : "빈집이에요. 들어올 친구를 찾아보세요"}
               </Row>
             ))}
           </ul>

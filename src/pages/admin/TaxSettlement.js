@@ -14,6 +14,7 @@ import { confirmDialog } from "../../utils/confirmDialog";
 import { sortByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
 import { useRealNames, teacherStudentName } from "../../services/realNames";
 import { matchRows, shortWon } from "../../utils/taxSettlement";
+import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { maskNamesInPhoto, canvasToBase64 } from "../../utils/maskPhoto";
 import useAppointedJobTitle from "../../hooks/useAppointedJobTitle";
 import { TAX_CHIEF_TITLES } from "../../utils/jobPermissions";
@@ -66,7 +67,7 @@ const weekLabel = () => {
 const toInt = (v) => { const t = String(v).trim(); if (t === "") return 0; if (!/^[\d,]+$/.test(t)) return null; const n = Number(t.replace(/,/g, "")); return Number.isSafeInteger(n) ? n : null; };
 const HOW = { no: "", pick: "", nono: "번호를 못 읽었어요 — 학생을 골라 주세요", none: "이 번호 학생이 없어요 — 골라 주세요", many: "같은 번호 학생이 여럿 — 골라 주세요", dup: "같은 번호가 위에 있음 — 골라 주세요" };
 
-function MoneyInput({ value, onChange, label, unit = "원", wide = false }) {
+function MoneyInput({ value, onChange, label, unit = getCurrencyUnit(), wide = false }) {
   return (
     <label className="flex min-w-0 items-center gap-1">
       <span className="sr-only">{label}</span>
@@ -183,8 +184,8 @@ export default function TaxSettlement() {
     if (usedTwice.size) { toast.error("같은 학생이 두 줄에 골라져 있어요. 한 줄은 바꿔 주세요."); return; }
     submittingRef.current = true; // 확인창을 띄우기 전에 잠근다 — 대기 중 두 번 눌러 두 번 들어가지 않게(8way gemini)
     const parts = [
-      sum.fine ? `벌금 ${sum.fine.toLocaleString()}원 → 국고` : "",
-      sum.prize ? `상금 ${sum.prize.toLocaleString()}원 → 학생` : "",
+      sum.fine ? `벌금 ${sum.fine.toLocaleString()}${getCurrencyUnit()} → 국고` : "",
+      sum.prize ? `상금 ${sum.prize.toLocaleString()}${getCurrencyUnit()} → 학생` : "",
       sum.coupon ? `쿠폰 ${sum.coupon.toLocaleString()}개 → 학생` : "",
     ].filter(Boolean).join("\n");
     const warn = [
@@ -327,7 +328,7 @@ export default function TaxSettlement() {
                         </div>
                         {l.unsure && <p className="mt-1.5 text-xs text-amber-800">노란 칸은 글씨가 애매해요 — 위 사진의 그 칸과 비교해 <b>아래 합계를 고쳐 주세요</b>(고친 숫자 그대로 들어가요).</p>}
                         <div className="mt-2 grid grid-cols-3 gap-2">
-                          {[["벌금", "fine", "원"], ["상금", "prize", "원"], ["쿠폰", "coupon", "개"]].map(([name, k, unit]) => (
+                          {[["벌금", "fine", getCurrencyUnit()], ["상금", "prize", getCurrencyUnit()], ["쿠폰", "coupon", "개"]].map(([name, k, unit]) => (
                             <div key={k} className="min-w-0">
                               <div className="mb-0.5 text-xs font-semibold text-slate-500">{name}</div>
                               <MoneyInput wide label={`${l.row.no ?? "?"}번 ${name}`} unit={unit} value={l[k]} onChange={(v) => setLine(l.key, { [k]: v })} />
@@ -387,7 +388,7 @@ export default function TaxSettlement() {
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
                   <div className="text-sm text-slate-700">
-                    학생 <b>{ready.length}</b>명 · 벌금 <b>{shortWon(sum.fine)}</b>원 · 상금 <b>{shortWon(sum.prize)}</b>원 · 쿠폰 <b>{sum.coupon}</b>개
+                    학생 <b>{ready.length}</b>명 · 벌금 <b>{shortWon(sum.fine)}</b>{getCurrencyUnit()} · 상금 <b>{shortWon(sum.prize)}</b>{getCurrencyUnit()} · 쿠폰 <b>{sum.coupon}</b>개
                     {unmatched.length > 0 && <span className="ml-2 text-amber-700">· 학생 미선택 {unmatched.length}줄(빠짐)</span>}
                     {goNegative.length > 0 && <span className="ml-2 text-red-600">· 마이너스 예정 {goNegative.length}명</span>}
                   </div>
@@ -397,7 +398,7 @@ export default function TaxSettlement() {
             )}
             {result && (
               <Card className="mt-4">
-                <p className="font-semibold text-emerald-700">✓ {result.count}명 정산 완료 — 벌금 {result.fineSum.toLocaleString()}원 · 상금 {result.prizeSum.toLocaleString()}원 · 쿠폰 {result.couponSum}개</p>
+                <p className="font-semibold text-emerald-700">✓ {result.count}명 정산 완료 — 벌금 {result.fineSum.toLocaleString()}{getCurrencyUnit()} · 상금 {result.prizeSum.toLocaleString()}{getCurrencyUnit()} · 쿠폰 {result.couponSum}개</p>
                 {result.skipped?.length > 0 && <p className="mt-1 text-sm text-slate-600">건너뜀 {result.skipped.length}명: {result.skipped.map((s) => `${nameOf(s.userId) || "?"}(${s.reason})`).join(", ")}</p>}
                 {result.negative?.length > 0 && <p className="mt-1 text-sm text-red-600">마이너스가 된 학생: {result.negative.map(nameOf).join(", ")}</p>}
                 {result.failures?.length > 0 && (

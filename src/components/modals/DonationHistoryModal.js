@@ -6,6 +6,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { logger } from "../../utils/logger";
 import { useBackClose } from "../../hooks/useBackClose";
 import { compareByStudentNumber, plainStudentName, studentNumberOf } from "../../utils/studentOrder";
+import { currentNickname } from "../../utils/displayName";
 import StudentNo from "../ui/StudentNo";
 const DonationHistoryModal = memo(function DonationHistoryModal({
   showDonationHistoryModal,
@@ -156,9 +157,6 @@ const DonationHistoryModal = memo(function DonationHistoryModal({
             allStudentIds.add(donorId);
           });
 
-          // 학생 정보를 담을 Map 생성
-          const studentInfoMap = new Map();
-
           // 학번(utils/studentOrder) — 표 맨 앞에 크게, 순서도 학번 순
           const studentNoMap = new Map();
 
@@ -166,28 +164,13 @@ const DonationHistoryModal = memo(function DonationHistoryModal({
           validStudents.forEach((student) => {
             const studentId = student.id || student.uid || student.userId;
             if (studentId) studentNoMap.set(studentId, studentNumberOf(student));
-            const studentName =
-              student.name || student.nickname || "알 수 없는 학생";
-            if (studentId) {
-              studentInfoMap.set(studentId, studentName);
-            }
-          });
-
-          // donations에서 이름 정보 추가 (우선순위: donations의 userName)
-          Object.keys(donationsByStudent).forEach((donorId) => {
-            if (
-              !studentInfoMap.has(donorId) ||
-              donationsByStudent[donorId].name !== "알 수 없는 사용자"
-            ) {
-              studentInfoMap.set(donorId, donationsByStudent[donorId].name);
-            }
           });
 
           // 모든 학생 목록 생성 (응모 0원 학생 포함)
           const summary = Array.from(allStudentIds)
             .map((studentId) => {
-              const studentName =
-                studentInfoMap.get(studentId) || "알 수 없는 학생";
+              // 응모 문서에 굳은 userName 대신 지금 별명(1-9) — 못 찾으면 «친구».
+              const studentName = currentNickname(studentId, validStudents);
               const donationAmount = donationsByStudent[studentId]?.amount || 0;
               const isCurrentUser = userId && studentId === userId;
 

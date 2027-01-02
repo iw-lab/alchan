@@ -37,6 +37,7 @@ import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { getNetAssetsDetail } from "../../utils/netAssets";
+import { currentNickname } from "../../utils/displayName";
 // 실시간 리스너가 변경분을 자동 반영하므로 기존 refetch 호출부는 no-op으로 호환 유지
 const noopRefetch = () => {};
 
@@ -327,10 +328,8 @@ const SettlementModal = ({
 };
 
 const TrialResults = ({ complaints, users, onOpenSettlementModal, canSettle }) => {
- const getUserNameById = (userId) => {
- const user = users.find((u) => u.id === userId);
- return user?.name || user?.displayName || userId || "알 수 없음";
- };
+ // 지금 별명(학급 구성원에서 찾음). 못 찾으면 «친구» — 아이디를 대신 보이지 않는다(1-9).
+ const getUserNameById = (userId) => currentNickname(userId, users);
 
  const resolvedComplaints = (complaints || []).filter(
  (c) => c.status === "resolved",
@@ -1239,10 +1238,8 @@ const Court = () => {
  }
  };
 
- const getUserNameById = (userId) => {
- const user = users.find((u) => u.id === userId);
- return user?.name || user?.displayName || userId || "알 수 없음";
- };
+ // 지금 별명(학급 구성원에서 찾음). 못 찾으면 «친구» — 아이디를 대신 보이지 않는다(1-9).
+ const getUserNameById = (userId) => currentNickname(userId, users);
 
  const formatDate = (dateString) => {
  if (!dateString) return "-";
@@ -1289,7 +1286,7 @@ const Court = () => {
  <BankruptcyTeacherPanel
  complaints={complaints}
  refetchComplaints={refetchComplaints}
- getUserNameById={(id) => { const u = users.find((x) => x.id === id); return u ? numberedStudentName(u) : id || "알 수 없음"; }}
+ getUserNameById={(id) => { const u = users.find((x) => x.id === id); return u ? numberedStudentName(u) : currentNickname(id, users); }}
  />
  ) : (
  <BankruptcySection refetchComplaints={refetchComplaints} />
@@ -1349,7 +1346,7 @@ const Court = () => {
  .map((room) => (
  <div key={room.id} className="room-card">
  <h4>사건번호: {room.caseNumber}</h4>
- <p>판사: {room.judgeName}</p>
+ <p>판사: {room.judgeId ? getUserNameById(room.judgeId) : "정해지지 않음"}</p>
  <p>참여자: {room.participants?.length || 0}명</p>
  <button
  className="enter-room-btn"

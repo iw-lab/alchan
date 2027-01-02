@@ -5,6 +5,7 @@ import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { toast } from "../../utils/toast";
 import { sortByStudentNumber, numberedStudentName } from "../../utils/studentOrder";
+import { currentNickname } from "../../utils/displayName";
 import { logger } from "../../utils/logger";
 import { GOV, kkamjiAction, offerTotal, fineSheets } from "../../utils/kkamji";
 
@@ -72,7 +73,7 @@ export default function KkamjiMarket({ state, reload }) {
   const giftN = toInt(gift.sheets);
   const offerN = toInt(offer.sheets);
   const offerPrice = toInt(offer.unitPrice);
-  const sellerOf = (o) => (o.sellerId === GOV ? "정부" : `${o.sellerName}님`);
+  const sellerOf = (o) => (o.sellerId === GOV ? "정부" : `${currentNickname(o.sellerId, allClassMembers)}님`);
   const friend = friends.find((f) => f.id === gift.to);
 
   const giftCard = (
@@ -199,7 +200,7 @@ export default function KkamjiMarket({ state, reload }) {
         {state.offers.map((o) => (
           <div key={o.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3" data-testid="kkamji-offer">
             <div className="min-w-0 flex-1 text-sm text-slate-700">
-              <b>{o.sellerId === GOV ? "🏛️ 정부" : o.sellerName}</b> · 깜지 {o.sheets}장 · 한 장 {won(o.unitPrice)}
+              <b>{o.sellerId === GOV ? "🏛️ 정부" : currentNickname(o.sellerId, allClassMembers)}</b> · 깜지 {o.sheets}장 · 한 장 {won(o.unitPrice)}
               <div className="text-slate-500">부가세 10% 더해서 모두 {won(offerTotal(o))}</div>
             </div>
             {o.sellerId === uid || isTeacher ? (

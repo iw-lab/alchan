@@ -17,6 +17,7 @@ import {
 } from "../../firebase";
 import { limit, orderBy } from "firebase/firestore";
 import { formatKoreanCurrency } from "../../utils/numberFormatter";
+import ShortMoney from "../../components/ShortMoney";
 import { safeTimestampToDate, getCachedFirestoreData, setCachedFirestoreData } from "../../utils/firestoreHelpers";
 import LoginWarning from "../../components/LoginWarning";
 import TransferModal from "../../components/modals/TransferModal";
@@ -567,7 +568,7 @@ export default function MyAssets() {
               className="fit-money-xl font-extrabold tracking-tight"
               style={{ color: displayCash < 0 ? "#fecaca" : "#fff" }}
             >
-              {formatKoreanCurrency(displayCash)}
+              <ShortMoney value={displayCash} />
             </div>
           </div>
           <div className="flex">
@@ -595,7 +596,7 @@ export default function MyAssets() {
               className="fit-money-md font-extrabold tracking-tight"
               style={{ color: Number(totalNetAssets) < 0 ? "#dc2626" : "#0f172a" }}
             >
-              {formatKoreanCurrency(Number(totalNetAssets))}
+              <ShortMoney value={Number(totalNetAssets)} />
             </div>
             <p className="mt-1 text-xs text-slate-600 leading-tight">
               현금+쿠폰+파킹+예적금+부동산-대출
@@ -609,7 +610,7 @@ export default function MyAssets() {
               <span className="text-sm font-bold" style={{ color: "var(--tone)" }}>파킹통장</span>
             </div>
             <div className="fit-money-md font-extrabold tracking-tight text-slate-900">
-              {formatKoreanCurrency(Number(parkingBalance))}
+              <ShortMoney value={Number(parkingBalance)} />
             </div>
             <p className="mt-1 text-xs text-slate-600">
               입출금 및 상품 가입

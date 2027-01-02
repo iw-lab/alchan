@@ -29,7 +29,7 @@ import { globalCache } from "../../services/globalCacheService";
 import { logger } from "../../utils/logger";
 import { getIsIdle } from "../../utils/idleManager";
 import { startBackgroundPoll } from "../../utils/backgroundPoll";
-import { getCurrencyUnit, normalizeCurrencyText } from "../../utils/numberFormatter";
+import { getCurrencyUnit, normalizeCurrencyText, formatKoreanShort } from "../../utils/numberFormatter";
 // orderBy는 firebase/firestore에서 직접 가져옵니다.
 import {
   orderBy as firebaseOrderBy,
@@ -41,6 +41,8 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { sortByStudentNumber, plainStudentName, numberedStudentName } from "../../utils/studentOrder";
 import StudentNo from "../../components/ui/StudentNo";
 import MyRealEstate from "./MyRealEstate";
+import { currentNickname } from "../../utils/displayName";
+import ShortMoney from "../../components/ShortMoney";
 import { money, RECOMMENDED, RENT_DAY_NAMES, rentDayOf } from "../../utils/rent";
 
 const DEFAULT_SETTINGS = {
@@ -924,7 +926,7 @@ const RealEstateRegistry = () => {
     const targetProperty = emptyProperties[0];
 
     if (!(await confirmDialog(
-      `'${userName}' 학생을 부동산 #${targetProperty.id}에 강제로 입주시키시겠습니까?\n\n월세: ${(targetProperty.rent / 10000).toFixed(0)}만 ${getCurrencyUnit()}\n소유자: ${targetProperty.owner === 'government' ? '정부' : targetProperty.ownerName}`
+      `'${userName}' 학생을 부동산 #${targetProperty.id}에 강제로 입주시키시겠습니까?\n\n월세: ${Number(targetProperty.rent || 0).toLocaleString()}${getCurrencyUnit()}\n소유자: ${targetProperty.owner === 'government' ? '정부' : currentNickname(targetProperty.owner, allUsersData)}`
     ))) {
       return;
     }
@@ -1137,7 +1139,7 @@ const RealEstateRegistry = () => {
       `'${targetUser.name}' 학생에게 부동산 #${targetProperty.id}${targetProperty.name ? ` (${targetProperty.name})` : ""}을(를) ` +
       `무료로 분배(소유권 이전)하시겠습니까?\n\n` +
       (hasOtherTenant
-        ? `현재 임차인(${targetProperty.tenantName || "세입자"})은 그대로 거주하며, ${targetUser.name} 학생이 집주인이 되어 월세를 받습니다.`
+        ? `현재 임차인(${currentNickname(targetProperty.tenantId, allUsersData)})은 그대로 거주하며, ${targetUser.name} 학생이 집주인이 되어 월세를 받습니다.`
         : `학생은 비용 없이 소유자가 되며 자동으로 입주합니다.`)
     ))) return;
 
@@ -1321,10 +1323,9 @@ const RealEstateRegistry = () => {
             let title = `#${propertyId}`;
 
             if (property) {
-                const ownerData = allUsersData?.find((u) => u.id === property.owner);
-                const ownerName = property.ownerName || (property.owner === "government" ? "정부" : ownerData?.name || "소유주 불명");
-                const tenantData = allUsersData?.find((u) => u.id === property.tenantId);
-                const tenantDisplayName = property.tenantName || tenantData?.name;
+                // 굳은 ownerName·tenantName 대신 지금 별명(1-9). 정부는 그대로 «정부».
+                const ownerName = property.owner === "government" ? "정부" : currentNickname(property.owner, allUsersData);
+                const tenantDisplayName = property.tenantId ? currentNickname(property.tenantId, allUsersData) : null;
 
                 title = `#${propertyId} - ${ownerName}`;
                 if (property.tenantId) {
@@ -1367,11 +1368,11 @@ const RealEstateRegistry = () => {
                 {property ? (
                   <>
                     <span className="layout-cell-owner">
-                      {property.owner === "government" ? "정부" : (property.ownerName || "소유주")}
+                      {property.owner === "government" ? "정부" : currentNickname(property.owner, allUsersData)}
                     </span>
                     <span className="layout-cell-price">{shortPrice(property.price)}</span>
                     {property.tenantId && (
-                      <span className="layout-cell-tenant">🏠 {property.tenantName || "세입자"}</span>
+                      <span className="layout-cell-tenant">🏠 {currentNickname(property.tenantId, allUsersData)}</span>
                     )}
                     {property.forSale && (
                       <span className="layout-cell-tenant" style={{color:'#b91c1c'}}>판매중</span>
@@ -1424,13 +1425,11 @@ const RealEstateRegistry = () => {
     );
 
 
-    const ownerData = allUsersData?.find((u) => u.id === property.owner);
     const ownerName =
       property.owner === "government"
         ? "정부"
-        : property.ownerName || ownerData?.name || "소유주 불명";
-    const tenantData = allUsersData?.find((u) => u.id === property.tenantId);
-    const tenantName = property.tenantName || tenantData?.name;
+        : currentNickname(property.owner, allUsersData);
+    const tenantName = property.tenantId ? currentNickname(property.tenantId, allUsersData) : null;
 
     let tenancyButton;
     if (isTenantOfThisProperty) {
@@ -1495,13 +1494,13 @@ const RealEstateRegistry = () => {
               <div className="quick-info-row">
                 <span className="detail-label">부동산 가격</span>
                 <span className="detail-value">
-                  {(property.price / 10000).toFixed(0)}만 {getCurrencyUnit()}
+                  {Number(property.price || 0).toLocaleString()}{getCurrencyUnit()}
                 </span>
               </div>
               <div className="quick-info-row">
                 <span className="detail-label">월세</span>
                 <span className="detail-value">
-                  {(property.rent / 10000).toFixed(0)}만 {getCurrencyUnit()}
+                  {Number(property.rent || 0).toLocaleString()}{getCurrencyUnit()}
                 </span>
               </div>
               {tenantName && (
@@ -1517,7 +1516,7 @@ const RealEstateRegistry = () => {
                     className="detail-value"
                     style={{ color: "#ef4444", fontWeight: "bold" }}
                   >
-                    {(property.salePrice / 10000).toFixed(0)}만 {getCurrencyUnit()}
+                    {Number(property.salePrice || 0).toLocaleString()}{getCurrencyUnit()}
                   </span>
                 </div>
               )}
@@ -1541,7 +1540,7 @@ const RealEstateRegistry = () => {
                         (property.forSale ? property.salePrice : property.price)
                     }
                   >
-                    구매하기{property.forSale ? ` (${(property.salePrice / 10000).toFixed(0)}만 ${getCurrencyUnit()})` : ""}
+                    구매하기{property.forSale ? ` (${Number(property.salePrice || 0).toLocaleString()}${getCurrencyUnit()})` : ""}
                   </button>
                 )}
               {!isGovProperty && !isOwner && (
@@ -1551,7 +1550,7 @@ const RealEstateRegistry = () => {
                   disabled={operationLoading}
                 >
                   💬 {myPendingOffer
-                    ? `제시 수정 (${(myPendingOffer.offerPrice / 10000).toFixed(0)}만 ${getCurrencyUnit()})`
+                    ? `제시 수정 (${Number(myPendingOffer.offerPrice || 0).toLocaleString()}${getCurrencyUnit()})`
                     : "가격 제시"}
                 </button>
               )}
@@ -1620,15 +1619,11 @@ const RealEstateRegistry = () => {
             currentUser && property.tenantId === currentUser.id;
           const isGovProperty = property.owner === 'government';
 
-          const ownerData = allUsersData?.find((u) => u.id === property.owner);
           const ownerName =
             property.owner === "government"
               ? "정부"
-              : property.ownerName || ownerData?.name || "소유주 불명";
-          const tenantData = allUsersData?.find(
-            (u) => u.id === property.tenantId
-          );
-          const tenantNameDisplay = property.tenantName || tenantData?.name;
+              : currentNickname(property.owner, allUsersData);
+          const tenantNameDisplay = property.tenantId ? currentNickname(property.tenantId, allUsersData) : null;
           let propertyClass = "property-card";
           if (property.owner === "government") propertyClass += " government";
           else if (isOwner) propertyClass += " owned";
@@ -1705,13 +1700,13 @@ const RealEstateRegistry = () => {
                 <div className="info-row">
                   <span className="label">가격</span>
                   <span className="value">
-                    {(property.price / 10000).toFixed(0)}만 {getCurrencyUnit()}
+                    <ShortMoney value={property.price} />
                   </span>
                 </div>
                 <div className="info-row">
                   <span className="label">월세</span>
                   <span className="value">
-                    {(property.rent / 10000).toFixed(0)}만 {getCurrencyUnit()}
+                    <ShortMoney value={property.rent} />
                   </span>
                 </div>
                 {tenantNameDisplay && (
@@ -1724,7 +1719,7 @@ const RealEstateRegistry = () => {
                   <div className="info-row sale-price">
                     <span className="label">판매가</span>
                     <span className="value">
-                      {(property.salePrice / 10000).toFixed(0)}만 {getCurrencyUnit()}
+                      <ShortMoney value={property.salePrice} />
                     </span>
                   </div>
                 )}
@@ -1824,7 +1819,7 @@ const RealEstateRegistry = () => {
         <div className="exchange-content">
           {renderPropertyLayout()}
           {!isAdmin() && currentUser && !propertiesLoading && (
-            <MyRealEstate user={currentUser} properties={properties} settings={settings} onOpen={setShowQuickAction} onClaimed={refreshUserDocument} />
+            <MyRealEstate user={currentUser} members={allUsersData} properties={properties} settings={settings} onOpen={setShowQuickAction} onClaimed={refreshUserDocument} />
           )}
           {isAdmin() && (
             <div className="admin-controls">
@@ -1859,7 +1854,7 @@ const RealEstateRegistry = () => {
               (o) => o.buyerId === currentUser?.id && o.status === "pending"
             );
             if (received.length === 0 && sent.length === 0) return null;
-            const won = (v) => `${(Number(v) / 10000).toFixed(0)}만 ${getCurrencyUnit()}`;
+            const won = (v) => `${(Number(v) || 0).toLocaleString()}${getCurrencyUnit()}`; // 제안 수락·거절 판단 — 전체 금액
             return (
               <div className="properties-section re-offers-section">
                 {received.length > 0 && (
@@ -1870,7 +1865,7 @@ const RealEstateRegistry = () => {
                         <div key={o.id} className="re-offer-card">
                           <div className="re-offer-info">
                             <b>#{o.propertyId} {o.propertyName}</b>
-                            <span>{o.buyerName}님이 {won(o.offerPrice)} 제시</span>
+                            <span>{currentNickname(o.buyerId, allUsersData)}님이 {won(o.offerPrice)} 제시</span>
                           </div>
                           <div className="re-offer-actions">
                             <button
@@ -1997,11 +1992,7 @@ const RealEstateRegistry = () => {
                     <span className="detail-value">
                       {selectedProperty.owner === "government"
                         ? "정부"
-                        : selectedProperty.ownerName ||
-                          allUsersData?.find(
-                            (u) => u.id === selectedProperty.owner
-                          )?.name ||
-                          "소유주 불명"}
+                        : currentNickname(selectedProperty.owner, allUsersData)}
                     </span>
                   </div>
                   <div className="detail-row">
@@ -2020,11 +2011,7 @@ const RealEstateRegistry = () => {
                     <div className="detail-row">
                       <span className="detail-label">세입자</span>
                       <span className="detail-value">
-                        {selectedProperty.tenantName ||
-                          allUsersData?.find(
-                            (u) => u.id === selectedProperty.tenantId
-                          )?.name ||
-                          "세입자 불명"}
+                        {currentNickname(selectedProperty.tenantId, allUsersData)}
                       </span>
                     </div>
                   )}
@@ -2245,7 +2232,7 @@ const RealEstateRegistry = () => {
                           <option value="">— 부동산 선택 ({distributable.length}개 분배 가능) —</option>
                           {distributable.map((p) => (
                             <option key={p.id} value={p.id}>
-                              #{p.id}{p.name ? ` ${p.name}` : ''} · {((p.price || 0) / 10000).toLocaleString()}만{getCurrencyUnit()}{p.tenantId ? ` · 임차중(${p.tenantName || '세입자'})` : ' · 빈집'}
+                              #{p.id}{p.name ? ` ${p.name}` : ''} · {formatKoreanShort(p.price || 0, getCurrencyUnit())}{p.tenantId ? ` · 임차중(${currentNickname(p.tenantId, allUsersData)})` : ' · 빈집'}
                             </option>
                           ))}
                         </select>

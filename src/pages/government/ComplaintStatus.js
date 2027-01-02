@@ -1,5 +1,6 @@
 // src/ComplaintStatus.js (가이드 - 실제 코드는 다를 수 있음)
 import React from "react";
+import { currentNickname } from "../../utils/displayName";
 
 // 필요한 props들을 받습니다 (complaints, users, isAdmin, currentUserId, onVote, onStartTrial, onOpenJudgment 등)
 const ComplaintStatus = ({
@@ -20,8 +21,7 @@ const ComplaintStatus = ({
   // 기소 담당 또는 판사 또는 관리자 중 하나라도 해당하면 수정/삭제 등 공통 권한
   const hasAnyPrivileges =
     isAdmin || hasProsecutorPrivileges || hasJudgePrivileges;
-  const getUserNameById = (userId) =>
-    users.find((u) => u.id === userId)?.name || "알 수 없음";
+  const getUserNameById = (userId) => currentNickname(userId, users);
 
   // 상태별로 카드를 그룹화하거나 정렬할 수 있습니다.
   // const pending = complaints.filter(c => c.status === 'pending');

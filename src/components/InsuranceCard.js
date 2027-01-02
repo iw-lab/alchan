@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { fetchInsurancePolicy, fetchFinanceSwitches, buyInsurance } from "../firebase/db/finance";
 import { quotePremium, policyView, TERM_DAYS } from "../utils/insurance";
-import { formatKoreanCurrency } from "../utils/numberFormatter";
+import { formatKoreanCurrency, getCurrencyUnit } from "../utils/numberFormatter";
 import { toast } from "../utils/toast";
 import { logger } from "../utils/logger";
 
@@ -85,7 +85,7 @@ export default function InsuranceCard({ userId, classCode, cash, onBought }) {
               </div>
             )
           ) : (
-            <p className="mt-2 text-xs text-slate-700">보험료(최소 100원)를 낼 현금이 있어야 가입할 수 있어요.</p>
+            <p className="mt-2 text-xs text-slate-700">보험료(최소 100{getCurrencyUnit()})를 낼 현금이 있어야 가입할 수 있어요.</p>
           )}
         </>
       )}

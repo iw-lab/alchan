@@ -14,6 +14,7 @@ import { logger } from "../../utils/logger";
 import pageCss from "./StudentRequest.css?inline";
 import { usePageCss } from "../../hooks/usePageCss";
 import { toast } from "../../utils/toast";
+import { getCurrencyUnit } from "../../utils/numberFormatter";
 
 const StudentRequest = () => {
   usePageCss(pageCss);
@@ -346,10 +347,10 @@ const StudentRequest = () => {
 
       {pricePerSong > 0 && (
         <div className="price-info">
-          1곡당 {pricePerSong.toLocaleString()} 알찬 · ⚡ 우선 신청{" "}
-          {priorityPrice.toLocaleString()} 알찬
+          1곡당 {pricePerSong.toLocaleString()}{getCurrencyUnit()} · ⚡ 우선 신청{" "}
+          {priorityPrice.toLocaleString()}{getCurrencyUnit()}
           {user && userDoc && (
-            <span> (보유: {(userDoc.cash || 0).toLocaleString()})</span>
+            <span> (보유: {(userDoc.cash || 0).toLocaleString()}{getCurrencyUnit()})</span>
           )}
         </div>
       )}
@@ -360,7 +361,7 @@ const StudentRequest = () => {
           <p>음악 신청이 완료되었습니다!</p>
           {pricePerSong > 0 && (
             <p style={{ color: "#a5b4fc", fontSize: "0.9rem" }}>
-              {requestCost.toLocaleString()} 알찬이 차감되었습니다.
+              {requestCost.toLocaleString()}{getCurrencyUnit()} 냈어요.
               {isPriority && " (⚡ 우선 신청 — 대기열 맨 앞에 배치돼요)"}
             </p>
           )}
@@ -696,7 +697,7 @@ const StudentRequest = () => {
                     onChange={(e) => setIsPriority(e.target.checked)}
                     style={{ width: "16px", height: "16px", cursor: "pointer" }}
                   />
-                  ⚡ 우선 신청권 ({priorityPrice.toLocaleString()} 알찬) —
+                  ⚡ 우선 신청권 ({priorityPrice.toLocaleString()}{getCurrencyUnit()}) —
                   지금 나오는 곡이 끝나면 대기 중인 곡보다 먼저 재생돼요
                 </label>
               )}
@@ -708,7 +709,7 @@ const StudentRequest = () => {
                 {isRequesting
                   ? "신청 중..."
                   : pricePerSong > 0
-                    ? `${requestCost.toLocaleString()} 알찬으로 ${isPriority ? "⚡ 우선 " : ""}신청하기`
+                    ? `${requestCost.toLocaleString()}${getCurrencyUnit()} 내고 ${isPriority ? "⚡ 우선 " : ""}신청하기`
                     : "이 곡으로 신청하기"}
               </button>
             </div>

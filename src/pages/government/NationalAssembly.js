@@ -35,13 +35,15 @@ import { hasJobTitle } from "../../utils/jobPermissions";
 import { formatLawFine } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
+import { currentNickname } from "../../utils/displayName";
 import { isVetoDiscarded, vetoDeadlineOf } from "../../utils/vetoDeadline";
 // 과반 = 절반 «초과»(rules naStatusOk 와 같은 기준) — 투표 판정과 화면 안내가 같은 수를 쓴다.
 const majorityOf = (totalStudents) => Math.floor(totalStudents / 2) + 1;
 
 const NationalAssembly = () => {
   usePageCss(pageCss);
-  const { userDoc: currentUser, loading: authLoading, isAdmin } = useAuth();
+  // 제안자는 지금 별명으로(문서의 proposerName 은 낼 때 굳은 글자). 못 찾으면 «친구».
+  const { userDoc: currentUser, loading: authLoading, isAdmin, allClassMembers } = useAuth();
 
   const { data: jobs } = usePolling(
     async () => {
@@ -1005,7 +1007,7 @@ const NationalAssembly = () => {
                       <div className="law-content">
                         <p>
                           <strong>제안자:</strong>{" "}
-                          {law.proposerName || "정보 없음"}
+                          {currentNickname(law.proposerId, allClassMembers)}
                         </p>
                         <p>
                           <strong>취지:</strong> {law.purpose}
@@ -1127,7 +1129,7 @@ const NationalAssembly = () => {
                       <div className="law-content">
                         <p>
                           <strong>제안자:</strong>{" "}
-                          {law.proposerName || "정보 없음"}
+                          {currentNickname(law.proposerId, allClassMembers)}
                         </p>
                         <p>
                           <strong>취지:</strong> {law.purpose}
@@ -1190,7 +1192,7 @@ const NationalAssembly = () => {
                       <div className="law-content">
                         <p>
                           <strong>제안자:</strong>{" "}
-                          {law.proposerName || "정보 없음"}
+                          {currentNickname(law.proposerId, allClassMembers)}
                         </p>
                         <p>
                           <strong>취지:</strong> {law.purpose}

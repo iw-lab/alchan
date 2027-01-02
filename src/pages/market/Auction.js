@@ -25,6 +25,7 @@ import { usePageCss } from "../../hooks/usePageCss";
 
 import { logger } from "../../utils/logger";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
+import { currentNickname } from "../../utils/displayName";
 import {
   isNetAssetsNegative,
   NEGATIVE_ASSETS_MESSAGE,
@@ -36,7 +37,7 @@ export default function Auction() {
   // --- Context Data ---
   const authContext = useAuth();
   const itemsContext = useItems();
-  const allUsersData = authContext?.users ?? [];
+  const classMembers = authContext?.allClassMembers ?? [];
 
   const authLoading = authContext?.loading ?? true;
   const firebaseUser = !authLoading ? authContext?.user : null;
@@ -46,6 +47,9 @@ export default function Auction() {
   const balance = userDoc?.cash ?? 0;
   const currentUserId = firebaseUser?.uid || userDoc?.id;
   const classCode = userDoc?.classCode;
+  // 판매자·입찰자는 문서에 굳은 이름(sellerName)이나 id 조각이 아니라 지금 별명으로(spec 1-9)
+  const whoIs = (memberId) =>
+    memberId && memberId === currentUserId ? "나" : currentNickname(memberId, classMembers);
 
   const itemsLoading = itemsContext?.loading ?? true;
   const inventoryItems = !itemsLoading ? itemsContext?.userItems ?? [] : [];
@@ -542,7 +546,7 @@ export default function Auction() {
                         <p>현재가: <span className="price current-price">{formatPrice(auction.currentBid)}</span></p>
                       </div>
                       <p className="auction-meta">
-                        <span>입찰: {auction.bidCount || 0}회</span> | <span>판매자: {auction.seller === currentUserId ? "나" : auction.sellerName || auction.seller?.substring(0, 6)}</span>
+                        <span>입찰: {auction.bidCount || 0}회</span> | <span>판매자: {whoIs(auction.seller)}</span>
                       </p>
                       {auction.highestBidder === currentUserId && auction.seller !== currentUserId && (
                         <p className="bid-status-indicator highest">현재 최고 입찰자입니다!</p>
@@ -606,7 +610,7 @@ export default function Auction() {
                         상태: {auction.status === "ongoing" ? "진행 중" : auction.highestBidder ? "판매 완료" : "유찰됨"}
                         {auction.status === 'error' && <span className="error-text">(오류)</span>}
                       </p>
-                      {auction.highestBidder && (<p className="highest-bidder-info">최고 입찰자: {auction.highestBidder === currentUserId ? "나" : allUsersData?.find((u) => u.id === auction.highestBidder)?.name || auction.highestBidder?.substring(0, 6)}</p>)}
+                      {auction.highestBidder && (<p className="highest-bidder-info">최고 입찰자: {whoIs(auction.highestBidder)}</p>)}
                     </div>
                     <div className="item-actions">
                       {auction.status === "ongoing" && auction.bidCount === 0 && auction.seller === currentUserId && (<button className="action-button cancel-button" onClick={() => handleCancelAuction(auction.id)}>등록 취소</button>)}
@@ -649,7 +653,7 @@ export default function Auction() {
                       <p className="item-description">{auction.description || "설명 없음"}</p>
                       <p className="bid-info">내 최고 입찰가: <span className="price">{formatPrice(auction.currentBid)}</span></p>
                       <p className="meta-details">
-                        <span>남은 시간: {getTimeLeft(auction.endTime)}</span> | <span>판매자: {auction.seller === currentUserId ? "나" : auction.sellerName || auction.seller?.substring(0, 6)}</span>
+                        <span>남은 시간: {getTimeLeft(auction.endTime)}</span> | <span>판매자: {whoIs(auction.seller)}</span>
                       </p>
                       <p className="status-indicator">
                         상태:
@@ -692,9 +696,9 @@ export default function Auction() {
                           auction.highestBidder ? `최종 낙찰가: ${formatPrice(auction.currentBid)}` : `유찰됨 (시작가: ${formatPrice(auction.startPrice)})`}
                       </p>
                       <p className="meta-details">
-                        <span>총 입찰: {auction.bidCount || 0}회</span> | <span>판매자: {auction.seller === currentUserId ? "나" : auction.sellerName || auction.seller?.substring(0, 6)}</span>
+                        <span>총 입찰: {auction.bidCount || 0}회</span> | <span>판매자: {whoIs(auction.seller)}</span>
                       </p>
-                      {auction.highestBidder && (<p className="winner-info">낙찰자: {auction.highestBidder === currentUserId ? "나" : allUsersData?.find((u) => u.id === auction.highestBidder)?.name || auction.highestBidder?.substring(0, 6)}</p>)}
+                      {auction.highestBidder && (<p className="winner-info">낙찰자: {whoIs(auction.highestBidder)}</p>)}
                       {!auction.highestBidder && auction.status !== 'error' && (<p className="status-indicator unsold">유찰됨</p>)}
                     </div>
                     <div className="item-actions result-badge">

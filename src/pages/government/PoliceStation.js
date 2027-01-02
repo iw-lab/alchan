@@ -40,6 +40,7 @@ import { hasJobTitle } from "../../utils/jobPermissions";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
+import { currentNickname } from "../../utils/displayName";
 // --- Helper Components ---
 
 // EditComplaintModal: 고소장 수정 모달
@@ -433,11 +434,8 @@ const PoliceStation = () => {
  }, []);
 
  const getUserNameById = useCallback(
- (userId) => {
- if (!users || users.length === 0) return userId || "정보 없음";
- const user = users.find((u) => u.id === userId);
- return user?.name || user?.displayName || userId || "알 수 없음";
- },
+ // 지금 별명. 못 찾으면 «친구» — 아이디를 대신 보이지 않는다(1-9).
+ (userId) => currentNickname(userId, users),
  [users],
  );
 

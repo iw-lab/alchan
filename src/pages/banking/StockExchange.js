@@ -58,6 +58,7 @@ import {
   clearLocalStorageBatchCache,
 } from "./stockExchangeService";
 import { toast } from "../../utils/toast";
+import ShortMoney from "../../components/ShortMoney";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { promptDialog } from "../../utils/promptDialog";
 
@@ -2145,7 +2146,7 @@ const StockExchange = () => {
                 <div className="asset-card-info">
                   <h3>투자 평가액</h3>
                   <p className="value">
-                    {formatCurrency(portfolioStats.totalValue)}
+                    <ShortMoney value={portfolioStats.totalValue} />
                   </p>
                   <p style={{ fontSize: 12, color: "#64748b", marginTop: 4, wordBreak: "keep-all" }}>
                     보유 주식·ETF·국채 현재가
@@ -2157,9 +2158,10 @@ const StockExchange = () => {
             <div className="asset-card">
               <div className="asset-card-content">
                 <div className="asset-card-info">
-                  <h3>총 순자산</h3>
+                  {/* 나의 자산의 «총 순자산»은 쿠폰 가치를 넣는다 — 이름이 같으면 숫자가 달라 헷갈린다(1-10). 계산은 그대로. */}
+                  <h3>투자에 쓰는 자산(쿠폰 빼고)</h3>
                   <p className="value">
-                    {formatCurrency(totalNetAssets)}
+                    <ShortMoney value={totalNetAssets} />
                   </p>
                   <p style={{ fontSize: 12, color: "#64748b", marginTop: 4, wordBreak: "keep-all" }}>
                     현금+파킹+예금+적금+부동산+주식−대출
@@ -2175,7 +2177,7 @@ const StockExchange = () => {
                   <p
                     className={`value ${portfolioStats.totalProfit >= 0 ? "profit-positive" : "profit-negative"}`}
                   >
-                    {formatCurrency(portfolioStats.totalProfit)}
+                    <ShortMoney value={portfolioStats.totalProfit} />
                   </p>
                   <p style={{ fontSize: 12, color: "#64748b", marginTop: 4, wordBreak: "keep-all" }}>
                     투자 평가액 − 매수 원가

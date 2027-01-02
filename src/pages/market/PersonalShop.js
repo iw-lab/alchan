@@ -17,13 +17,14 @@ import {
 } from "firebase/firestore";
 import { db, functions, httpsCallable } from "../../firebase";
 import { useAuth } from "../../contexts/AuthContext";
+import { currentNickname } from "../../utils/displayName";
 import { useCurrency } from "../../contexts/CurrencyContext";
 import { useItems } from "../../contexts/ItemContext";
 import { useBackClose } from "../../hooks/useBackClose";
 import pageCss from "./PersonalShop.css?inline";
 import { usePageCss } from "../../hooks/usePageCss";
 import { logger } from "../../utils/logger";
-import { formatKoreanCurrency } from "../../utils/numberFormatter";
+import { formatKoreanCurrency, formatShopPrice } from "../../utils/numberFormatter";
 import {
   isNetAssetsNegative,
   NEGATIVE_ASSETS_MESSAGE,
@@ -554,7 +555,7 @@ const PurchaseModal = ({ isOpen, onClose, product, shop, onConfirm }) => {
 };
 
 // ==================== 상점 카드 컴포넌트 ====================
-const ShopCard = ({ shop, onClick }) => {
+const ShopCard = ({ shop, ownerLabel, onClick }) => {
   const category = SHOP_CATEGORIES.find((c) => c.value === shop.category);
 
   return (
@@ -563,7 +564,7 @@ const ShopCard = ({ shop, onClick }) => {
         <div className="shop-icon">{category?.icon || "🏪"}</div>
         <div className="shop-info">
           <h3 className="shop-name">{shop.shopName}</h3>
-          <p className="shop-owner">{shop.ownerName}님의 가게</p>
+          <p className="shop-owner">{ownerLabel}님의 가게</p>
         </div>
       </div>
       {shop.description && (
@@ -599,7 +600,7 @@ const ProductCard = ({ product, shop, onBuy, isOwner, onEdit, onDelete }) => {
           )}
           <div className="product-price-row">
             <span className="product-price neon-text">
-              {formatKoreanCurrency(product.totalPrice)}
+              {formatShopPrice(product.totalPrice)}
             </span>
             <span className="vat-included">(VAT 포함)</span>
             {product.type === "product" && (
@@ -650,7 +651,13 @@ const PersonalShop = () => {
     userDoc: userProfile,
     refreshUserDocument,
     optimisticUpdate,
+    allClassMembers,
   } = useAuth();
+  // 가게 주인·거래 상대는 문서에 굳은 이름(ownerName·sellerName…)이 아니라 지금 별명으로(spec 1-9)
+  const nameOf = useCallback(
+    (memberId) => currentNickname(memberId, allClassMembers),
+    [allClassMembers],
+  );
   // 🔥 구매 후 인벤토리 반영용(2026-09-15): 개인상점 구매는 ItemContext를 거치지 않고
   //    purchasePersonalShopItem CF를 직접 부른다. 그래서 「내 아이템」이 읽는 itemCtx 세션 캐시
   //    (TTL 27분·sessionStorage persist)가 그대로 남아, 서버 인벤토리에는 들어갔는데 화면에는
@@ -1050,7 +1057,9 @@ const PersonalShop = () => {
 
     // 잔액 확인
     if ((userProfile?.cash || 0) < totalAmount) {
-      throw new Error("잔액이 부족합니다!");
+      throw new Error(
+        `모으는 중이에요. ${formatKoreanCurrency(totalAmount - (userProfile?.cash || 0))} 더 모으면 살 수 있어요.`,
+      );
     }
 
     // 본인 상점 구매 불가
@@ -1135,14 +1144,14 @@ const PersonalShop = () => {
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         return (
-          shop.shopName.toLowerCase().includes(q) ||
-          shop.ownerName.toLowerCase().includes(q) ||
+          (shop.shopName || "").toLowerCase().includes(q) ||
+          nameOf(shop.ownerId).toLowerCase().includes(q) ||
           (shop.description && shop.description.toLowerCase().includes(q))
         );
       }
       return true;
     });
-  }, [shops, categoryFilter, searchQuery]);
+  }, [shops, categoryFilter, searchQuery, nameOf]);
 
   // 탭 콘텐츠 렌더링
   const renderTabContent = () => {
@@ -1172,7 +1181,7 @@ const PersonalShop = () => {
                   </div>
                   <div className="shop-detail-info">
                     <h2>{selectedShop.shopName}</h2>
-                    <p className="owner">{selectedShop.ownerName}님의 가게</p>
+                    <p className="owner">{nameOf(selectedShop.ownerId)}님의 가게</p>
                     {selectedShop.description && (
                       <p className="description">{selectedShop.description}</p>
                     )}
@@ -1253,6 +1262,7 @@ const PersonalShop = () => {
                       <ShopCard
                         key={shop.id}
                         shop={shop}
+                        ownerLabel={nameOf(shop.ownerId)}
                         onClick={() => setSelectedShop(shop)}
                       />
                     ))}
@@ -1446,8 +1456,8 @@ const PersonalShop = () => {
                         </div>
                         <div className="record-detail">
                           {isSeller
-                            ? `구매자: ${record.buyerName}`
-                            : `판매자: ${record.sellerName} (${record.shopName})`}
+                            ? `구매자: ${nameOf(record.buyerId)}`
+                            : `판매자: ${nameOf(record.sellerId)} (${record.shopName})`}
                         </div>
                       </div>
                       <div className="record-amount-area">

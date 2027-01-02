@@ -24,6 +24,7 @@ import { hasAppointedJobTitle, toJobIdArray } from "../../utils/jobPermissions";
 import { formatLawFine } from "../../utils/numberFormatter";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
+import { currentNickname } from "../../utils/displayName";
 import { promptDialog } from "../../utils/promptDialog";
 import { isVetoDiscarded, vetoDeadlineOf } from "../../utils/vetoDeadline";
 // 재의결 필요 찬성수 기본값 — 국회 화면(NationalAssembly)의 기본값(25명 × 2/3)과 같다.
@@ -37,7 +38,7 @@ const govSettingsRef = (classCode) =>
 
 const OrganizationChart = ({ classCode }) => {
   usePageCss(pageCss);
-  const { isAdmin: isAuthAdmin, userDoc } = useAuth() || {};
+  const { isAdmin: isAuthAdmin, userDoc, allClassMembers } = useAuth() || {};
 
   // 직업 목록 로드 (selectedJobIds 기반 대통령 체크용)
   const { data: jobs, loading: jobsLoading } = usePolling(
@@ -360,7 +361,7 @@ const OrganizationChart = ({ classCode }) => {
                   </div>
                   <div className="law-content">
                     <p>
-                      <strong>제안자:</strong> {law.proposerName || "정보 없음"}
+                      <strong>제안자:</strong> {currentNickname(law.proposerId, allClassMembers)}
                     </p>
                     <p>
                       <strong>취지:</strong> {law.purpose}
