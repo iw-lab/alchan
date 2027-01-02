@@ -77,8 +77,10 @@ const cls = {
  message: (type) =>
  `px-5 py-4 rounded-xl mb-7 text-center text-base font-medium shadow-sm ${
  type === "error"
- ? "text-red-600 bg-red-50 border border-red-200"
- : "text-emerald-600 bg-emerald-50 border border-emerald-200"
+ ? "text-red-700 bg-red-50 border border-red-200"
+ : type === "loan"
+ ? "text-amber-800 bg-amber-50 border border-amber-200"
+ : "text-emerald-700 bg-emerald-50 border border-emerald-200"
  }`,
  grid: "grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 xl:gap-5 w-full items-start",
  card: "bg-white shadow-sm rounded-2xl p-4 lg:p-5 xl:p-6 border border-slate-200 min-w-0",
@@ -104,6 +106,8 @@ const cls = {
  ? "bg-red-500 hover:bg-red-600"
  : variant === "success"
  ? "bg-emerald-600 hover:bg-emerald-700"
+ : variant === "loan"
+ ? "bg-amber-700 hover:bg-amber-800"
  : "bg-slate-400 hover:bg-slate-500"
  }`,
  noProduct: "text-center text-slate-600 py-5 text-sm",
@@ -116,7 +120,7 @@ const cls = {
  modalTitle:
  "text-xl font-bold mb-5 pr-9 text-slate-800",
  modalCloseBtn:
- "absolute top-3 right-3 w-10 h-10 flex items-center justify-center bg-transparent border-none cursor-pointer text-slate-400 transition-colors duration-200 hover:text-slate-700",
+ "absolute top-3 right-3 w-10 h-10 flex items-center justify-center bg-transparent border-none cursor-pointer text-slate-600 transition-colors duration-200 hover:text-slate-800",
 };
 
 // --- Helper Functions & Sub-Components ---
@@ -225,10 +229,12 @@ export const SubscribedProductItem = ({ product, onCancel, onMaturity, onLoanRep
  return (
  <div
  className={`p-5 border-2 rounded-xl mb-4 shadow-[0_2px_8px_rgba(0,0,0,0.2)] ${
- isMatured
+ isLoan
+ ? isMatured
+ ? "border-red-400 bg-red-50"
+ : "border-red-200 bg-red-50"
+ : isMatured
  ? "border-emerald-500/50 bg-emerald-500/10"
- : isLoan
- ? "border-red-200 bg-red-50"
  : "border-slate-200 bg-slate-50"
  }`}
  >
@@ -239,7 +245,7 @@ export const SubscribedProductItem = ({ product, onCancel, onMaturity, onLoanRep
  </div>
  <div className="flex gap-2 mt-1">
  {isMatured && (
- <span className="bg-emerald-600 text-white px-3 py-1 rounded-full text-[13px] font-semibold">
+ <span className={`${isLoan ? "bg-red-700" : "bg-emerald-600"} text-white px-3 py-1 rounded-full text-[13px] font-semibold`}>
  만기
  </span>
  )}
@@ -295,7 +301,7 @@ export const SubscribedProductItem = ({ product, onCancel, onMaturity, onLoanRep
  {product.totalInterestPaid > 0 && (
  <div className="flex justify-between">
  <span className="font-medium">기납부 이자:</span>
- <span className="font-bold text-emerald-700">
+ <span className="font-bold text-slate-700">
  {formatCurrencyWithUnit(product.totalInterestPaid)}
  </span>
  </div>
@@ -442,41 +448,94 @@ export const SubscribedProductItem = ({ product, onCancel, onMaturity, onLoanRep
  );
 };
 
-const AvailableProductItem = ({ product, onSubscribe }) => {
+// 상품 한 줄의 «10만 기준» 미리 보기 — 종류마다 다른 말과 색(1-2: 대출이 버는 돈처럼 보이지 않게).
+//  · 예금: 10만을 맡기면 · 적금: 날마다 1만씩 · 대출: 10만을 빌리면 갚을 전체 금액(+이자 줄, 주황, 오름 화살표 없음)
+//  · 대출 금리는 신용등급 연동이 켜져 있으면 서버(subscribeProduct → creditMath.loanTerms)가 등급으로 바꿔 굳힌다.
+//    목록은 상품 기본 금리로 계산하므로 그때는 «기본 금리로»를 붙인다. 이자 식은 서버 calcCompoundInterest 와 같다.
+const PREVIEW_PRINCIPAL = 100000;
+const PREVIEW_DAILY_SAVING = 10000;
+
+export const AvailableProductItem = ({ product, kind = "deposits", creditAdjusted = false, onSubscribe }) => {
  const dailyRate = product.dailyRate;
- const { interest: projectedInterest } = calculateCompoundInterest(
- 100000,
- dailyRate,
- product.termInDays,
+ const isLoanKind = kind === "loans";
+ const isSavingsKind = kind === "savings";
+
+ let preview;
+ if (isLoanKind) {
+ const { interest, total } = calculateCompoundInterest(PREVIEW_PRINCIPAL, dailyRate, product.termInDays);
+ preview = (
+ <div className="text-xs text-amber-800 font-semibold mt-0.5" data-testid="loan-preview">
+ <div>
+ {creditAdjusted ? "기본 금리로 " : ""}10만을 빌리면 {product.termInDays}일 뒤{" "}
+ {formatKoreanCurrency(total)}을 갚아요
+ </div>
+ <div className="font-medium">이자 {formatCurrencyWithUnit(interest)}</div>
+ </div>
  );
+ } else if (isSavingsKind) {
+ const { interest } = calculateSavingsInterest(PREVIEW_DAILY_SAVING, dailyRate, product.termInDays);
+ preview = (
+ <div className="text-xs text-emerald-700 font-semibold mt-0.5">
+ <TrendingUp size={11} className="inline mr-0.5" />
+ 날마다 1만씩 {product.termInDays}일 넣으면 이자 +{formatCurrencyWithUnit(interest)}
+ </div>
+ );
+ } else {
+ const { interest } = calculateCompoundInterest(PREVIEW_PRINCIPAL, dailyRate, product.termInDays);
+ preview = (
+ <div className="text-xs text-emerald-700 font-semibold mt-0.5">
+ <TrendingUp size={11} className="inline mr-0.5" />
+ 10만을 맡기면 {product.termInDays}일 뒤 +{formatCurrencyWithUnit(interest)}
+ </div>
+ );
+ }
 
  return (
- <div className="px-3 py-2.5 border border-slate-200 rounded-lg mb-2 flex justify-between items-center bg-slate-50 hover:bg-white hover:shadow-sm transition-all duration-200 gap-3">
+ <div
+ className={`px-3 py-2.5 border rounded-lg mb-2 flex justify-between items-center hover:bg-white hover:shadow-sm transition-all duration-200 gap-3 ${
+ isLoanKind ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50"
+ }`}
+ >
  <div className="min-w-0 flex-1">
  <div className="font-bold text-sm text-slate-700 leading-tight">
  {product.name}
  </div>
  <div className="text-xs text-slate-600 mt-0.5">
- <strong className="text-indigo-600">일 {product.dailyRate}%</strong>{" "}
+ <strong className={isLoanKind ? "text-amber-800" : "text-indigo-600"}>일 {product.dailyRate}%</strong>{" "}
  · {product.termInDays}일
  </div>
- <div className="text-xs text-emerald-700 font-semibold mt-0.5">
- <TrendingUp size={11} className="inline mr-0.5" />
- 10만 가입 시 +{formatCurrencyWithUnit(projectedInterest)}
- </div>
+ {preview}
  </div>
  <button
  onClick={onSubscribe}
- className={cls.button(false) + " px-4 py-2 text-sm flex-shrink-0"}
+ className={
+ cls.button(false, isLoanKind ? "loan" : "primary") + " px-4 py-2 text-sm flex-shrink-0"
+ }
  >
- 가입
+ {isLoanKind ? "빌리기" : "가입"}
  </button>
  </div>
  );
 };
 
-const ProductSection = ({
+const SECTION_WORDS = {
+ loans: {
+ available: "빌릴 수 있는 상품",
+ availableEmpty: "빌릴 수 있는 상품이 없어요.",
+ subscribed: "갚아야 할 돈",
+ subscribedEmpty: "갚을 돈이 없어요. 좋은 상태예요.",
+ },
+ default: {
+ available: "가입 가능한 상품",
+ availableEmpty: "가입 가능한 상품이 없습니다.",
+ subscribed: "가입한 상품",
+ subscribedEmpty: "가입한 상품이 없습니다.",
+ },
+};
+
+export const ProductSection = ({
  title,
+ kind = "deposits",
  icon,
  subscribedProducts,
  availableProducts,
@@ -484,8 +543,10 @@ const ProductSection = ({
  onCancel,
  onMaturity,
  onLoanRepay,
+ creditAdjusted = false,
  sectionStyle = {},
 }) => {
+ const words = SECTION_WORDS[kind] || SECTION_WORDS.default;
  return (
  <div
  className={cls.card + " flex flex-col"}
@@ -497,21 +558,23 @@ const ProductSection = ({
  </div>
  <div>
  <h3 className="text-sm font-bold text-slate-700 mb-2 pb-1.5 border-b border-slate-900/10">
- 가입 가능한 상품
+ {words.available}
  </h3>
  {availableProducts.length > 0 ? (
  availableProducts.map((p) => (
  <AvailableProductItem
  key={p.id}
  product={p}
+ kind={kind}
+ creditAdjusted={creditAdjusted}
  onSubscribe={() => onSubscribe(p)}
  />
  ))
  ) : (
- <p className={cls.noProduct}>가입 가능한 상품이 없습니다.</p>
+ <p className={cls.noProduct}>{words.availableEmpty}</p>
  )}
  <h3 className="text-sm font-bold text-slate-700 mt-4 mb-2 pb-1.5 border-b border-slate-900/10">
- 가입한 상품
+ {words.subscribed}
  </h3>
  {subscribedProducts.length > 0 ? (
  subscribedProducts.map((p) => (
@@ -524,14 +587,14 @@ const ProductSection = ({
  />
  ))
  ) : (
- <p className={cls.noProduct}>가입한 상품이 없습니다.</p>
+ <p className={cls.noProduct}>{words.subscribedEmpty}</p>
  )}
  </div>
  </div>
  );
 };
 
-const SubscriptionModal = ({
+export const SubscriptionModal = ({
  isOpen,
  onClose,
  product,
@@ -578,11 +641,11 @@ const SubscriptionModal = ({
  >
  <X size={24} />
  </button>
- <h3 className={cls.modalTitle}>{product.name} {isLoan ? "대출" : "가입"}</h3>
+ <h3 className={cls.modalTitle}>{product.name} {isLoan ? "빌리기" : "가입"}</h3>
 
- <div className={`mb-5 p-4 rounded-[10px] border ${isLoan ? "bg-red-50 border-red-200" : "bg-indigo-50 border-indigo-200"}`}>
+ <div className={`mb-5 p-4 rounded-[10px] border ${isLoan ? "bg-amber-50 border-amber-200" : "bg-indigo-50 border-indigo-200"}`}>
  <div className="text-[15px] text-slate-600 mb-2">
- <strong className={isLoan ? "text-red-600" : "text-indigo-600"}>금리:</strong> 일{" "}
+ <strong className={isLoan ? "text-amber-800" : "text-indigo-600"}>금리:</strong> 일{" "}
  {dailyRate}% (일복리)
  </div>
  {creditTerms && (
@@ -593,7 +656,7 @@ const SubscriptionModal = ({
  </div>
  )}
  <div className="text-[15px] text-slate-600">
- <strong className={isLoan ? "text-red-600" : "text-indigo-600"}>기간:</strong>{" "}
+ <strong className={isLoan ? "text-amber-800" : "text-indigo-600"}>기간:</strong>{" "}
  {product.termInDays}일
  </div>
  {isSavings && (
@@ -601,7 +664,7 @@ const SubscriptionModal = ({
  <div className="text-[15px] text-violet-600 mt-2 font-semibold">
  매일 자동으로 납입됩니다 (첫 납입은 즉시 처리)
  </div>
- <div className="text-[13px] text-amber-600 mt-1">
+ <div className="text-[13px] text-amber-800 mt-1">
  ※ 일 납입금은 보유 현금 ÷ 기간일 이하만 가능
  </div>
  </>
@@ -617,30 +680,30 @@ const SubscriptionModal = ({
  onClick={() => setRepaymentType("lumpSum")}
  className={`p-4 rounded-xl border-2 transition-all text-left ${
  repaymentType === "lumpSum"
- ? "border-red-400 bg-red-500/10"
+ ? "border-amber-500 bg-amber-50"
  : "border-slate-200 bg-slate-50"
  }`}
  >
  <div className="font-bold text-[15px] text-slate-700 mb-1">일시 상환</div>
- <div className="text-[13px] text-slate-400">만기 또는 중도에 원금+이자 전액 상환</div>
+ <div className="text-[13px] text-slate-600">만기 또는 중도에 원금+이자 전액 상환</div>
  </button>
  <button
  onClick={() => setRepaymentType("installment")}
  className={`p-4 rounded-xl border-2 transition-all text-left ${
  repaymentType === "installment"
- ? "border-red-400 bg-red-500/10"
+ ? "border-amber-500 bg-amber-50"
  : "border-slate-200 bg-slate-50"
  }`}
  >
  <div className="font-bold text-[15px] text-slate-700 mb-1">분할 상환</div>
- <div className="text-[13px] text-slate-400">원하는 금액만큼 나눠서 상환 (이자 우선)</div>
+ <div className="text-[13px] text-slate-600">원하는 금액만큼 나눠서 상환 (이자 우선)</div>
  </button>
  </div>
  </div>
  )}
 
  <p className="mb-3 text-base font-semibold text-slate-700">
- {isSavings ? "일 납입 금액을 입력해주세요" : isLoan ? "대출 금액을 입력해주세요" : "가입 금액을 입력해주세요"}
+ {isSavings ? "일 납입 금액을 입력해주세요" : isLoan ? "빌릴 금액을 입력해주세요" : "가입 금액을 입력해주세요"}
  </p>
  <input
  type="number"
@@ -655,20 +718,32 @@ const SubscriptionModal = ({
  />
 
  {numAmount > 0 && (
- <div className={`mb-5 p-4 rounded-[10px] border ${isLoan ? "bg-red-500/10 border-red-200" : "bg-emerald-500/10 border-emerald-500/30"}`}>
+ <div className={`mb-5 p-4 rounded-[10px] border ${isLoan ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"}`}>
  {isSavings && (
  <div className="text-[15px] text-slate-600 mb-1.5">
  총 납입 예정액: <strong>{formatCurrencyWithUnit(projectedTotalDeposited)}</strong>
- <span className="text-slate-500 text-sm"> ({formatCurrencyWithUnit(numAmount)} x {product.termInDays}일)</span>
+ <span className="text-slate-600 text-sm"> ({formatCurrencyWithUnit(numAmount)} x {product.termInDays}일)</span>
  </div>
  )}
- <div className={`text-[15px] mb-1.5 ${isLoan ? "text-red-400" : "text-emerald-400"}`}>
- {isLoan ? "만기 시 총 이자:" : "예상 만기 이자:"}{" "}
- <strong>{isLoan ? "" : "+"}{formatCurrencyWithUnit(projectedInterest)}</strong>
+ {isLoan ? (
+ <>
+ <div className="text-base font-bold text-amber-900 mb-1.5">
+ {product.termInDays}일 뒤 갚을 돈: {formatCurrencyWithUnit(projectedTotal)}
  </div>
- <div className={`text-base font-bold ${isLoan ? "text-red-400" : "text-emerald-400"}`}>
- {isLoan ? "만기 시 총 상환금:" : "만기 시 총 수령액:"} {formatCurrencyWithUnit(projectedTotal)}
+ <div className="text-[15px] text-amber-800">
+ 이자 <strong>{formatCurrencyWithUnit(projectedInterest)}</strong>
  </div>
+ </>
+ ) : (
+ <>
+ <div className="text-[15px] mb-1.5 text-emerald-700">
+ 예상 만기 이자: <strong>+{formatCurrencyWithUnit(projectedInterest)}</strong>
+ </div>
+ <div className="text-base font-bold text-emerald-800">
+ 만기 시 총 수령액: {formatCurrencyWithUnit(projectedTotal)}
+ </div>
+ </>
+ )}
  </div>
  )}
 
@@ -680,10 +755,10 @@ const SubscriptionModal = ({
  }}
  disabled={isProcessing || !amount}
  className={
- cls.button(isProcessing || !amount, isLoan ? "danger" : "primary") + " w-full text-[17px] py-4"
+ cls.button(isProcessing || !amount, isLoan ? "loan" : "primary") + " w-full text-[17px] py-4"
  }
  >
- {isProcessing ? "처리 중..." : isLoan ? "대출 실행" : "가입하기"}
+ {isProcessing ? "처리 중..." : isLoan ? "빌리기" : "가입하기"}
  </button>
  </div>
  </div>
@@ -691,7 +766,7 @@ const SubscriptionModal = ({
 };
 
 // 대출 분할 상환 모달
-const LoanRepaymentModal = ({
+export const LoanRepaymentModal = ({
  isOpen,
  onClose,
  product,
@@ -748,20 +823,20 @@ const LoanRepaymentModal = ({
  </h3>
 
  <div className="mb-5 p-4 bg-red-50 rounded-[10px] border border-red-200">
- <div className="text-[15px] text-slate-400 mb-2">
+ <div className="text-[15px] text-slate-600 mb-2">
  <strong className="text-slate-800">{product.name}</strong>
  </div>
  <div className="grid gap-2 text-[15px]">
  <div className="flex justify-between">
- <span className="text-slate-400">남은 원금:</span>
+ <span className="text-slate-600">남은 원금:</span>
  <span className="font-bold text-slate-700">{formatCurrencyWithUnit(product.balance)}</span>
  </div>
  <div className="flex justify-between">
- <span className="text-slate-400">경과일:</span>
+ <span className="text-slate-600">경과일:</span>
  <span className="font-bold text-slate-700">{elapsedDays}일</span>
  </div>
  <div className="flex justify-between">
- <span className="text-slate-400">누적 이자:</span>
+ <span className="text-slate-600">누적 이자:</span>
  <span className="font-bold text-red-600">+{formatCurrencyWithUnit(accruedInterest)}</span>
  </div>
  <div className="flex justify-between border-t border-slate-200 pt-2 mt-1">
@@ -783,7 +858,7 @@ const LoanRepaymentModal = ({
  <>
  {/* 분할 상환 방식 선택 */}
  <div className="mb-4">
- <p className="mb-2 text-sm font-semibold text-slate-400">상환 배분 방식</p>
+ <p className="mb-2 text-sm font-semibold text-slate-600">상환 배분 방식</p>
  <div className="grid grid-cols-2 gap-2">
  <button
  onClick={() => setSplitMethod("interestFirst")}
@@ -794,7 +869,7 @@ const LoanRepaymentModal = ({
  }`}
  >
  <div className="font-bold text-[14px] text-slate-700">이자 우선</div>
- <div className="text-[12px] text-slate-400 mt-0.5">이자 먼저 갚고 나머지 원금</div>
+ <div className="text-[12px] text-slate-600 mt-0.5">이자 먼저 갚고 나머지 원금</div>
  </button>
  <button
  onClick={() => setSplitMethod("proportional")}
@@ -805,7 +880,7 @@ const LoanRepaymentModal = ({
  }`}
  >
  <div className="font-bold text-[14px] text-slate-700">원리금 균등</div>
- <div className="text-[12px] text-slate-400 mt-0.5">원금·이자 비율로 분배</div>
+ <div className="text-[12px] text-slate-600 mt-0.5">원금·이자 비율로 분배</div>
  </button>
  </div>
  </div>
@@ -823,15 +898,15 @@ const LoanRepaymentModal = ({
  {numInstallment > 0 && (
  <div className="mb-5 p-4 bg-amber-500/10 rounded-[10px] border border-amber-500/30">
  <div className="text-[15px] text-slate-600 mb-1.5">
- 이자 상환: <strong className="text-red-400">{formatCurrencyWithUnit(interestPortion)}</strong>
+ 이자 상환: <strong className="text-red-700">{formatCurrencyWithUnit(interestPortion)}</strong>
  {splitMethod === "proportional" && accruedTotal > 0 && (
- <span className="text-slate-500 text-sm"> ({Math.round((accruedInterest / accruedTotal) * 100)}%)</span>
+ <span className="text-slate-600 text-sm"> ({Math.round((accruedInterest / accruedTotal) * 100)}%)</span>
  )}
  </div>
  <div className="text-[15px] text-slate-600 mb-1.5">
- 원금 상환: <strong className="text-emerald-400">{formatCurrencyWithUnit(principalPortion)}</strong>
+ 원금 상환: <strong className="text-slate-800">{formatCurrencyWithUnit(principalPortion)}</strong>
  {splitMethod === "proportional" && accruedTotal > 0 && (
- <span className="text-slate-500 text-sm"> ({Math.round((product.balance / accruedTotal) * 100)}%)</span>
+ <span className="text-slate-600 text-sm"> ({Math.round((product.balance / accruedTotal) * 100)}%)</span>
  )}
  </div>
  {principalPortion > 0 && (
@@ -840,7 +915,7 @@ const LoanRepaymentModal = ({
  </div>
  )}
  {numInstallment >= accruedTotal && (
- <div className="text-[13px] text-emerald-400 mt-2 font-semibold">
+ <div className="text-[13px] text-amber-800 mt-2 font-semibold">
  * 전액 상환됩니다 (대출 완료)
  </div>
  )}
@@ -1169,7 +1244,7 @@ const ParkingAccount = ({
  idempotencyKey: crypto.randomUUID(),
  });
 
- displayMessage(`대출 일시 상환 완료: ${formatCurrency(accruedTotal)}${currencyUnit} (원금 ${formatCurrency(balance)} + 이자 ${formatCurrency(accruedInterest)})`, "success");
+ displayMessage(`대출 일시 상환 완료: ${formatCurrency(accruedTotal)}${currencyUnit} (원금 ${formatCurrency(balance)} + 이자 ${formatCurrency(accruedInterest)})`, "loan");
 
  invalidateAssetCaches(userId);
  if (refreshUserDocument) refreshUserDocument();
@@ -1260,7 +1335,7 @@ const ParkingAccount = ({
  const resultMsg = isFullyRepaid
  ? `대출 완납! 총 ${formatCurrency(repayAmount)}${currencyUnit} 상환 (대출 종료)`
  : `분할 상환 완료: ${formatCurrency(repayAmount)}${currencyUnit} (이자 ${formatCurrency(interestPortion)} + 원금 ${formatCurrency(principalPortion)}) / 남은 원금: ${formatCurrency(newBalance)}${currencyUnit}`;
- displayMessage(resultMsg, "success");
+ displayMessage(resultMsg, "loan");
 
  invalidateAssetCaches(userId);
  if (refreshUserDocument) refreshUserDocument();
@@ -1286,29 +1361,31 @@ const ParkingAccount = ({
  logger.log("--- handleSubscribe 시작 ---");
  const amount = parseFloat(subscribeAmount);
  const { product, type } = modal;
+ const isLoanType = type === "loans";
+ const actionWord = isLoanType ? "대출" : "가입";
 
  if (isNaN(amount) || amount <= 0) {
  return displayMessage("유효한 금액을 입력하세요.", "error");
  }
  if (!Number.isInteger(amount)) {
- return displayMessage("가입 금액은 정수여야 합니다.", "error");
+ return displayMessage(`${actionWord} 금액은 정수여야 합니다.`, "error");
  }
  // UX 사전검증(즉시 피드백용) — 최종 강제는 서버 subscribeProduct CF가 카탈로그 기준으로 수행.
  if (product.minAmount && amount < product.minAmount) {
  return displayMessage(
- `최소 가입 금액은 ${formatCurrency(product.minAmount)}${currencyUnit}입니다.`,
+ `최소 ${actionWord} 금액은 ${formatCurrency(product.minAmount)}${currencyUnit}입니다.`,
  "error",
  );
  }
  if (product.maxAmount && amount > product.maxAmount) {
  return displayMessage(
- `최대 가입 한도는 ${formatCurrency(product.maxAmount)}${currencyUnit}입니다.`,
+ `최대 ${actionWord} 한도는 ${formatCurrency(product.maxAmount)}${currencyUnit}입니다.`,
  "error",
  );
  }
 
  // 🔥 대출 사전검증(UX) — CF가 동일 규칙을 서버에서 재강제한다.
- if (type === "loans") {
+ if (isLoanType) {
  const hasActiveLoan = (userLoans || []).some(
  (l) => !l.isOptimistic && Number(l.balance) > 0,
  );
@@ -1371,16 +1448,14 @@ const ParkingAccount = ({
  idempotencyKey: crypto.randomUUID(),
  });
 
- const actionText = type === "loans" ? "대출" : "가입";
- const repayLabel =
- type === "loans"
+ const repayLabel = isLoanType
  ? repaymentType === "installment"
  ? " [분할 상환]"
  : " [일시 상환]"
  : "";
  displayMessage(
- `${product.name} ${actionText}이 완료되었습니다.${repayLabel} (선생님 계정과 연동)`,
- "success",
+ `${product.name} ${actionWord}이 완료되었습니다.${repayLabel} (선생님 계정과 연동)`,
+ isLoanType ? "loan" : "success",
  );
 
  // 서버 데이터로 다시 로드(상품 목록·현금). 순자산 캐시 무효화로 MyAssets/배너 반영.
@@ -1488,7 +1563,7 @@ const ParkingAccount = ({
  const finalCash = (currentCash || 0) - total;
  displayMessage(
  `${force ? "⚠️ 만기일 도래 - 자동 강제 상환: " : "대출 상환 완료: "}${formatCurrency(total)}${currencyUnit} (선생님 계정으로 이체)${finalCash < 0 ? ` · 잔액 ${formatCurrency(finalCash)}${currencyUnit} (마이너스)` : ""}`,
- "success",
+ "loan",
  );
 
  invalidateAssetCaches(userId);
@@ -1691,7 +1766,7 @@ const ParkingAccount = ({
  const successMsg = isLoan
  ? `대출 상환 완료: 원금 ${formatCurrency(balance)} + 이자 ${formatCurrency(loanAccruedInterest)} = 총 ${formatCurrency(loanTotalRepay)}${currencyUnit} (${loanElapsedDays}일 경과)`
  : `중도 해지 완료: 원금 ${formatCurrency(balance)}${currencyUnit} 반환 (선생님 계정에서 지급)`;
- displayMessage(successMsg, "success");
+ displayMessage(successMsg, isLoan ? "loan" : "success");
 
  // 🔥 활동 로그 기록 (중도 해지 / 대출 상환)
  const activityType = isLoan
@@ -2055,6 +2130,7 @@ const ParkingAccount = ({
  />
  <ProductSection
  title="예금"
+ kind="deposits"
  icon={ICON_MAP.deposits}
  subscribedProducts={userDeposits}
  availableProducts={depositProducts}
@@ -2066,6 +2142,7 @@ const ParkingAccount = ({
  />
  <ProductSection
  title="적금"
+ kind="savings"
  icon={ICON_MAP.savings}
  subscribedProducts={userSavings}
  availableProducts={installmentProducts}
@@ -2077,6 +2154,8 @@ const ParkingAccount = ({
  />
  <ProductSection
  title="대출"
+ kind="loans"
+ creditAdjusted={!!loanCredit}
  icon={ICON_MAP.loans}
  subscribedProducts={userLoans}
  availableProducts={loanProducts}
