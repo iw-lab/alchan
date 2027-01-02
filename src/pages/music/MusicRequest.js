@@ -19,6 +19,8 @@ import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
+import { getCurrencyUnit } from "../../utils/numberFormatter";
+import { splitRooms, toMillis } from "./roomAge";
 
 const MusicRequest = ({ user }) => {
   usePageCss(pageCss);
@@ -159,6 +161,51 @@ const MusicRequest = ({ user }) => {
     }
   };
 
+  const renderRoom = (room) => (
+    <li key={room.id} className="my-room-item">
+      <Link
+        to={
+          isAdmin
+            ? `/music-room/${room.id}`
+            : `/student-request/${room.id}`
+        }
+      >
+        <span>{room.name}</span>
+        {room.pricePerSong > 0 && (
+          <small
+            style={{
+              background: "rgba(99,102,241,0.2)",
+              color: "#3730a3",
+              whiteSpace: "nowrap",
+              padding: "2px 8px",
+              borderRadius: "6px",
+              marginLeft: "8px",
+            }}
+          >
+            {room.pricePerSong.toLocaleString()}{getCurrencyUnit()}/곡
+          </small>
+        )}
+        {toMillis(room.createdAt) > 0 && (
+          <small>
+            ({new Date(toMillis(room.createdAt)).toLocaleString()})
+          </small>
+        )}
+      </Link>
+      {isAdmin && (
+        <button
+          className="delete-room-btn-small"
+          onClick={(e) => {
+            e.preventDefault();
+            deleteRoom(room.id, room.name);
+          }}
+          title="방 삭제"
+        >
+          🗑️
+        </button>
+      )}
+    </li>
+  );
+
   if (!user) {
     return <div>로그인이 필요합니다.</div>;
   }
@@ -224,50 +271,25 @@ const MusicRequest = ({ user }) => {
           {isAdmin ? "모든 음악 신청방 목록" : "음악 신청 가능한 방 목록"}
         </h3>
         {myRooms && myRooms.length > 0 ? (
-          <ul className="my-rooms-list">
-            {myRooms.map((room) => (
-              <li key={room.id} className="my-room-item">
-                <Link
-                  to={
-                    isAdmin
-                      ? `/music-room/${room.id}`
-                      : `/student-request/${room.id}`
-                  }
-                >
-                  <span>{room.name}</span>
-                  {room.pricePerSong > 0 && (
-                    <small
-                      style={{
-                        background: "rgba(99,102,241,0.2)",
-                        color: "#3730a3",
-                        whiteSpace: "nowrap",
-                        padding: "2px 8px",
-                        borderRadius: "6px",
-                        marginLeft: "8px",
-                      }}
-                    >
-                      {room.pricePerSong.toLocaleString()}알찬/곡
-                    </small>
-                  )}
-                  <small>
-                    ({new Date(room.createdAt.seconds * 1000).toLocaleString()})
-                  </small>
-                </Link>
-                {isAdmin && (
-                  <button
-                    className="delete-room-btn-small"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      deleteRoom(room.id, room.name);
-                    }}
-                    title="방 삭제"
-                  >
-                    🗑️
-                  </button>
+          (() => {
+            // 14일 넘고 새 신청 없는 방은 «지난 방»으로 접는다(지우지 않음, 누르면 지금처럼 들어감). roomAge.js 참고.
+            const { current, past } = splitRooms(myRooms);
+            return (
+              <>
+                {current.length > 0 ? (
+                  <ul className="my-rooms-list">{current.map(renderRoom)}</ul>
+                ) : (
+                  <p>최근 14일 안에 만든 방이 없어요.</p>
                 )}
-              </li>
-            ))}
-          </ul>
+                {past.length > 0 && (
+                  <details className="past-rooms" data-testid="past-rooms">
+                    <summary className="past-rooms-toggle">지난 방 ({past.length})</summary>
+                    <ul className="my-rooms-list">{past.map(renderRoom)}</ul>
+                  </details>
+                )}
+              </>
+            );
+          })()
         ) : (
           <p>
             {isAdmin

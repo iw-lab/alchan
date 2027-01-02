@@ -79,6 +79,10 @@ const Login = () => {
  const [password, setPassword] = useState("");
  const [studentId, setStudentId] = useState("");
  const [classCode, setClassCode] = useState("");
+ // 학급코드 칸은 접어 둔다(대부분 비워도 되니까). 주소에 학급코드가 있거나 전에 적은 적이 있으면 펼친 채,
+ // 서버가 «학급코드도 함께»라고 답하면 저절로 펼친다. 펼칠 때만 칸에 커서를 둔다(처음 화면은 아이디 칸이 먼저).
+ const [classCodeOpen, setClassCodeOpen] = useState(false);
+ const [focusClassCode, setFocusClassCode] = useState(false);
  const [saveId, setSaveId] = useState(false);
  const [isLoading, setIsLoading] = useState(false);
  const [error, setError] = useState("");
@@ -113,7 +117,10 @@ const Login = () => {
  setSaveId(true);
  }
  const savedClassCode = localStorage.getItem("savedClassCode");
- if (savedClassCode) setClassCode(savedClassCode);
+ if (savedClassCode) {
+ setClassCode(savedClassCode);
+ setClassCodeOpen(true);
+ }
  const savedStudentId = localStorage.getItem("savedStudentId");
  if (savedStudentId) setStudentId(savedStudentId);
 
@@ -128,6 +135,7 @@ const Login = () => {
  const fromUrl = new URLSearchParams(window.location.search).get("class");
  if (fromUrl && /^[A-Za-z0-9]{4,12}$/.test(fromUrl)) {
  setClassCode(fromUrl.toUpperCase());
+ setClassCodeOpen(true);
  }
  } catch {
  /* 주소를 못 읽는 환경이면 저장값 그대로 간다 */
@@ -206,8 +214,10 @@ const Login = () => {
  ? `요청이 많아요. ${mins}분 뒤에 다시 하거나, 학급코드를 입력해주세요.`
  : "잠시 후 다시 시도하거나, 학급코드를 입력해주세요.",
  );
+ setClassCodeOpen(true);
  } else {
  setError("지금은 학급코드도 함께 입력해주세요.");
+ setClassCodeOpen(true);
  }
  setIsLoading(false);
  return;
@@ -634,7 +644,11 @@ const Login = () => {
  {/* 🔑 학급코드는 **선택**이다 (2026-09-17).
  비워 두면 서버(studentLogin)가 아이디·비밀번호로 학급을 찾아 준다.
  칸을 없애지는 않는다 — 같은 아이디가 여러 학급에 있을 때, 그리고 서버 조회가
- 막혔을 때(조회 한도) 이 칸이 유일한 길이다. 한 번 넣으면 이 기기가 기억한다. */}
+ 막혔을 때(조회 한도) 이 칸이 유일한 길이다. 한 번 넣으면 이 기기가 기억한다.
+ 2027-01: 처음 온 학생은 비워도 되는 칸부터 보면 헷갈려서 «학급코드 입력(필요한 경우)» 로 접는다.
+ 주소(?class=)·저장값이 있으면 펼친 채라 저장소가 지워지는 기기의 북마크 길은 그대로다.
+ 브라우저 입력 기억(autoComplete)은 칸을 펼치면 그때 제안된다. */}
+ {classCodeOpen || classCode.trim() ? (
  <div className="space-y-1.5">
  <label className="block text-sm font-semibold text-slate-600">
  학급코드 <span className="font-normal text-slate-400">(선택 — 비워도 됩니다)</span>
@@ -653,6 +667,7 @@ const Login = () => {
  placeholder="비워도 됩니다"
  autoComplete="on"
  autoCapitalize="characters"
+ autoFocus={focusClassCode}
  className={darkInput}
  style={{ paddingLeft: "2.5rem", paddingRight: "1rem", paddingTop: "0.75rem", paddingBottom: "0.75rem" }}
  disabled={isLoading}
@@ -662,6 +677,20 @@ const Login = () => {
  선생님이 알려주신 우리 반 코드예요. 이 기기에는 한 번만 넣으면 돼요.
  </p>
  </div>
+ ) : (
+ <button
+ type="button"
+ onClick={() => {
+ setFocusClassCode(true);
+ setClassCodeOpen(true);
+ }}
+ className="flex items-center gap-1.5 text-sm font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-900"
+ aria-expanded="false"
+ >
+ <School className="w-4 h-4" aria-hidden="true" />
+ 학급코드 입력(필요한 경우)
+ </button>
+ )}
  </>
  ) : (
  /* 선생님: 이메일 */

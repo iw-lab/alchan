@@ -379,3 +379,24 @@
     background: rgba(239, 68, 68, 0.25);
     border-color: rgba(239, 68, 68, 0.5);
 }
+
+/* 지난 방(14일 넘고 새 신청 없는 방) — 접힌 묶음. 지우지 않고 누르면 지금처럼 들어간다. */
+.past-rooms {
+    margin-top: 1rem;
+    border-top: 1px dashed #c7d2fe;
+    padding-top: 0.75rem;
+}
+
+.past-rooms-toggle {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+
+.past-rooms[open] .past-rooms-toggle {
+    margin-bottom: 0.5rem;
+}
