@@ -1,5 +1,6 @@
 // src/ItemStore.js
 import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { collection, getDocs, query, limit } from "firebase/firestore";
 import { Settings, ShoppingCart } from "lucide-react";
 import { db } from "../../firebase";
@@ -12,7 +13,14 @@ import LoginWarning from "../../components/LoginWarning";
 import AdminItemPage from "../admin/AdminItemPage"; // AdminPanel 대신 AdminItemPage를 import 합니다.
 import { logger } from "../../utils/logger";
 import { useBackClose } from "../../hooks/useBackClose";
-import { formatKoreanCurrency } from "../../utils/numberFormatter";
+import { formatKoreanCurrency, formatShopPrice } from "../../utils/numberFormatter";
+import {
+  storeButtonState,
+  noneAffordable,
+  PICK_JOB_PATH,
+  STORE_TEXT,
+} from "../../utils/storeButtonText";
+import { useStoreJobState } from "./useStoreJobState";
 import {
   isNetAssetsNegative,
   NEGATIVE_ASSETS_MESSAGE,
@@ -75,9 +83,19 @@ const ItemStore = () => {
   // 🔥 중복 결제 방지 — 진행 중인 아이템 id 추적
   const [purchasingIds, setPurchasingIds] = useState(new Set());
   const [loanBalance, setLoanBalance] = useState(0);
+  // 카드마다 붙은 수정·삭제는 위쪽 «관리»를 켠 때만(spec 1-6). 들어올 때 늘 꺼짐 — 저장하지 않는다.
+  const [manageMode, setManageMode] = useState(false);
+  // 물건 이름을 누르면 설명 전체·모자란 금액을 펼친다(카드에는 모자란 금액을 크게 적지 않는다)
+  const [openItemId, setOpenItemId] = useState(null);
+  const navigate = useNavigate();
 
   const isCurrentUserAdmin = isAdmin();
   const currentUserClassCode = userDoc?.classCode; // 현재 사용자의 classCode
+  const { hasJob, pendingJob } = useStoreJobState(
+    user?.uid,
+    userDoc,
+    isCurrentUserAdmin,
+  );
 
   // 사용자의 미상환 대출 합계 로드
   const loadLoanBalance = useCallback(async () => {
@@ -222,10 +240,13 @@ const ItemStore = () => {
       if (loanBalance > 0 && rawCash >= totalPrice) {
         return showNotification(
           "error",
-          `대출금은 상점에서 사용할 수 없습니다. 미상환 ${formatKoreanCurrency(loanBalance)}을 먼저 상환해주세요.`,
+          `${STORE_TEXT.loan}. 갚지 않은 돈 ${formatKoreanCurrency(loanBalance)}을 먼저 갚아 주세요.`,
         );
       }
-      return showNotification("error", "잔액 부족");
+      return showNotification(
+        "error",
+        `${STORE_TEXT.saving}이에요. ${formatKoreanCurrency(totalPrice - spendableCash)} 더 모으면 살 수 있어요.`,
+      );
     }
 
     if (!purchaseItem) {
@@ -338,16 +359,33 @@ const ItemStore = () => {
     }
   };
 
-  const getButtonText = (item) => {
-    if (item.stock <= 0 && !(item.initialStock > 0)) return "품절";
-    const quantity = purchaseQuantities[item.id] || 1;
-    const totalPrice = item.price * quantity;
-    if (user && rawCash !== undefined && spendableCash < totalPrice) {
-      if (loanBalance > 0 && rawCash >= totalPrice) return "대출금 제외";
-      return "잔액 부족";
+  const isSoldOut = (item) => item.stock <= 0 && !(item.initialStock > 0);
+
+  const getButtonState = (item, quantity = purchaseQuantities[item.id] || 1) =>
+    storeButtonState({
+      price: (Number(item.price) || 0) * quantity,
+      soldOut: isSoldOut(item),
+      cash: user ? rawCash : undefined,
+      loanBalance,
+      isTeacher: isCurrentUserAdmin,
+      hasJob,
+      pendingJob,
+      lastNetSalary: userDoc?.lastNetSalary,
+    });
+
+  const handleStoreButton = (item, buttonState) => {
+    if (buttonState.action === "pickJob") {
+      navigate(PICK_JOB_PATH);
+      return;
     }
-    return "구매하기";
+    if (buttonState.action === "buy") handlePurchase(item);
   };
+
+  // 맨 위 한 줄 — 한 개씩 사도 살 수 있는 물건이 하나도 없을 때(학생만)
+  const showPaydayHint =
+    !!user &&
+    !isCurrentUserAdmin &&
+    noneAffordable(shopItems.map((item) => getButtonState(item, 1)));
 
   const canOpenAdminPanel = isCurrentUserAdmin && currentUserClassCode;
 
@@ -369,6 +407,19 @@ const ItemStore = () => {
             ? "관리자 페이지"
             : "아이템 상점"}
         </h2>
+        {isCurrentUserAdmin && !showAdminPanel && currentUserClassCode && (
+          <button
+            type="button"
+            onClick={() => setManageMode((on) => !on)}
+            className="admin-icon-button"
+            aria-pressed={manageMode}
+            data-testid="store-manage-toggle"
+            title={manageMode ? "수정·삭제 단추 숨기기" : "수정·삭제 단추 보이기"}
+            style={manageMode ? undefined : { background: "#ffffff", color: "#4338ca", border: "1px solid #c7d2fe" }}
+          >
+            관리
+          </button>
+        )}
         {isCurrentUserAdmin && (
           <button
             onClick={() => {
@@ -468,28 +519,82 @@ const ItemStore = () => {
               </div>
             ) : shopItems.length > 0 ? (
               <div className="shop-content">
+                {showPaydayHint && (
+                  <p
+                    className="tone-tint tone-amber rounded-xl px-4 py-2 mb-3 text-sm"
+                    style={{ color: "var(--tone)" }}
+                    data-testid="store-payday-hint"
+                  >
+                    {STORE_TEXT.paydayHint}
+                  </p>
+                )}
                 <div className="content-card-section">
                   <div className="items-grid">
-                    {shopItems.map((item) => (
+                    {shopItems.map((item) => {
+                      const buttonState = getButtonState(item);
+                      const isBuyLook =
+                        buttonState.action === "buy" ||
+                        buttonState.kind === "soldOut" ||
+                        buttonState.kind === "unknown";
+                      const isOpen = openItemId === item.id;
+                      const hasDescription = !!(item.description && item.description.trim());
+                      return (
                       <div
                         key={item.id}
                         className="store-item-card shop-item-card compact-card"
                       >
                         <div className="item-content">
                           <div className="item-header-compact">
-                            <h3 className="item-name-compact">{item.name}</h3>
+                            <h3 className="item-name-compact">
+                              <button
+                                type="button"
+                                className="shop-more-toggle"
+                                aria-expanded={isOpen}
+                                onClick={() => setOpenItemId(isOpen ? null : item.id)}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  padding: 0,
+                                  margin: 0,
+                                  minHeight: 0,
+                                  minWidth: 0,
+                                  color: "inherit",
+                                  font: "inherit",
+                                  textAlign: "left",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {item.name}
+                              </button>
+                            </h3>
                             <StockBadge stock={item.stock} autoRestock={item.initialStock > 0} />
                           </div>
-                          {item.description && item.description.trim() && (
-                            <p className="item-description-compact">
-                              {item.description}
-                            </p>
+                          {isOpen ? (
+                            <div className="shop-more-box" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                              {hasDescription && (
+                                <p style={{ margin: 0, fontSize: "0.85rem", color: "#334155", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>
+                                  {item.description}
+                                </p>
+                              )}
+                              {buttonState.shortfall > 0 && (
+                                <p style={{ margin: 0, fontSize: "0.75rem", color: "#92400e" }}>
+                                  {formatKoreanCurrency(buttonState.shortfall)} 더 있으면 살 수 있어요
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            hasDescription && (
+                              <p className="item-description-compact">
+                                {item.description}
+                              </p>
+                            )
                           )}
                           <div
                             className="item-actions-primary"
                             style={{
                               display: "flex",
                               flexDirection: "row",
+                              flexWrap: "wrap",
                               alignItems: "center",
                               gap: "10px",
                               marginTop: "auto",
@@ -513,7 +618,7 @@ const ItemStore = () => {
                                 padding: 0,
                               }}
                             >
-                              {formatKoreanCurrency(Number(item.price) || 0)}
+                              {formatShopPrice(item.price)}
                             </span>
                             <div
                               className="quantity-and-buy-container"
@@ -535,25 +640,40 @@ const ItemStore = () => {
                                   handleQuantityChange(item.id, e.target.value)
                                 }
                                 className="quantity-input"
-                                disabled={item.stock <= 0 && !(item.initialStock > 0)}
+                                disabled={isSoldOut(item)}
                               />
                               <button
-                                onClick={() => handlePurchase(item)}
-                                className="buy-item-button"
+                                type="button"
+                                onClick={() => handleStoreButton(item, buttonState)}
+                                className={
+                                  isBuyLook
+                                    ? "buy-item-button"
+                                    : "shop-wait-button tone-tint tone-amber"
+                                }
+                                data-kind={buttonState.kind}
+                                style={
+                                  isBuyLook
+                                    ? undefined
+                                    : {
+                                        color: "var(--tone)",
+                                        borderRadius: "8px",
+                                        padding: "8px 12px",
+                                        fontSize: "0.85rem",
+                                        whiteSpace: "nowrap",
+                                        cursor: buttonState.enabled ? "pointer" : "default",
+                                      }
+                                }
                                 disabled={
                                   !user ||
                                   purchasingIds.has(item.id) ||
-                                  (item.stock <= 0 && !(item.initialStock > 0)) ||
-                                  spendableCash <
-                                    item.price *
-                                      (purchaseQuantities[item.id] || 1)
+                                  !buttonState.enabled
                                 }
                               >
-                                {purchasingIds.has(item.id) ? "처리 중..." : getButtonText(item)}
+                                {purchasingIds.has(item.id) ? "처리 중..." : buttonState.text}
                               </button>
                             </div>
                           </div>
-                          {isCurrentUserAdmin && currentUserClassCode && (
+                          {isCurrentUserAdmin && currentUserClassCode && manageMode && (
                             <div className="item-actions-admin">
                               <button
                                 onClick={() => handleEditItem(item)}
@@ -575,7 +695,8 @@ const ItemStore = () => {
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>

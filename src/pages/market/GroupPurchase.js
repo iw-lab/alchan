@@ -39,6 +39,7 @@ import { logger } from "../../utils/logger";
 import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { useBackClose } from "../../hooks/useBackClose";
+import { currentNickname } from "../../utils/displayName";
 
 // completeGroupPurchase Cloud Function 도입 시점(2026-05-18, 1643a13).
 // 그 이전 캠페인은 클라이언트가 직접 지급했고 awardedAt 을 남기지 않으므로,
@@ -59,7 +60,11 @@ const isAwardFailed = (c) => {
 };
 
 export default function GroupPurchase() {
-  const { user, userDoc, isAdmin, optimisticUpdate } = useAuth();
+  const { user, userDoc, isAdmin, optimisticUpdate, allClassMembers } = useAuth();
+  // 선생님이 남의 함께구매를 지우는 단추는 위쪽 «관리»를 켠 때만(spec 1-6). 들어올 때 늘 꺼짐.
+  const [manageMode, setManageMode] = useState(false);
+  // 글쓴이·참여자·당첨자는 문서에 굳은 이름이 아니라 지금 별명으로(spec 1-9)
+  const nameOf = (memberId) => currentNickname(memberId, allClassMembers);
   const { items } = useItems() || { items: [] };
   const { currencyUnit } = useCurrency?.() || { currencyUnit: "알찬" };
   const classCode = userDoc?.classCode;
@@ -228,7 +233,9 @@ export default function GroupPurchase() {
 
     if ((userDoc?.cash || 0) < actualAmount) {
       setIsContributing(false);
-      toast.error("잔액이 부족합니다.");
+      toast.error(
+        `모으는 중이에요. ${formatKoreanNumber(actualAmount - (userDoc?.cash || 0))}${currencyUnit} 더 모으면 참여할 수 있어요.`,
+      );
       return;
     }
 
@@ -273,7 +280,7 @@ export default function GroupPurchase() {
             // 이미 처리됨 - 알림 생략
           } else {
             toast.success(
-              `🎉 목표 달성! ${result.winnerName}님이 최다 기여자로 '${campaign.itemName}'을(를) 획득했습니다!`,
+              `🎉 목표 달성! ${nameOf(result.winnerId)}님이 최다 기여자로 '${campaign.itemName}'을(를) 획득했습니다!`,
             );
           }
         } catch (cfErr) {
@@ -282,7 +289,7 @@ export default function GroupPurchase() {
           //   (batch7-e, create/update if false) 후 winner 본인·관리자 포함 항상 403이라 dead-effect였다.
           //   지급은 joinGroupPurchase/completeGroupPurchase CF(Admin SDK) 전용 — CF 실패 시 서버 재처리 안내만.
           toast.error(
-            "목표는 달성했지만 아이템 지급 중 오류가 발생했습니다. 관리자에게 문의하세요.",
+            "목표는 달성했지만 아이템 지급 중 오류가 발생했어요. 선생님께 말해 주세요.",
           );
         }
       }
@@ -385,12 +392,29 @@ export default function GroupPurchase() {
             </p>
           </div>
         </div>
+        <div className="flex shrink-0 items-center gap-2">
+        {isAdmin() && (
+          <button
+            type="button"
+            onClick={() => setManageMode((on) => !on)}
+            aria-pressed={manageMode}
+            data-testid="group-manage-toggle"
+            className={`flex shrink-0 items-center px-3.5 min-h-[44px] whitespace-nowrap rounded-xl text-sm font-bold border transition-all ${
+              manageMode
+                ? "bg-indigo-600 text-white border-indigo-700"
+                : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+            }`}
+          >
+            관리
+          </button>
+        )}
         <button
           onClick={() => setShowCreateModal(true)}
           className="flex shrink-0 items-center gap-1.5 px-3.5 min-h-[44px] whitespace-nowrap rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-all hover:scale-105 shadow-lg shadow-indigo-500/20"
         >
           <Plus className="w-4 h-4" />새 함께구매
         </button>
+        </div>
       </div>
 
       {/* 필터 탭 */}
@@ -438,7 +462,9 @@ export default function GroupPurchase() {
             const isCompleted = campaign.status === "completed";
             const awardFailed = isAwardFailed(campaign);
             const isExpanded = expandedId === campaign.id;
-            const canDelete = isAdmin() || campaign.initiatorId === user?.uid;
+            // 내가 연 함께구매는 늘 지울 수 있고, 선생님이 남의 것을 지우는 단추는 «관리»를 켠 때만
+            const canDelete =
+              campaign.initiatorId === user?.uid || (isAdmin() && manageMode);
             const remaining = campaign.targetPrice - campaign.currentAmount;
 
             return (
@@ -476,7 +502,7 @@ export default function GroupPurchase() {
                             달성
                           </span>
                         )}
-                        {isCompleted && campaign.winnerName && (
+                        {isCompleted && (campaign.winnerId || campaign.winnerName) && (
                           <span
                             className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${
                               awardFailed
@@ -484,7 +510,7 @@ export default function GroupPurchase() {
                                 : "bg-amber-500/20 text-amber-600"
                             }`}
                           >
-                            {awardFailed ? "⚠️" : "🏆"} {campaign.winnerName}
+                            {awardFailed ? "⚠️" : "🏆"} {nameOf(campaign.winnerId)}
                           </span>
                         )}
                       </div>
@@ -569,7 +595,7 @@ export default function GroupPurchase() {
                 {isExpanded && (
                   <div className="px-4 pb-4 border-t border-slate-200 pt-3 space-y-3">
                     <div className="text-xs text-gray-500">
-                      시작: {campaign.initiatorName} ·{" "}
+                      시작: {nameOf(campaign.initiatorId)} ·{" "}
                       {campaign.createdAt?.toDate
                         ? campaign.createdAt
                             .toDate()
@@ -578,7 +604,7 @@ export default function GroupPurchase() {
                     </div>
 
                     {/* 당첨자 안내 */}
-                    {isCompleted && campaign.winnerName && (
+                    {isCompleted && (campaign.winnerId || campaign.winnerName) && (
                       <div
                         className={`flex items-center gap-2 border rounded-lg px-3 py-2.5 ${
                           awardFailed
@@ -596,7 +622,7 @@ export default function GroupPurchase() {
                             }`}
                           >
                             {awardFailed ? "당첨자" : "아이템 획득"}:{" "}
-                            {campaign.winnerName}
+                            {nameOf(campaign.winnerId)}
                           </p>
                           <p
                             className={`text-xs ${
@@ -604,7 +630,7 @@ export default function GroupPurchase() {
                             }`}
                           >
                             {awardFailed
-                              ? "지급이 완료되지 않았습니다 — 관리자 확인이 필요합니다"
+                              ? "지급이 완료되지 않았어요 — 선생님 확인이 필요해요"
                               : "최다 기여자에게 아이템이 지급되었습니다"}
                           </p>
                         </div>
@@ -652,7 +678,7 @@ export default function GroupPurchase() {
                                     <span
                                       className={`text-sm ${isWinner ? "text-amber-600 font-bold" : "text-slate-800"}`}
                                     >
-                                      {c.userName}
+                                      {nameOf(c.userId)}
                                     </span>
                                   </div>
                                   <span

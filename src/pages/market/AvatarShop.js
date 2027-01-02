@@ -1,6 +1,14 @@
 // src/pages/market/AvatarShop.js - 아바타 상점
 import { getCurrencyUnit } from "../../utils/numberFormatter";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  storeButtonState,
+  noneAffordable,
+  PICK_JOB_PATH,
+  STORE_TEXT,
+} from "../../utils/storeButtonText";
+import { useStoreJobState } from "./useStoreJobState";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   db,
@@ -58,6 +66,24 @@ export default function AvatarShop() {
 
   const isClassAdmin = !!(userDoc?.isAdmin || userDoc?.isSuperAdmin);
   const classCode = userDoc?.classCode;
+  const navigate = useNavigate();
+  // 이름을 누르면 설명 전체·모자란 금액을 펼친다(카드에는 모자란 금액을 크게 적지 않는다)
+  const [openItemId, setOpenItemId] = useState(null);
+  const { hasJob, pendingJob } = useStoreJobState(user?.uid, userDoc, isClassAdmin);
+
+  // 아바타 상점은 대출을 읽지 않는다(읽기를 늘리지 않음) — 서버가 순자산으로 다시 막는다.
+  const getButtonState = useCallback(
+    (price) =>
+      storeButtonState({
+        price,
+        cash: user?.uid ? userDoc?.cash || 0 : undefined,
+        isTeacher: isClassAdmin,
+        hasJob,
+        pendingJob,
+        lastNetSalary: userDoc?.lastNetSalary,
+      }),
+    [user?.uid, userDoc?.cash, userDoc?.lastNetSalary, isClassAdmin, hasJob, pendingJob],
+  );
 
   const fetchItems = useCallback(async () => {
     try {
@@ -187,7 +213,8 @@ export default function AvatarShop() {
     const isFree = (effectivePrice || 0) === 0;
     if (!isFree) {
       if ((userDoc?.cash || 0) < effectivePrice) {
-        toast.error(`잔액 부족. 필요: ${effectivePrice.toLocaleString()}${getCurrencyUnit()}`);
+        const short = effectivePrice - (userDoc?.cash || 0);
+        toast.error(`${STORE_TEXT.saving}이에요. ${short.toLocaleString()}${getCurrencyUnit()} 더 모으면 살 수 있어요.`);
         return;
       }
       if (await isNetAssetsNegative(userDoc)) {
@@ -242,6 +269,26 @@ export default function AvatarShop() {
     }
   };
 
+  // 맨 위 한 줄 — 아직 없는 물건 중 살 수 있는 것이 하나도 없을 때(학생만)
+  const showPaydayHint = useMemo(
+    () =>
+      !isClassAdmin &&
+      noneAffordable(
+        items
+          .filter((i) => !isOwned(userDoc, i.id))
+          .map((i) => getButtonState(getDisplayPrice(i))),
+      ),
+    [isClassAdmin, items, userDoc, getButtonState, getDisplayPrice],
+  );
+
+  const handleStoreButton = (item, buttonState) => {
+    if (buttonState.action === "pickJob") {
+      navigate(PICK_JOB_PATH);
+      return;
+    }
+    if (buttonState.action === "buy") handlePurchase(item);
+  };
+
   // 뒤로가기 = 가격 수정 모달 닫기(저장 중엔 기존 오버레이 클릭과 동일하게 보호)
   useBackClose(!!editingPrice, () => (savingPrice ? false : setEditingPrice(null)));
 
@@ -270,6 +317,16 @@ export default function AvatarShop() {
           💰 {formatKoreanNumber(userDoc?.cash || 0)}{getCurrencyUnit()}
         </div>
       </div>
+
+      {showPaydayHint && (
+        <p
+          className="tone-tint tone-amber rounded-xl px-4 py-2 text-sm"
+          style={{ color: "var(--tone)" }}
+          data-testid="store-payday-hint"
+        >
+          {STORE_TEXT.paydayHint}
+        </p>
+      )}
 
       {/* 미리보기 + 장착 슬롯 (sticky — 스크롤해도 항상 보임) */}
       <div className="sticky top-2 z-30 bg-slate-50 border border-indigo-200 rounded-2xl p-5 flex flex-col md:flex-row items-center gap-5 shadow-md">
@@ -383,7 +440,9 @@ export default function AvatarShop() {
             const rar = getRarity(item.rarity);
             const slotInfo = getSlot(item.slot);
             const displayPrice = getDisplayPrice(item);
-            const canBuy = (userDoc?.cash || 0) >= displayPrice;
+            const buttonState = getButtonState(displayPrice);
+            const canBuy = buttonState.action === "buy";
+            const isOpen = openItemId === item.id;
             const isPreviewActive = previewItem?.id === item.id;
             const hasOverride = priceOverrides[item.id] != null;
             return (
@@ -452,10 +511,34 @@ export default function AvatarShop() {
                 {/* 내용 */}
                 <div className="p-3 flex flex-col gap-2 flex-1">
                   <h3 className="text-sm font-bold text-slate-800 truncate" title={item.name}>
-                    {item.name}
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenItemId(isOpen ? null : item.id);
+                      }}
+                      className="max-w-full truncate text-left bg-transparent border-0 p-0"
+                      style={{ minHeight: 0, minWidth: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
+                    >
+                      {item.name}
+                    </button>
                   </h3>
-                  {item.description && (
-                    <p className="text-xs text-slate-500 line-clamp-2">{item.description}</p>
+                  {isOpen ? (
+                    <div className="flex flex-col gap-1">
+                      {item.description && (
+                        <p className="text-xs text-slate-700 whitespace-pre-wrap">{item.description}</p>
+                      )}
+                      {!owned && buttonState.shortfall > 0 && (
+                        <p className="text-[11.5px] text-amber-800">
+                          {formatKoreanNumber(buttonState.shortfall)}{getCurrencyUnit()} 더 있으면 살 수 있어요
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    item.description && (
+                      <p className="text-xs text-slate-500 line-clamp-2">{item.description}</p>
+                    )
                   )}
                   <div className="flex items-center justify-between mt-auto">
                     <div className="text-sm font-bold flex items-center gap-1" style={{ color: rar.color }}>
@@ -501,23 +584,28 @@ export default function AvatarShop() {
                     )
                   ) : (
                     <button
-                      onClick={(e) => { e.stopPropagation(); handlePurchase(item); }}
-                      disabled={!canBuy || purchasing === item.id}
-                      className="w-full py-2 rounded-lg text-white text-xs font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
-                      style={{
-                        background: canBuy
-                          ? `linear-gradient(135deg, ${rar.color} 0%, ${rar.color}cc 100%)`
-                          : "#94a3b8",
-                      }}
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); handleStoreButton(item, buttonState); }}
+                      disabled={!buttonState.enabled || purchasing === item.id}
+                      data-kind={buttonState.kind}
+                      className={`w-full py-2 rounded-lg text-xs font-bold transition-all disabled:cursor-not-allowed flex items-center justify-center gap-1 ${
+                        canBuy ? "text-white disabled:opacity-50" : "tone-tint tone-amber"
+                      }`}
+                      style={
+                        canBuy
+                          ? { background: `linear-gradient(135deg, ${rar.color} 0%, ${rar.color}cc 100%)` }
+                          : { color: "var(--tone)" }
+                      }
                     >
                       {purchasing === item.id ? (
                         <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : !canBuy ? (
-                        <>
-                          <Lock className="w-3.5 h-3.5" /> 잔액 부족
-                        </>
+                      ) : canBuy ? (
+                        buttonState.text
                       ) : (
-                        "구매하기"
+                        <>
+                          {buttonState.action === "none" && <Lock className="w-3.5 h-3.5" aria-hidden="true" />}
+                          {buttonState.text}
+                        </>
                       )}
                     </button>
                   )}
