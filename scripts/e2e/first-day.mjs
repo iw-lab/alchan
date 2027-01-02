@@ -22,8 +22,8 @@ const ok = (c, m) => { console.log(`${c ? "✅" : "❌"} ${m}`); if (!c) bad++; 
 const until = async (f, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms;) { const v = await f(); if (v) return v; await new Promise((r) => setTimeout(r, 700)); } return null; };
 const mine = async (col, key = "studentId") => (await db.collection(col).where(key, "==", me.id).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
 const b = await chromium.launch(); const errs = [];
-const open = async (who, width, height) => { const c = await b.newContext({ locale: "ko-KR", viewport: { width, height } }); await c.addInitScript(() => { addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = ".firebase-emulator-warning{display:none!important}"; document.head.appendChild(s); }); }); const p = await c.newPage(); p.setDefaultTimeout(60000);
-  p.on("pageerror", (e) => errs.push(`${who} ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/ERR_NETWORK|Could not reach Cloud Firestore|fonts\.g|favicon/.test(m.text())) errs.push(`${who} ${m.text().slice(0, 200)}`); }); return p; };
+const open = async (who, width, height) => { const c = await b.newContext({ locale: "ko-KR", viewport: { width, height } }); await c.route(/recaptcha|content-firebaseappcheck|firebaseappcheck\.googleapis/, (r) => r.abort()); /* run.mjs 와 같다 — App Check 만 운영 서버로 나간다 */ await c.addInitScript(() => { addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = ".firebase-emulator-warning{display:none!important}"; document.head.appendChild(s); }); }); const p = await c.newPage(); p.setDefaultTimeout(60000);
+  p.on("pageerror", (e) => errs.push(`${who} ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/appcheck|app-check|recaptcha|ERR_NETWORK|Could not reach Cloud Firestore|fonts\.g|favicon/i.test(`${m.text()} ${m.location().url}`)) errs.push(`${who} ${m.text().slice(0, 200)}`); }); return p; };
 const settle = async (p) => { await p.waitForFunction(() => document.querySelector("main") && !/로딩 중|불러오는 중/.test(document.body.innerText), null, { timeout: 120000 }); await p.waitForTimeout(3000); };
 const shot = (p, name) => p.screenshot({ path: `${OUT}/${String(++n).padStart(2, "0")}-${name}.png` });
 const s = await open("학생", W, W < 768 ? 740 : 800), t = await open("선생님", 1280, 800);
@@ -31,8 +31,8 @@ const inView = (loc, p) => loc.evaluate((e) => { const r = e.getBoundingClientRe
 const closeDaily = async () => { const x = s.getByRole("button", { name: /^(받기! 🎉|확인했어요( ✓)?|나중에)$/ }).first(); for (let i = 0; i < 4; i++) { if (await x.isVisible().catch(() => false)) { await x.click(); await s.waitForTimeout(2500); } else await s.waitForTimeout(700); } };
 
 await loginStudentPage(s, BASE, { number: NO, classCode: T.classCode, password: `pass${NO}${NO}` });
-await settle(s);
-await s.getByRole("button", { name: "이걸로 할래요" }).first().waitFor(); await shot(s, "별명");
+await settle(s); await shot(s, "로그인");
+await s.getByRole("button", { name: "이걸로 할래요" }).first().waitFor(); await s.waitForTimeout(1200); await s.getByRole("button", { name: new RegExp(`${NO}번 `) }).first().click(); await shot(s, "별명");
 ok((await s.getByRole("dialog").count()) <= 1, "저절로 뜬 창은 한 번에 하나");
 await s.getByRole("button", { name: "이걸로 할래요" }).first().click();
 ok(await until(async () => (await doc()).hasSetNickname), "별명을 정했다"); await s.waitForTimeout(3000); await closeDaily();
@@ -59,8 +59,9 @@ await s.goto(`${BASE}/dashboard/tasks`); await settle(s); await closeDaily();
 const row = s.getByTestId("task-row").first(); ok(await inView(row, s), "첫 할일이 첫 화면 안에 보인다"); await shot(s, "할일");
 await row.getByRole("button").first().click(); await s.getByRole("dialog", { name: "무엇을 받을까요?" }).waitFor(); await s.waitForTimeout(700); await shot(s, "무엇을받을까요");
 await s.getByRole("dialog", { name: "무엇을 받을까요?" }).getByRole("button", { name: "현금 받기" }).click();
+const said = s.getByText("확인을 부탁했어요. 선생님이 확인하면 보상이 들어와요.").first().waitFor({ timeout: 60000 }).then(() => true, () => false); // 끝난 말은 곧 사라진다 — 누른 때부터 지켜본다
 const pend = await until(async () => (await mine("pendingApprovals")).find((a) => a.status === "pending")); ok(!!pend, "할일을 냈다(승인 대기)");
-ok(await s.getByText("확인을 부탁했어요. 선생님이 확인하면 보상이 들어와요.").first().isVisible().catch(() => false), "끝난 말이 새 글이다");
+ok(await said, "끝난 말이 새 글이다");
 
 const c0 = (await doc()).cash;
 await t.goto(`${BASE}/dashboard/tasks`); await settle(t); await t.getByTestId("approval-line").first().waitFor();

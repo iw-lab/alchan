@@ -122,7 +122,9 @@ export const getUserDocument = async (userId, forceRefresh = false, tab = 'unkno
       }
     }
     logDbOperation('READ', 'users', userId, { tab, extra: `getUserDocument(${source})` });
-    const result = userSnap.exists() ? { id: userSnap.id, ...userSnap.data() } : null;
+    // uid 도 붙인다 — 문서에 uid 칸이 없는 학생이 많다. 빠지면 새로 읽은 뒤 별명·출석·월세 창이 통째로 사라진다
+    //   (AuthContext 의 구독은 붙이는데 여기만 빠져 있었다, 2027-01).
+    const result = userSnap.exists() ? { id: userSnap.id, uid: userSnap.id, ...userSnap.data() } : null;
     if (result) {
       setCache(cacheKey, result);
     }
