@@ -64,7 +64,7 @@ const pend = await until(async () => (await mine("pendingApprovals")).find((a) =
 ok(await said, "끝난 말이 새 글이다");
 
 const c0 = (await doc()).cash;
-await t.goto(`${BASE}/dashboard/tasks`); await settle(t); await t.getByTestId("approval-line").first().waitFor();
+await t.goto(`${BASE}/dashboard/tasks`); await settle(t); await t.getByTestId("approvals-open").waitFor(); ok((await t.getByTestId("approval-line").count()) === 0, "선생님 첫 화면은 건수만 센다(목록은 누를 때 읽는다)"); await t.getByTestId("approvals-open").click(); await t.getByTestId("approval-line").first().waitFor();
 ok(await inView(t.getByTestId("approval-line").first(), t), "선생님 첫 화면에 승인 대기 첫 건이 보인다"); await shot(t, "선생님-첫화면");
 await t.goto(`${BASE}/admin/approvals`); await settle(t);
 const card = t.locator("div").filter({ hasText: pend.taskName }).filter({ has: t.getByRole("button", { name: /^승인$/ }) }).last(); await card.getByRole("button", { name: /^승인$/ }).click();
