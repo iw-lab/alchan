@@ -463,7 +463,7 @@ const AlchanHeader = memo(
 
         {/* 가로 태블릿·PC 헤더 (1024px 이상) — 1024~1279 에서는 인사말·아이콘 상자를 접는다 */}
         <header className="hidden lg:flex items-center justify-between gap-3 z-10 h-16 min-h-16 max-h-16 px-4 sticky top-0 min-w-0" style={HEADER_GLASS}>
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={onToggleSidebarCollapse}
               aria-label={isSidebarCollapsed ? "메뉴 펼치기" : "메뉴 접기"}
@@ -473,7 +473,7 @@ const AlchanHeader = memo(
               {isSidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
             {backButton}
-            <span className="hidden xl:inline text-[15px] font-bold whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
+            <span className={`hidden ${backButton ? "2xl:inline" : "xl:inline"} text-[15px] font-bold whitespace-nowrap`} style={{ color: 'var(--text-primary)' }}>
               오늘도 <span className="font-jua" style={{ color: 'var(--accent)' }}>알찬</span> 하루! 👋
             </span>
             <span className="hidden 2xl:inline text-[13px] text-slate-500 whitespace-nowrap">
@@ -503,10 +503,10 @@ const AlchanHeader = memo(
             {helpButton}
 
             {/* 사용자 메뉴 */}
-            <div className="relative min-w-0" ref={userMenuRef}>
+            <div className="relative min-w-[72px]" ref={userMenuRef}>
               <button
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                className="flex items-center gap-1.5 pl-1 h-11 border-none bg-transparent cursor-pointer max-w-[190px]"
+                className="flex w-full items-center gap-1.5 pl-1 h-11 border-none bg-transparent cursor-pointer max-w-[190px]"
               >
                 <span className="text-right min-w-0">
                   <span className="block text-sm font-bold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
