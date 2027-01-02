@@ -152,3 +152,34 @@ describe("보험 줄 분류(2026-11-11)", () => {
     expect(categorize({ type: "재산 손실 (경제이벤트)", amount: -2475, description: "[경제이벤트] 순자산 49,500원 기준 5.0% = 2,475원 부과. 차감 2,475원" })).toMatchObject({ group: "expense", id: "event" });
   });
 });
+
+describe("할일 보상 되돌림(2027-01-02 undoTaskApproval)", () => {
+  // 서버 문구: 승인 «'할일' 할일 보상»(+) · 되돌림 «'할일' 할일 보상 되돌림»(−) — functions/taskApprovalUndoService.js
+  const reward = tx("현금 입금", 30000, "'교실 청소' 할일 보상", "2026-11-10T03:00:00Z");
+  const undo = tx("현금 출금", -30000, "'교실 청소' 할일 보상 되돌림", "2026-11-10T03:05:00Z");
+  const range = weekRangeKST(Date.parse("2026-11-11T04:00:00Z"));
+
+  it("되돌림은 «쓴 돈»이 아니라 «번 돈 · 보상»에서 빠진다", () => {
+    expect(categorize(undo)).toEqual({ group: "income", id: "reward", label: "보상" });
+  });
+  it("보상 → 되돌림이면 번 돈도 쓴 돈도 0 — 보상 칸도 사라진다", () => {
+    const s = summarizeWeek([reward, undo], range);
+    expect(s).toMatchObject({ incomeTotal: 0, expenseTotal: 0, left: 0, keepRate: null });
+    expect(s.income).toEqual([]);
+    expect(s.expense).toEqual([]);
+  });
+  it("보상 둘 중 하나만 되돌리면 보상 1번", () => {
+    const other = tx("현금 입금", 5000, "'책상 정리' 할일 보상", "2026-11-10T04:00:00Z");
+    const s = summarizeWeek([reward, other, undo], range);
+    expect(s.incomeTotal).toBe(5000);
+    expect(s.income).toEqual([{ id: "reward", label: "보상", total: 5000, count: 1 }]);
+  });
+  it("할일 이름에 «대출»·«세금»이 있어도 통장·세금으로 새지 않는다", () => {
+    expect(categorize(tx("현금 입금", 1000, "'대출 상환 연습' 할일 보상"))).toMatchObject({ group: "income", id: "reward" });
+    expect(categorize(tx("현금 출금", -1000, "'세금 공부' 할일 보상 되돌림"))).toMatchObject({ group: "income", id: "reward" });
+  });
+  it("쿠폰 되돌림(금액 0·쿠폰 −)은 돈 계산에 안 들어간다", () => {
+    const s = summarizeWeek([{ ...tx("쿠폰 회수", 0, "'교실 청소' 할일 보상 되돌림"), couponAmount: -5 }], range);
+    expect(s.count).toBe(0);
+  });
+});

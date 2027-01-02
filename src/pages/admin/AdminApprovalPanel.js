@@ -26,9 +26,11 @@ import { toast } from "../../utils/toast";
 import { processApprovals } from "../../utils/bulkTaskApproval";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { Link } from "react-router-dom";
+import ApprovalUndoBar from "./ApprovalUndoBar";
+import useApprovalUndo from "../../hooks/useApprovalUndo";
 
 const AdminApprovalPanel = () => {
-  const { userDoc } = useAuth();
+  const { user, userDoc } = useAuth();
   const classCode = userDoc?.classCode;
 
   const [rawApprovals, setApprovals] = useState([]);
@@ -105,6 +107,8 @@ const AdminApprovalPanel = () => {
     () => httpsCallable(functions, "processTaskApproval"),
     []
   );
+  // ↩️ 방금 승인한 것들(10분) — 선생님 첫 화면과 같은 훅
+  const { undoGroups, undoBusyId, rememberApproved, handleUndo } = useApprovalUndo(userDoc, user?.uid);
 
   // 실시간 구독
   useEffect(() => {
@@ -165,6 +169,10 @@ const AdminApprovalPanel = () => {
         const result = await processTaskApproval({ approvalId, action });
         if (result.data.success) {
           toast.success(normalizeCurrencyText(result.data.message));
+          if (action === "approve") {
+            const approved = rawApprovals.find((a) => a.id === approvalId);
+            if (approved) rememberApproved([approved]);
+          }
         }
       } catch (error) {
         logger.error("[AdminApprovalPanel] 처리 실패:", error);
@@ -173,7 +181,7 @@ const AdminApprovalPanel = () => {
         setProcessingId(null);
       }
     },
-    [processingId, processTaskApproval]
+    [processingId, processTaskApproval, rawApprovals, rememberApproved]
   );
 
   // 선택 관련
@@ -254,12 +262,15 @@ const AdminApprovalPanel = () => {
       setBulkProcessing(true);
       const { doneIds, failed: fail } = await processApprovals(selectedIds, action, processTaskApproval);
       const success = doneIds.length;
+      const done = new Set(doneIds);
+      const approvedDocs = action === "approve" ? rawApprovals.filter((a) => done.has(a.id)) : [];
 
       setSelectedIds(new Set());
       setBulkProcessing(false);
+      rememberApproved(approvedDocs);
       toast.success(`일괄 ${label} 완료: 성공 ${success}건${fail > 0 ? `, 실패 ${fail}건` : ""}`);
     },
-    [bulkProcessing, selectedIds, processTaskApproval]
+    [bulkProcessing, selectedIds, processTaskApproval, rawApprovals, rememberApproved]
   );
 
   const formatDate = (timestamp) => {
@@ -441,7 +452,9 @@ const AdminApprovalPanel = () => {
                     ? "rgba(245, 158, 11, 0.35)"
                     : approval.status === "approved"
                       ? "rgba(34, 197, 94, 0.25)"
-                      : "rgba(239, 68, 68, 0.25)"
+                      : approval.status === "undone"
+                        ? "rgba(100, 116, 139, 0.3)"
+                        : "rgba(239, 68, 68, 0.25)"
                 }`,
                 boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
               }}
@@ -481,20 +494,26 @@ const AdminApprovalPanel = () => {
                             ? "rgba(245, 158, 11, 0.15)"
                             : approval.status === "approved"
                               ? "rgba(34, 197, 94, 0.15)"
-                              : "rgba(239, 68, 68, 0.15)",
+                              : approval.status === "undone"
+                                ? "rgba(100, 116, 139, 0.15)"
+                                : "rgba(239, 68, 68, 0.15)",
                         color:
                           approval.status === "pending"
                             ? "#b45309"
                             : approval.status === "approved"
                               ? "#15803d"
-                              : "#b91c1c",
+                              : approval.status === "undone"
+                                ? "#475569"
+                                : "#b91c1c",
                       }}
                     >
                       {approval.status === "pending"
                         ? "대기중"
                         : approval.status === "approved"
                           ? "승인됨"
-                          : "거절됨"}
+                          : approval.status === "undone"
+                            ? "되돌림"
+                            : "거절됨"}
                     </span>
                   </div>
                   <p className="text-sm mb-1 break-keep text-slate-600">
@@ -558,6 +577,7 @@ const AdminApprovalPanel = () => {
           ))}
         </div>
       )}
+      <ApprovalUndoBar groups={undoGroups} busyId={undoBusyId} onUndo={handleUndo} />
       </>
     </div>
   );

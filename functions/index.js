@@ -158,6 +158,8 @@ exports.buyInsurance = insuranceService.buyInsurance;
 
 // 🧠 오늘의 경제 퀴즈 정답 상금(2026-11-13) — 국고 → 학생, 하루 첫 답 1회.
 exports.claimQuizReward = require("./quizRewardService").claimQuizReward;
+// ↩️ 할일 승인 되돌리기(선생님 전용 · 승인 10분 안 · 잔액이 모자라면 안 함) — processTaskApproval 의 짝
+exports.undoTaskApproval = require("./taskApprovalUndoService").undoTaskApproval;
 // 🧾 세금정산(2026-11-17) — 주간 정산표 사진 판독(돈 안 움직임) → 선생님이 확인한 합계만 적용. functions/taxSettlementService.js
 const taxSettlement = require("./taxSettlementService");
 exports.readTaxSheet = taxSettlement.readTaxSheet;

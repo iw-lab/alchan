@@ -49,10 +49,16 @@ const EXPENSE_RULES = [
   ["gift", "보낸 돈", /송금했|님에게|선물|기부/],
 ];
 
+// 할일 보상과 그 되돌림(서버 문구 «'할일' 할일 보상» · «'할일' 할일 보상 되돌림»). 할일 이름에 «대출»·«세금» 같은
+//   낱말이 있어도 통장·세금으로 새지 않게 규칙보다 먼저 본다. 되돌림(−)은 «쓴 돈»이 아니라 «번 돈»에서 빠진다 —
+//   선생님이 잘못 누른 승인을 10분 안에 취소한 것이라, 아이가 그 돈을 쓴 게 아니다(functions/taskApprovalUndoService.js).
+const TASK_REWARD_LINE = /할일 보상( 되돌림)?$/;
+
 /** 한 줄을 { group: move|income|expense, id, label } 로. */
 export function categorize(tx) {
   const amount = Number(tx?.amount) || 0;
   const text = `${tx?.type || ""} ${tx?.description || ""}`;
+  if (TASK_REWARD_LINE.test(String(tx?.description || "").trim())) return { group: "income", id: "reward", label: "보상" };
   for (const [id, label, re] of MOVE_RULES) if (re.test(text)) return { group: "move", id, label };
   const rules = amount >= 0 ? INCOME_RULES : EXPENSE_RULES;
   for (const [id, label, re] of rules) if (re.test(text)) return { group: amount >= 0 ? "income" : "expense", id, label };
@@ -86,13 +92,16 @@ export function summarizeWeek(rows, range) {
     }
     const map = c.group === "income" ? income : expense;
     const prev = map.get(c.id) || { id: c.id, label: c.label, total: 0, count: 0 };
-    prev.total += Math.abs(amount);
-    prev.count += 1;
+    // 번 돈 칸의 (−) 줄은 되돌림뿐이다 — 칸의 합과 횟수에서 뺀다(보상 1번 + 되돌림 1번 = 0번).
+    const reversal = c.group === "income" && amount < 0;
+    prev.total += c.group === "income" ? amount : -amount;
+    prev.count += reversal ? -1 : 1;
     map.set(c.id, prev);
     if (c.group === "income") incomeTotal += amount;
     else expenseTotal += -amount;
   }
-  const sorted = (m) => [...m.values()].sort((a, b) => b.total - a.total);
+  // 되돌림으로 0 이 된 칸은 보이지 않는다.
+  const sorted = (m) => [...m.values()].filter((b) => b.total > 0).sort((a, b) => b.total - a.total);
   const left = incomeTotal - expenseTotal;
   return {
     count: inRange.length,

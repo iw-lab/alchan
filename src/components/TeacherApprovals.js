@@ -11,13 +11,28 @@ import { formatKoreanCurrency } from "../utils/numberFormatter";
 import { confirmDialog } from "../utils/confirmDialog";
 import { toast } from "../utils/toast";
 import { logger } from "../utils/logger";
+import { useAuth } from "../contexts/AuthContext";
+import useApprovalUndo from "../hooks/useApprovalUndo";
+import ApprovalUndoBar from "../pages/admin/ApprovalUndoBar";
 
 const FIRST = 5;
 // 첫 화면을 오갈 때마다 다시 읽지 않게 1분은 방금 읽은 것을 쓴다(학급별).
 const KEEP_MS = 60 * 1000;
 const kept = new Map();
 
-export default function TeacherApprovals({ classCode, refreshKey = 0 }) {
+// 되돌리기 줄은 목록이 비어 «기다리는 할일이 없어요»로 바뀐 뒤에도 남아야 해서 바깥에서 붙인다.
+export default function TeacherApprovals(props) {
+  const { user, userDoc } = useAuth();
+  const { undoGroups, undoBusyId, rememberApproved, handleUndo } = useApprovalUndo(userDoc, user?.uid);
+  return (
+    <>
+      <PendingList {...props} onApproved={rememberApproved} />
+      <ApprovalUndoBar groups={undoGroups} busyId={undoBusyId} onUndo={handleUndo} />
+    </>
+  );
+}
+
+function PendingList({ classCode, refreshKey = 0, onApproved }) {
   const [rows, setRows] = useState(null); // null = 아직 모름
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(null); // 승인 중인 id 또는 "all"
@@ -39,11 +54,12 @@ export default function TeacherApprovals({ classCode, refreshKey = 0 }) {
     const { doneIds, failed: bad } = await processApprovals(targets.map((r) => r.id), "approve", processTaskApproval);
     kept.delete(classCode);
     const done = new Set(doneIds);
+    onApproved(targets.filter((r) => done.has(r.id)));
     setRows((prev) => (prev || []).filter((r) => !done.has(r.id)));
     setBusy(null);
     if (bad > 0) toast.error(`${doneIds.length}건을 승인했고, ${bad}건은 하지 못했어요. «자세히»에서 확인해 주세요.`);
     else toast.success(`${doneIds.length}건을 승인했어요.`);
-  }, [classCode, processTaskApproval]);
+  }, [classCode, processTaskApproval, onApproved]);
 
   const approveAll = async () => {
     if (busy) return;
