@@ -684,7 +684,7 @@ if (want("assembly")) {
   });
   await step("assembly: 교사 대통령실 설정 → 재의결 정족수 2", async () => {
     await go(T, "/organization-chart");
-    await T.page.locator(".settings-button").click();
+    await T.page.getByTestId("page-head").getByRole("button", { name: "설정" }).click();
     await T.page.locator(".modal-container input[type=number]").fill("2");
     await T.page.getByRole("button", { name: "저장" }).click();
     await waitFor(async () => (await fdb.doc(`classes/${st.classCode}/nationalAssemblySettings/government`).get()).data()?.vetoOverrideRequired === 2, { msg: "국회 판정 문서에 저장" });
@@ -1051,6 +1051,9 @@ if (want("kkamji")) {
     expect(p.url() === url, "화면이 옮겨졌다");
     // 다른 학생이 다른 화면에 있어도 깜지벌금 알림이 바로 뜬다
     await fdb.doc(`kkamji/${st.classCode}`).set({ due: { [B.uid]: 1 } }, { merge: true });
+    // 2027-01: 알림은 한 줄로 접힌다 — 접힌 채로 «꼭 확인»이 바로 붙고, 펼치면 깜지벌금 글이 보여야 한다
+    await S[1].page.getByTestId("banner-must").waitFor({ timeout: 8000 * SLOW });
+    await S[1].page.getByTestId("banner-unfold").click();
     await S[1].page.getByTestId("kkamji-due-banner").waitFor({ timeout: 8000 * SLOW });
     await fdb.doc(`kkamji/${st.classCode}`).set({ due: { [B.uid]: 0 } }, { merge: true });
     await S[1].page.getByTestId("kkamji-due-banner").waitFor({ state: "detached", timeout: 8000 * SLOW });
@@ -1091,7 +1094,7 @@ if (want("kkamji")) {
     expect((await cash(B.uid)) === 680000 && (await cash(A.uid)) === a0 + 1200000, "장터 금액 이상");
   });
   await step("kkamji: 깜지벌금 2장 → 학생이 가진 깜지로 제출(UI)", async () => {
-    await go(T, "/kkamji"); await T.page.getByTestId("kkamji-gov").getByText("2장").waitFor({ timeout: 10000 * SLOW }); await shot(T, "gov"); await T.page.getByRole("link", { name: "깜지 등록·관리" }).click();
+    await go(T, "/kkamji"); await T.page.getByTestId("kkamji-gov").getByText("2장").waitFor({ timeout: 10000 * SLOW }); await shot(T, "gov"); await T.page.getByTestId("kkamji-manage").click();
     const row = T.page.getByTestId(`kkamji-row-${B.uid}`);
     await row.waitFor({ timeout: 10000 * SLOW });
     expect((await row.getByRole("button", { name: "벌금 주기" }).count()) === 0, "등록 탭에 벌금 단추가 섞여 있다");
@@ -1106,6 +1109,7 @@ if (want("kkamji")) {
     expect((await page.getByTestId("kkamji-due-banner").innerText()).includes("깜지벌금 2장"), "알림 문구");
     expect((await page.locator('[data-testid="header-kkamji-due"]:visible').innerText()).trim() === "2", "헤더 빨간 숫자");
     await shot(S[1], "student-due-banner");
+    await page.getByTestId("banner-must").waitFor(); if ((await page.getByTestId("banner-unfold").getAttribute("aria-expanded")) !== "true") await page.getByTestId("banner-unfold").click(); // 접힌 알림 줄을 펼친다
     await page.getByRole("link", { name: "깜지 내러 가기" }).click();
     await page.getByText("2장 내야 해요").waitFor({ timeout: 10000 * SLOW }); await shot(S[1], "student-due");
     expect((await page.getByTestId("kkamji-due-banner").count()) === 0, "깜지코인 화면에 알림이 겹쳐 뜬다");
@@ -1129,7 +1133,7 @@ if (want("kkamji")) {
       await go(S[1], "/kkamji"); await page.reload(); await page.getByTestId("kkamji-market").waitFor({ timeout: 20000 * SLOW });
       await page.getByText("깜지 등록", { exact: true }).first().waitFor({ state: "attached", timeout: 15000 * SLOW });
       expect(/알찬 금융[\s\S]*깜지코인/.test(await page.evaluate(() => document.body.textContent)), "금융에 깜지코인 메뉴가 없다");
-      await page.getByRole("link", { name: "깜지 등록·관리" }).click();
+      await page.getByTestId("kkamji-manage").click();
       const n0 = (await book()).wallets?.[A.uid] || 0, row = page.getByTestId(`kkamji-row-${A.uid}`);
       await row.waitFor({ timeout: 15000 * SLOW });
       expect((await page.getByRole("button", { name: /끄기|값 바꾸기/ }).count()) === 0, "대통령에게 값·끄기 단추가 보인다");
@@ -1148,7 +1152,7 @@ if (want("kkamji")) {
       expect((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, "보내기/가져오기 화면이 폰에서 옆으로 넘친다");
       await page.setViewportSize(vp);
       await page.getByRole("link", { name: "깜지코인으로" }).click(); await page.getByTestId("kkamji-market").waitFor({ timeout: 10000 * SLOW });
-      await page.getByRole("link", { name: "깜지 등록·관리" }).click(); await page.getByTestId("kkamji-tab-move").click();
+      await page.getByTestId("kkamji-manage").click(); await page.getByTestId("kkamji-tab-move").click();
       await page.getByTestId(`kkamji-pick-${A.uid}`).getByRole("checkbox").check();
       await page.getByRole("button", { name: "보내기", exact: true }).click(); await confirmModal(page);
       await waitFor(async () => { const b = await book(); return b.wallets[A.uid] === n0 + 1 && b.wallets.government === g0; }, { msg: "깜지 1장 보내기" });

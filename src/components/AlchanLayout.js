@@ -394,8 +394,14 @@ export default function AlchanLayout() {
 
 
   // 🔥 페이지 이동 시 스크롤 최상단으로 이동
+  //   옮긴 직후엔 브라우저의 «보던 자리 지키기»(scroll anchoring)를 잠깐 끈다 — 새 화면이 자라는 동안 저절로
+  //   48px 내려가 머리띠와 «뒤로»가 잘렸다(2027-01, scripts/e2e/run.mjs back 시험이 잡음). 그 뒤엔 다시 켠다.
   useEffect(() => {
+    const root = document.documentElement;
+    root.style.overflowAnchor = "none";
     window.scrollTo(0, 0);
+    const t = setTimeout(() => { root.style.overflowAnchor = ""; }, 1000);
+    return () => clearTimeout(t);
   }, [location.pathname]);
 
   // 전체 화면 페이지에서 자동으로 사이드바 접기
