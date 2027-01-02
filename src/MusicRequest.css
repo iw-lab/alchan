@@ -319,6 +319,8 @@
 
 .my-room-item a {
     display: flex;
+    flex-wrap: wrap; /* 폰에서 방 이름이 날짜에 밀려 세 줄로 꺾였다 — 모자라면 날짜가 아래로 */
+    gap: 4px 0;
     justify-content: space-between;
     align-items: center;
     padding: 1rem 1.25rem;
@@ -335,7 +337,9 @@
 .my-room-item span {
     font-size: 1rem;
     font-weight: 600;
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: min(100%, 9em);
+    word-break: keep-all;
 }
 
 .my-room-item small {
@@ -344,7 +348,7 @@
     background: var(--bg-input);
     padding: 0.3rem 0.6rem;
     border-radius: 6px;
-    margin-left: 1rem;
+    white-space: nowrap;
 }
 
 .my-rooms-section p {

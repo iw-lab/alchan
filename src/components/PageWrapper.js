@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { menuItemById, menuTone, plainMenuLabel } from "../config/menuItems";
 
@@ -13,12 +14,22 @@ export const PageContainer = ({ children, className = "" }) => (
 // 화면 제목 줄 — 어느 화면에서나 한 벌(2027-01). 높이 폰 48px · PC 56px, 한 줄.
 //   [뒤로] [기능 색 바탕의 선 아이콘] 제목 20px … 오른쪽 단추는 둘까지, 넘치면 «더 보기».
 //   제목·아이콘·색은 `menuId` 만 주면 옆 메뉴(config/menuItems.js)에서 그대로 온다 — 이름이 갈라지지 않는다.
-//   actions: [{ label, icon, onClick, variant, disabled, loading, title, testId, badge }]  ·  action: 모양이 다른 것(노드)
+//   actions: [{ label, icon, onClick 또는 to(링크), variant, disabled, loading, title, testId, badge }]  ·  action: 모양이 다른 것(노드)
 // ============================================
 const MAX_HEAD_ACTIONS = 2;
 
 const HeadButton = ({ a }) => {
   const Icon = a.icon;
+  const look = `pg-head__btn ${a.variant === "primary" || a.pressed ? "pg-head__btn--on" : ""} ${Icon ? "pg-head__btn--icon" : ""}`;
+  // 다른 화면으로 가는 것은 진짜 링크 — 새 탭으로 열기·주소 복사가 된다
+  if (a.to) {
+    return (
+      <Link to={a.to} title={a.title || a.label} aria-label={a.label} data-testid={a.testId} className={look}>
+        {Icon && <Icon className="w-4 h-4" aria-hidden="true" />}
+        <span className="pg-head__btn-text">{a.label}</span>
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
@@ -28,7 +39,7 @@ const HeadButton = ({ a }) => {
       aria-label={a.label}
       aria-pressed={a.pressed}
       data-testid={a.testId}
-      className={`pg-head__btn ${a.variant === "primary" || a.pressed ? "pg-head__btn--on" : ""} ${Icon ? "pg-head__btn--icon" : ""}`}
+      className={look}
     >
       {a.loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : Icon ? <Icon className="w-4 h-4" aria-hidden="true" /> : null}
       <span className="pg-head__btn-text">{a.label}</span>

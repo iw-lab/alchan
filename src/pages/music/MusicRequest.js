@@ -190,7 +190,7 @@ const MusicRequest = ({ user }) => {
         )}
         {toMillis(room.createdAt) > 0 && (
           <small>
-            ({new Date(toMillis(room.createdAt)).toLocaleString()})
+            {new Date(toMillis(room.createdAt)).toLocaleDateString("ko-KR")}에 만듦
           </small>
         )}
       </Link>

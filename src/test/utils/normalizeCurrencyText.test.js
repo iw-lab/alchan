@@ -3,7 +3,7 @@
  * 숫자 뒤에 «원»(옛 글) 또는 기본 «알찬»(2027-01-02 할일 승인 글)을 쓴다. 화면이 둘 다 학급 단위로 바꾼다.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { normalizeCurrencyText, setGlobalCurrencyUnit } from "../../utils/numberFormatter";
+import { formatLawFine, normalizeCurrencyText, setGlobalCurrencyUnit } from "../../utils/numberFormatter";
 
 afterEach(() => setGlobalCurrencyUnit("알찬"));
 
@@ -29,5 +29,16 @@ describe("normalizeCurrencyText", () => {
     expect(normalizeCurrencyText("'청소' 완료! 5쿠폰 지급됨.")).toBe("'청소' 완료! 5쿠폰 지급됨.");
     expect(normalizeCurrencyText("확인을 부탁했어요. 선생님이 확인하면 보상이 들어와요.")).toBe("확인을 부탁했어요. 선생님이 확인하면 보상이 들어와요.");
     expect(normalizeCurrencyText("")).toBe("");
+  });
+});
+
+describe("formatLawFine — 법안 벌금(사람이 적은 글)", () => {
+  it("금액 뒤 «원»은 학급 화폐로, 나머지 낱말은 그대로", () => {
+    setGlobalCurrencyUnit("별");
+    expect(formatLawFine("50만원")).toBe("50만 별");
+    expect(formatLawFine("1회 5,000원, 2회 청소")).toBe("1회 5,000별, 2회 청소");
+    expect(formatLawFine("1000000")).toBe("1,000,000별");
+    expect(formatLawFine("반성문 한 장")).toBe("반성문 한 장");
+    expect(formatLawFine("")).toBe("정보 없음");
   });
 });

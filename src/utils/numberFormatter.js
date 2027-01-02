@@ -188,7 +188,8 @@ export const formatLawFine = (fine, fallback = "정보 없음") => {
   if (/^\d+$/.test(raw)) {
     return `${Number(raw).toLocaleString()}${getCurrencyUnit()}`;
   }
-  return raw;
+  // 낱말은 그대로 두고 금액 뒤의 «원»만 학급 화폐로(화면 표시만 — 저장된 글은 안 바꾼다, 2027-01)
+  return normalizeCurrencyText(raw);
 };
 
 /**

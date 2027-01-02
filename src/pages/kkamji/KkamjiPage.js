@@ -1,6 +1,5 @@
 // ⛏️ 알찬 금융 → 깜지코인(들어가는 길은 여기 하나).
 import React, { useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import { ClipboardPen } from "lucide-react";
 import { PageHeader } from "../../components/PageWrapper";
 import { useAuth } from "../../contexts/AuthContext";
@@ -13,7 +12,6 @@ import KkamjiMarket from "./KkamjiMarket";
 
 export default function KkamjiPage() {
   const { userDoc } = useAuth();
-  const navigate = useNavigate();
   const isManager = useAppointedJobTitle(userDoc, KKAMJI_MANAGER_TITLES);
   const canManage = isManager || userDoc?.isAdmin || userDoc?.isSuperAdmin;
   const classCode = userDoc?.classCode;
@@ -36,7 +34,7 @@ export default function KkamjiPage() {
       {/* 제목 줄(2-2) — 제목·아이콘·색은 옆 메뉴(kkamjiMarket). */}
       <PageHeader
         menuId="kkamjiMarket"
-        actions={[canManage && { label: "깜지 등록·관리", icon: ClipboardPen, variant: "primary", onClick: () => navigate("/admin/kkamji"), testId: "kkamji-manage" }]}
+        actions={[canManage && { label: "깜지 등록·관리", icon: ClipboardPen, variant: "primary", to: "/admin/kkamji", testId: "kkamji-manage" }]}
       />
       {state.enabled
         ? <KkamjiMarket state={state} reload={load} />
