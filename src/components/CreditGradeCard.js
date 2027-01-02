@@ -24,6 +24,7 @@ export default function CreditGradeCard({ stats, linkOn = true }) {
         </div>
         <div className="flex-1 min-w-0">
           <h4 className="text-[15px] font-bold text-slate-800">💳 나의 신용등급 <span className="text-xs font-semibold text-slate-600">1등급이 가장 좋아요</span></h4>
+          <p className="text-xs text-slate-600">빌린 돈을 잘 갚는지 보여 주는 점수</p>
           <p className="text-xs text-slate-700 mt-0.5">👉 {r.next}</p>
         </div>
       </div>

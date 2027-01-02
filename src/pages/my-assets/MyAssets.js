@@ -23,7 +23,10 @@ import LoginWarning from "../../components/LoginWarning";
 import TransferModal from "../../components/modals/TransferModal";
 import { AlchanLoading } from "../../components/AlchanLayout";
 import { DailyRewardBanner } from "../../components/DailyReward";
-import { Wallet, Send, TrendingUp, PiggyBank, Gift } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Wallet, Send, TrendingUp, PiggyBank, Gift, RefreshCw, NotebookPen, ReceiptText, Target, ChevronRight, Landmark } from "lucide-react";
+import { PageHeader } from "../../components/PageWrapper";
+import { AssetTabList, AssetTabPanel, DEFAULT_ASSET_TAB } from "./AssetTabs";
 
 import { logger } from "../../utils/logger";
 import { mergeLedgerRows } from "../../utils/ledgerDedupe";
@@ -116,6 +119,7 @@ export default function MyAssets() {
   const transferSubmittingRef = useRef(false);
   const [showAllTransactions, setShowAllTransactions] = useState(false); // 거래 내역 펼치기/접기 상태
   const [showWeeklyBook, setShowWeeklyBook] = useState(false);
+  const [assetTab, setAssetTab] = useState(DEFAULT_ASSET_TAB);
 
   // URL 파라미터로 송금 모달 자동 열기
   useEffect(() => {
@@ -501,21 +505,14 @@ export default function MyAssets() {
     loadMyAssetsData(true);
   };
 
+  // 제목 줄 — 제목·아이콘·색은 옆 메뉴(myAssets)에서 온다(2-2).
   const renderTitle = () => (
-    <div className="flex justify-between items-center mb-5">
-      <h2 className="text-xl sm:text-2xl font-bold gradient-text border-b-2 border-indigo-200 pb-2 m-0 whitespace-nowrap">
-        나의 자산 현황
-      </h2>
-      <button
-        onClick={handleForceRefresh}
-        disabled={assetsLoading}
-        className={`btn-glass px-3 sm:px-4 py-2 text-sm whitespace-nowrap ${
-          assetsLoading ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-        }`}
-      >
-        🔄 새로고침
-      </button>
-    </div>
+    <PageHeader
+      menuId="myAssets"
+      actions={[
+        { label: "새로고침", icon: RefreshCw, onClick: handleForceRefresh, loading: assetsLoading, testId: "my-assets-refresh" },
+      ]}
+    />
   );
 
   const renderAssetSummary = () => {
@@ -555,8 +552,31 @@ export default function MyAssets() {
       ? transactionHistory
       : transactionHistory.slice(0, 5);
 
+    // «투자와 빚» 요약 — 위 순자산 계산(useEffect)과 같은 재료·같은 식. 새로 읽지 않는다.
+    const realEstateTotal = realEstateAssets.reduce(
+      (sum, asset) => sum + (Number(asset.price) || Number(asset.value) || 0),
+      0,
+    );
+    const savingProductsTotal =
+      deposits.reduce((sum, d) => sum + (Number(d.balance) || 0), 0) +
+      savings.reduce((sum, sv) => sum + (Number(sv.balance) || 0), 0);
+    const loanTotal = loans.reduce(
+      (sum, loan) => sum + (Number(loan.remainingPrincipal) || Number(loan.balance) || 0),
+      0,
+    );
+    const investRows = [
+      { label: "주식", value: Number(stockValue) || 0, to: "/stock-trading", icon: TrendingUp },
+      { label: "부동산", value: realEstateTotal, to: "/real-estate", icon: Landmark },
+      { label: "예금·적금", value: savingProductsTotal, to: "/banking", icon: PiggyBank },
+      { label: "대출", value: loanTotal, to: "/banking", icon: Wallet, debt: true },
+    ];
+
     return (
       <div className="p-0 bg-transparent mb-6">
+        <AssetTabList active={assetTab} onChange={setAssetTab} />
+
+        {/* ── 내 돈: 현금 · 통장 · 쿠폰 · 이번 주 가계부 ── */}
+        <AssetTabPanel id="money" active={assetTab}>
         {/* 보유 현금 — 이 화면의 주인공 */}
         <div className="hero-band rounded-3xl p-5 sm:p-7 mb-4">
           <div className="mb-2 flex items-center gap-2">
@@ -598,8 +618,8 @@ export default function MyAssets() {
             >
               <ShortMoney value={Number(totalNetAssets)} />
             </div>
-            <p className="mt-1 text-xs text-slate-600 leading-tight">
-              현금+쿠폰+파킹+예적금+부동산-대출
+            <p className="mt-1 text-xs text-slate-600 leading-tight" title="현금+쿠폰+파킹+예적금+주식+부동산-대출">
+              가진 것을 모두 더하고 빌린 돈을 뺀 값
             </p>
           </div>
 
@@ -613,7 +633,7 @@ export default function MyAssets() {
               <ShortMoney value={Number(parkingBalance)} />
             </div>
             <p className="mt-1 text-xs text-slate-600">
-              입출금 및 상품 가입
+              언제든 꺼낼 수 있는 통장
             </p>
           </div>
 
@@ -633,32 +653,20 @@ export default function MyAssets() {
           </div>
         </div>
 
-        {/* 학생용 카드 — 교사 계정(국고)에는 뜻이 없어 보이지 않는다 */}
-        {!isTeacherAccount && !assetsLoading && <CreditGradeCard stats={creditStats} linkOn={creditLinkOn} />}
-        {!isTeacherAccount && (
-          <InsuranceCard userId={userId} classCode={currentUserClassCode} cash={displayCash} onBought={refreshUserDocument} />
-        )}
-        {!isTeacherAccount && !assetsLoading && <BadgeShelf stats={badgeStats} />}
-        {!isTeacherAccount && (
-          <SavingsGoalCard
-            userId={userId}
-            rawGoal={userDoc?.savingsGoal}
-            saved={savedTotal}
-          />
-        )}
-
         {/* 최근 입출금 내역 */}
         <div className="mb-5">
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-[15px] text-slate-700 font-bold">
-              💳 최근 입출금 내역
+            <h4 className="flex items-center gap-1.5 text-[15px] text-slate-700 font-bold">
+              <ReceiptText size={18} aria-hidden="true" className="text-slate-600" />
+              최근 입출금 내역
             </h4>
             <button
               type="button"
               onClick={() => setShowWeeklyBook(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100"
+              className="inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-xl text-sm font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100"
             >
-              📒 이번 주 가계부
+              <NotebookPen size={16} aria-hidden="true" />
+              이번 주 가계부
             </button>
           </div>
           {showWeeklyBook && (
@@ -730,12 +738,66 @@ export default function MyAssets() {
               )}
             </div>
           ) : (
-            <div className="text-[13px] text-gray-500 text-center p-5 bg-slate-50 rounded-[10px] border border-dashed border-slate-200">
+            <div className="text-sm text-slate-600 text-center p-5 bg-slate-50 rounded-[10px] border border-dashed border-slate-200">
               최근 거래 내역이 없습니다.
             </div>
           )}
         </div>
 
+        </AssetTabPanel>
+
+        {/* ── 목표: 저축 목표 · 쿠폰 목표 · 배지 ──
+             패널은 hidden 으로만 가린다 — 카드가 다시 마운트되면 마운트 때 읽는 카드가 또 읽는다. */}
+        <AssetTabPanel id="goals" active={assetTab}>
+        {!isTeacherAccount && (
+          <SavingsGoalCard
+            userId={userId}
+            rawGoal={userDoc?.savingsGoal}
+            saved={savedTotal}
+          />
+        )}
+          <Link
+            to="/coupon-goal"
+            className="tone-tint tone-pink mb-5 flex min-h-[64px] items-center gap-3 rounded-2xl p-4 no-underline"
+          >
+            <span className="tone-chip" aria-hidden="true"><Target size={18} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold text-slate-800">쿠폰 목표</span>
+              <span className="block text-sm text-slate-700">학급이 함께 모으는 쿠폰 목표를 봐요 · 내 쿠폰 {displayCoupons.toLocaleString()}개</span>
+            </span>
+            <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-slate-600" />
+          </Link>
+        {!isTeacherAccount && !assetsLoading && <BadgeShelf stats={badgeStats} />}
+        </AssetTabPanel>
+
+        {/* ── 투자와 빚: 주식 · 부동산 · 예금 · 대출 · 신용등급 · 보험 ── */}
+        <AssetTabPanel id="invest" active={assetTab}>
+          <ul className="mb-5 grid grid-cols-2 gap-3 p-0 list-none">
+            {investRows.map((row) => {
+              const RowIcon = row.icon;
+              return (
+                <li key={row.label}>
+                  <Link
+                    to={row.to}
+                    className={`tone-tint ${row.debt ? "tone-amber" : "tone-indigo"} flex min-h-[88px] flex-col gap-1 rounded-2xl p-4 no-underline`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="tone-chip" aria-hidden="true"><RowIcon size={16} /></span>
+                      <span className="text-sm font-bold" style={{ color: "var(--tone)" }}>{row.label}</span>
+                    </span>
+                    <span className={`text-xl font-extrabold tracking-tight ${row.debt && row.value > 0 ? "text-amber-800" : "text-slate-900"}`}>
+                      <ShortMoney value={row.value} />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        {!isTeacherAccount && !assetsLoading && <CreditGradeCard stats={creditStats} linkOn={creditLinkOn} />}
+        {!isTeacherAccount && (
+          <InsuranceCard userId={userId} classCode={currentUserClassCode} cash={displayCash} onBought={refreshUserDocument} />
+        )}
+        </AssetTabPanel>
       </div>
     );
   };
