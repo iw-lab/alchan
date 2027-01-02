@@ -10,6 +10,7 @@ export default function StudentPicker({ members, value, onChange, excludeId, emp
   if (list.length === 0) {
     return <p className="text-sm text-slate-500 m-0">{emptyText || "고를 수 있는 친구가 없습니다."}</p>;
   }
+  // 별명은 14px 로 못박는다 — 큰 화면에서 글자만 커지면 150px 칸에서 «하늘다람/쥐» 로 꺾인다(1920 실측).
   return (
     <div
       role="radiogroup"
@@ -27,7 +28,7 @@ export default function StudentPicker({ members, value, onChange, excludeId, emp
             aria-checked={on}
             data-student-id={m.id}
             onClick={() => onChange(m.id)}
-            className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left transition"
+            className="flex items-center gap-[6px] rounded-xl px-[8px] py-2 text-left transition"
             style={{
               border: on ? "2px solid #6366f1" : "1px solid #e2e8f0",
               background: on ? "#eef2ff" : "#ffffff",
@@ -35,7 +36,7 @@ export default function StudentPicker({ members, value, onChange, excludeId, emp
             }}
           >
             <StudentNo member={m} size="xl" />
-            <span className="text-sm font-semibold text-slate-800 leading-tight" style={{ minWidth: 0, wordBreak: "keep-all", overflowWrap: "anywhere" }}>
+            <span className="text-[14px] font-semibold text-slate-800 leading-tight" style={{ minWidth: 0, wordBreak: "keep-all", overflowWrap: "anywhere" }}>
               {plainStudentName(m)}
             </span>
           </button>

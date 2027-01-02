@@ -428,37 +428,12 @@ const StudentManager = () => {
         title="학생 관리"
         subtitle={`학급 ${classCode} · 총 ${students.length}명`}
         icon={Users}
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              icon={Printer}
-              disabled={students.length === 0}
-              onClick={() => { markGuideFlag(classCode, "cards"); setPrintingCards(true); }}
-            >
-              로그인 카드 인쇄
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={Upload}
-              onClick={() => setShowBulkModal(true)}
-            >
-              일괄 추가
-            </Button>
-            <Button variant="outline" size="sm" icon={Lock} onClick={() => setShowRoster(true)}>
-              실명 명단
-            </Button>
-            <Button
-              size="sm"
-              icon={UserPlus}
-              onClick={() => setShowAddModal(true)}
-            >
-              학생 추가
-            </Button>
-          </div>
-        }
+        actions={[
+          { label: "학생 추가", icon: UserPlus, variant: "primary", onClick: () => setShowAddModal(true) },
+          { label: "일괄 추가", icon: Upload, onClick: () => setShowBulkModal(true) },
+          { label: "로그인 카드 인쇄", icon: Printer, disabled: students.length === 0, onClick: () => { markGuideFlag(classCode, "cards"); setPrintingCards(true); } },
+          { label: "실명 명단", icon: Lock, onClick: () => setShowRoster(true) },
+        ]}
       />
 
       {/* 검색 및 필터 */}

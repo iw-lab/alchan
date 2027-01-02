@@ -26,11 +26,11 @@ const reads = (p, uid) => p.evaluate(async (id) => { const m = await import("/sr
 try {
   await putRules(RULES);
   let p = await login(true, false); await go(p, "/admin/students");
-  await p.getByRole("button", { name: "실명 명단" }).click();
+  await p.getByTestId("page-head").getByRole("button", { name: "더 보기" }).click(); await p.getByRole("menuitem", { name: "실명 명단" }).click();
   ok(await p.getByText("2027년 2월 1일부터 쓸 수 있어요").isVisible(), "시행일 전에는 안내만 나온다"); await p.context().close();
   await putRules(RULES.replace("timestamp.value(1801407600000)", "timestamp.value(0)"));
   p = await login(true); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await go(p, "/admin/students"); await p.getByRole("button", { name: "실명 명단" }).click();
+  await go(p, "/admin/students"); await p.getByTestId("page-head").getByRole("button", { name: "더 보기" }).click(); await p.getByRole("menuitem", { name: "실명 명단" }).click();
   await p.locator("#roster-paste").fill(NAMES.map((n, i) => `${i + 1}\t${n}`).join("\n")); await p.getByRole("button", { name: "번호에 맞춰 채우기" }).click();
   const save = p.getByRole("button", { name: "저장", exact: true });
   ok(await save.isDisabled(), "동의 확인 전에는 저장이 안 눌린다");
@@ -47,7 +47,7 @@ try {
   const left = (await db.doc(`teacherRosters/${T.uid}`).get()).data().names; ok(!left[S[3].uid] && Object.keys(left).length === 3, "학생을 지우면 명단의 이름도 지워진다");
   const old = (await db.doc("teacherRosters/oldteacher").get()).data().names; ok(!old[S[3].uid] && old.keep === "남는이", "반을 옮긴 학생도 이전 담임 명단에서 지워진다"); await db.doc("teacherRosters/oldteacher").delete();
   ok(!(await p.locator("main").innerText()).includes(NAMES[3]), "지운 학생 이름이 화면에서도 사라졌다");
-  await p.getByRole("button", { name: "실명 명단" }).click(); await p.getByText("이 기기에서는 실명 숨기기").click(); await p.waitForTimeout(500);
+  await p.getByTestId("page-head").getByRole("button", { name: "더 보기" }).click(); await p.getByRole("menuitem", { name: "실명 명단" }).click(); await p.getByText("이 기기에서는 실명 숨기기").click(); await p.waitForTimeout(500);
   ok(await p.locator("#roster-paste").count() === 0 && !(await p.content()).includes(NAMES[0]), "숨기면 명단 창에도 실명이 안 뜬다"); await p.screenshot({ path: `${OUT}/hidden.png` });
   ok(errs.length === 0, `화면 오류 ${errs.length} ${errs[0] || ""}`);
 } finally { await putRules(RULES); await b.close(); }

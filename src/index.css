@@ -163,6 +163,15 @@ main h1.court-header.court-header, main h1.police-header.police-header { font-si
 .notices-below > .app-banner-toggle { order: 2; margin-top: 8px; }
 .notices-below > .app-banner { order: 3; }
 .notices-below > footer { order: 4; }
+/* 알림 줄이 맨 아래에 서므로 하단 탭 몫의 빈자리도 본문이 아니라 그 아래에 둔다 — 안 그러면 알림 줄이 탭에 깔려 못 누른다 */
+@media (max-width: 1023px) {
+  .notices-below { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .notices-below > .app-content-wrap { padding-bottom: 0; }
+}
+/* 직업 고르기처럼 아래에 단추 줄이 떠 있으면 그 자리까지 비운다(본문 안의 빈자리는 알림 줄 위에 있어 소용없다) */
+.notices-below:has(.float-bar-room) { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+.notices-below .float-bar-room { padding-bottom: 0; }
+@media (min-width: 1024px) { .notices-below:has(.float-bar-room) { padding-bottom: 88px; } }
 /* 칸 폭에 맞춰 줄어드는 큰 금액 — 좁은 칸에서 «987,654,321알/찬» 으로 꺾이지 않는다 */
 .fit-box { container-type: inline-size; min-width: 0; }
 .fit-money { font-size: 1.5rem; font-size: clamp(1.125rem, 11cqi, 2.25rem); line-height: 1.25; white-space: nowrap; }

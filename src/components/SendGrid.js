@@ -25,12 +25,13 @@ export default function SendGrid({
         const preview = picked ? previewText(user) : "";
         const sub = subText(user);
         return (
+          // 이름 자리가 80px(다섯 글자)보다 좁으면 번호 아랫줄로 내려간다 — 폰에서 «고슴도/치» 로 꺾였다
           <div key={user.id} data-testid={`send-cell-${user.id}`}
             className={`send-cell flex min-w-0 flex-col gap-1.5 rounded-xl border p-2 ${picked ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-white"}`}>
-            <label className="send-pick flex min-h-[44px] min-w-0 cursor-pointer items-center gap-2">
+            <label className="send-pick flex flex-wrap min-h-[44px] min-w-0 cursor-pointer items-center gap-2">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={picked} onChange={() => onToggle(user.id)} />
               <StudentNo member={user} size="xl" />
-              <b className="min-w-0 break-keep text-[15px] [overflow-wrap:anywhere] leading-tight text-slate-900"><RealName member={user} className="block" />{name}</b>
+              <b className="min-w-0 flex-[1_1_80px] break-keep text-[15px] [overflow-wrap:anywhere] leading-tight text-slate-900"><RealName member={user} className="block" />{name}</b>
             </label>
             {sub && <span className="truncate text-xs text-slate-500">{sub}</span>}
             <span className="text-xs font-semibold tabular-nums text-slate-600 [overflow-wrap:anywhere]">{balanceText(user)}</span>

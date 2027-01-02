@@ -524,9 +524,9 @@ const AlchanHeader = memo(
                 <div className="absolute top-full right-0 mt-2 w-72 rounded-2xl shadow-2xl overflow-hidden z-50" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-primary)' }}>
                   <div className="px-5 py-4" style={{ background: 'var(--accent-bg)', borderBottom: '1px solid var(--border-primary)' }}>
                     <p className="font-bold" style={{ color: 'var(--text-primary)' }}>{displayName}</p>
-                    <p className="text-sm text-slate-400 flex items-center gap-2 mt-1">
+                    <p className="text-sm text-slate-600 flex items-center gap-2 mt-1">
                       {isCurrentUserAdmin && (
-                        <span className="text-indigo-400 font-semibold">
+                        <span className="text-indigo-700 font-semibold">
                           관리자
                         </span>
                       )}
@@ -546,7 +546,7 @@ const AlchanHeader = memo(
                       className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-800 hover:bg-indigo-600/20 transition-colors bg-indigo-500/10 border border-indigo-500/30 mb-2"
                     >
                       <User size={18} className="text-indigo-400" />내 프로필
-                      <span className="ml-auto text-xs text-indigo-400">
+                      <span className="ml-auto text-xs font-semibold text-indigo-700">
                         Lv.{levelInfo?.level ?? 0}
                       </span>
                     </button>
