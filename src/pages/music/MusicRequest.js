@@ -20,7 +20,8 @@ import { toast } from "../../utils/toast";
 import { confirmDialog } from "../../utils/confirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { getCurrencyUnit } from "../../utils/numberFormatter";
-import { splitRooms, toMillis } from "./roomAge";
+import { splitRooms, toMillis, withLastRequests } from "./roomAge";
+import { fetchLastSongRequests } from "../../firebase/db/lastActivity";
 import { PageHeader } from "../../components/PageWrapper";
 import { Trash2 } from "lucide-react";
 
@@ -47,7 +48,7 @@ const MusicRequest = ({ user }) => {
         where("classCode", "==", classCode),
       );
       const snap = await getDocs(q);
-      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      return withLastRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() })), fetchLastSongRequests);
     },
     {
       interval: 10 * 60 * 1000,
@@ -283,7 +284,7 @@ const MusicRequest = ({ user }) => {
                 {current.length > 0 ? (
                   <ul className="my-rooms-list">{current.map(renderRoom)}</ul>
                 ) : (
-                  <p>최근 14일 안에 만든 방이 없어요.</p>
+                  <p>최근 14일 안에 만들거나 신청한 방이 없어요.</p>
                 )}
                 {past.length > 0 && (
                   <details className="past-rooms" data-testid="past-rooms">

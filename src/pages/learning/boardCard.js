@@ -64,8 +64,7 @@ export const previewText = (content, max = 160) => {
 
 // ── 조용한 게시판(마지막 글 60일 넘음) ───────────────────────────────
 //  게시판 문서에는 마지막 글 시각이 없고, 학생은 게시판 문서를 쓸 수 없다(rules: 교사만 update).
-//  새 쿼리를 늘리지 않으려고, 이 기기에서 **이미 열어 본** 게시판의 글 목록(시각 내림차순으로 이미 읽음)에서
-//  맨 위 글 시각을 기억해 둔다. 한 번도 열어 보지 않은 게시판은 알 수 없으니 표시하지 않는다.
+//  그래서 마지막 글 시각을 이 기기에 기억해 두고, 최근 글이 있는 줄 모르는 게시판만 한 건씩 읽는다(boardsToAsk).
 export const QUIET_DAYS = 60;
 export const QUIET_LABEL = "요즘 조용해요";
 
@@ -113,7 +112,7 @@ const createdMs = (board) => {
 };
 
 /**
- * 마지막 글이 60일 넘었는가. 모르면(이 기기에서 안 열어 봄) false — 저절로 숨기지도, 잘못 흐리게 하지도 않는다.
+ * 마지막 글이 60일 넘었는가. 모르면(아직 못 읽음) false — 저절로 숨기지도, 잘못 흐리게 하지도 않는다.
  * 글이 하나도 없는 게시판은 만든 지 60일이 넘었을 때만(만든 시각이 없는 옛 게시판은 오래된 것으로 본다).
  */
 export const isQuietBoard = (board, lastPostMap, now = Date.now()) => {
@@ -124,6 +123,12 @@ export const isQuietBoard = (board, lastPostMap, now = Date.now()) => {
   const made = createdMs(board);
   return made === 0 || now - made > limitMs;
 };
+
+/** 마지막 글을 물어봐야 하는 게시판 — 숨긴 것과, 60일 안의 글을 이미 아는 것은 뺀다. */
+export const boardsToAsk = (boards, lastPostMap, now = Date.now()) =>
+  (Array.isArray(boards) ? boards : [])
+    .filter((b) => !b.isHidden && now - (Number(lastPostMap?.[b.id]) || 0) > QUIET_DAYS * DAY)
+    .map((b) => b.id);
 
 export const quietBoardsNotice = (count) => `60일 동안 글이 없는 게시판 ${count}개 · 숨기기 정하기`;
 

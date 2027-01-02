@@ -358,7 +358,7 @@ const AlchanHeader = memo(
         {short && kkamji?.enabled ? <span className="w-1 shrink-0" /> /* 깜지까지 서면 금액이 잘린다 — 송금은 첫 화면 카드·자산에 있다 */ : !userDoc?.isAdmin ? (
           <button
             onClick={() => navigate("/my-assets?transfer=true")}
-            className="w-9 h-9 !min-w-0 !min-h-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"
+            className="w-11 h-11 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"
             title="송금"
             aria-label="송금하기"
           >

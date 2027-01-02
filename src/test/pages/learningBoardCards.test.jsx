@@ -18,6 +18,7 @@ const NOW = new Date("2027-01-02T09:00:00+09:00").getTime();
 const DAY = 24 * 3600 * 1000;
 const ts = (ms) => ({ toDate: () => new Date(ms), seconds: Math.floor(ms / 1000) });
 
+vi.mock("../../firebase/firebaseConfig", () => ({ db: {} }));
 vi.mock("../../firebase", () => ({ db: {}, storage: {}, functions: {}, addActivityLog: vi.fn(async () => {}) }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => vi.fn(async () => ({ data: {} })) }));
 vi.mock("firebase/storage", () => ({ ref: vi.fn(), uploadBytes: vi.fn(), getDownloadURL: vi.fn(), deleteObject: vi.fn() }));
@@ -269,8 +270,17 @@ describe("학습 게시판 — 요즘 조용해요", () => {
     const tab = await screen.findByRole("button", { name: /옛 토론/ });
     await waitFor(() => expect(within(tab).getByText("요즘 조용해요")).toBeTruthy());
     const fresh = screen.getByRole("button", { name: /독서 나눔/ });
-    expect(within(fresh).queryByText("요즘 조용해요")).toBeNull(); // 아직 안 열어 본 게시판은 모른다
+    expect(within(fresh).queryByText("요즘 조용해요")).toBeNull();
     expect(screen.queryByText(/60일 동안 글이 없는 게시판/)).toBeNull();
+  });
+
+  it("한 번도 열지 않은 게시판도 안다 — 선생님 줄의 N 이 모든 게시판을 센다", async () => {
+    store.set(`${BOARDS}/b4`, { name: "옛 과학", isHidden: false, isAnonymous: false, createdAt: ts(NOW - 300 * DAY) });
+    asTeacher();
+    mount();
+    const tab = await screen.findByRole("button", { name: /옛 토론/ });
+    await waitFor(() => expect(within(tab).getByText("요즘 조용해요")).toBeTruthy());
+    expect(await screen.findByRole("button", { name: "60일 동안 글이 없는 게시판 2개 · 숨기기 정하기" })).toBeTruthy();
   });
 
   it("선생님에게만 «60일 동안 글이 없는 게시판 1개 · 숨기기 정하기» → 숨김 관리로", async () => {

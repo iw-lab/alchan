@@ -3,7 +3,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { splitRooms, isStaleRoom } from "../../pages/music/roomAge";
+import { splitRooms, isStaleRoom, withLastRequests } from "../../pages/music/roomAge";
 
 const NOW = new Date("2027-01-02T09:00:00+09:00").getTime();
 const DAY = 86400000;
@@ -26,6 +26,24 @@ describe("roomAge", () => {
   });
 });
 
+describe("withLastRequests — 오래된 방만 마지막 신청을 묻는다", () => {
+  it("새 신청이 온 옛 방은 지금 방 · 신청 없는 옛 방만 지난 방 · 새 방은 묻지 않는다", async () => {
+    const rooms = [ROOMS[0], ROOMS[1], { ...ROOMS[1], id: "r4" }];
+    const ask = vi.fn(async () => ({ r2: 0, r4: NOW - DAY }));
+    const { current, past } = splitRooms(await withLastRequests(rooms, ask, NOW), NOW);
+    expect(ask).toHaveBeenCalledWith(["r2", "r4"]);
+    expect(current.map((r) => r.id)).toEqual(["r1", "r4"]);
+    expect(past.map((r) => r.id)).toEqual(["r2"]);
+  });
+  it("못 읽은 방은 접지 않는다 · 오래된 방이 없으면 읽기 0", async () => {
+    expect(splitRooms(await withLastRequests([ROOMS[1]], async () => ({}), NOW), NOW).past).toEqual([]);
+    const ask = vi.fn();
+    await withLastRequests([ROOMS[0]], ask, NOW);
+    expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+vi.mock("../../firebase/db/lastActivity", () => ({ fetchLastSongRequests: vi.fn() }));
 vi.mock("../../firebase", () => ({ db: {} }));
 vi.mock("firebase/firestore", () => ({
   collection: () => ({}), addDoc: vi.fn(), query: () => ({}), where: () => ({}), getDocs: vi.fn(), doc: () => ({}), getDoc: vi.fn(), deleteDoc: vi.fn(),

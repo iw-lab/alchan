@@ -55,8 +55,10 @@ import {
   isQuietBoard,
   QUIET_LABEL,
   quietBoardsNotice,
+  boardsToAsk,
   NEW_BOARD_GUIDE,
 } from "./boardCard";
+import { fetchLastBoardPosts } from "../../firebase/db/lastActivity";
 import { PageHeader } from "../../components/PageWrapper";
 import {
   Settings,
@@ -340,8 +342,8 @@ const LearningBoard = () => {
   const currentUserIsAdmin = useMemo(() => isAdmin && isAdmin(), [isAdmin]);
 
   // 🌙 «요즘 조용해요» — 게시판 문서엔 마지막 글 시각이 없고 학생은 게시판 문서를 못 쓴다(rules).
-  //   새 쿼리를 늘리지 않으려고 **이미 읽은** 글 목록(시각 내림차순)의 맨 위 시각만 이 기기에 기억한다.
-  //   그래서 이 기기에서 한 번도 열지 않은 게시판은 모른다 → 표시하지 않는다(저절로 숨기지도 않는다).
+  //   마지막 글 시각을 이 기기에 기억하고, **최근 글이 있는 줄 모르는** 게시판만 맨 위 글 한 건을 읽는다
+  //   (화면을 연 동안 게시판마다 한 번). 60일 안의 글을 이미 아는 게시판은 묻지 않는다.
   const [lastPostMap, setLastPostMap] = useState(() => readLastPostMap(classCode));
   useEffect(() => {
     setLastPostMap(readLastPostMap(classCode));
@@ -355,6 +357,16 @@ const LearningBoard = () => {
     // 같은 값이면 rememberLastPost 가 같은 객체를 돌려줘 다시 그리지 않는다(무한 갱신 없음).
     setLastPostMap((prev) => rememberLastPost(classCode, prev, boardId, lastMs));
   }, [classCode, selectedBoard, rawPosts, postsLoadingEffective]);
+  const askedBoardsRef = useRef(new Set());
+  useEffect(() => {
+    if (!classCode) return;
+    const ids = boardsToAsk(rawBoards, readLastPostMap(classCode)).filter((id) => !askedBoardsRef.current.has(`${classCode}/${id}`));
+    if (ids.length === 0) return;
+    ids.forEach((id) => askedBoardsRef.current.add(`${classCode}/${id}`));
+    fetchLastBoardPosts(classCode, ids).then((found) => {
+      setLastPostMap((prev) => Object.entries(found).reduce((map, [id, ms]) => rememberLastPost(classCode, map, id, ms), prev));
+    });
+  }, [classCode, rawBoards]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const reactingRef = useRef(false); // 좋아요·싫어요 연타 차단(서버도 1인 1회로 막는다)

@@ -609,7 +609,7 @@ if (want("assembly")) {
     // --visit 순회에서 교사가 먼저 국회를 열면 문서가 생긴다 — 교사가 한 번도 안 연 반으로 되돌린다
     for (const id of ["admin", "government"]) await fdb.doc(`classes/${st.classCode}/nationalAssemblySettings/${id}`).delete();
     await go(S[1], "/national-assembly");
-    await S[1].page.getByRole("heading", { name: "국회 의사당" }).waitFor({ timeout: 10000 * SLOW });
+    await S[1].page.getByRole("heading", { name: "국회", exact: true }).waitFor({ timeout: 10000 * SLOW });
   });
   // 3명 반으로 둔다 — 과반(절반 초과) = 2표. (학생1·3 찬성, 학생2 반대 흐름)
   await fdb.doc(`classes/${st.classCode}/nationalAssemblySettings/admin`).set({ totalStudents: 3 });

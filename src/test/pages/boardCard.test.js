@@ -5,6 +5,7 @@ import {
   writerName,
   boardWriterLabel,
   isQuietBoard,
+  boardsToAsk,
   rememberLastPost,
   readLastPostMap,
   latestPostMs,
@@ -57,6 +58,11 @@ describe("writerName — 지금 별명", () => {
 });
 
 describe("조용한 게시판", () => {
+  it("최근 글을 이미 아는 게시판과 숨긴 게시판은 묻지 않는다", () => {
+    const boards = [{ id: "a" }, { id: "b" }, { id: "c", isHidden: true }, { id: "d" }];
+    expect(boardsToAsk(boards, { b: NOW - DAY, d: NOW - 61 * DAY }, NOW)).toEqual(["a", "d"]);
+    expect(boardsToAsk(null, {}, NOW)).toEqual([]);
+  });
   beforeEach(() => localStorage.clear?.());
   const board = { id: "b", createdAt: { seconds: (NOW - 200 * DAY) / 1000 } };
   it("모르면 false · 마지막 글 60일 넘으면 true · 글 없으면 만든 지 60일로", () => {

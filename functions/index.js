@@ -2273,13 +2273,13 @@ exports.subscribeProduct = onCall(
     if (minAmount && amount < minAmount) {
       throw new HttpsError(
         "invalid-argument",
-        `최소 가입 금액은 ${minAmount.toLocaleString()}원입니다.`,
+        `${minAmount.toLocaleString()}알찬부터 넣을 수 있어요.`,
       );
     }
     if (maxAmount && amount > maxAmount) {
       throw new HttpsError(
         "invalid-argument",
-        `최대 가입 한도는 ${maxAmount.toLocaleString()}원입니다.`,
+        `한 번에 ${maxAmount.toLocaleString()}알찬까지 넣을 수 있어요.`,
       );
     }
 

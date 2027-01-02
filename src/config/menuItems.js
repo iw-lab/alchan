@@ -187,7 +187,7 @@ export const ALCHAN_MENU_ITEMS = [
   {
     id: "nationalTax",
     label: "국세청",
-    icon: Banknote,
+    icon: ReceiptText,
     path: "/national-tax",
     parentId: "publicCategory",
   },
